@@ -1,0 +1,2552 @@
+{
+ "modello": "qwen2.5",
+ "opinioni": 104,
+ "articoli_giusti": 92,
+ "con_concetti": 104,
+ "etichette_simili": 71,
+ "dettaglio": [
+  {
+   "id": 1,
+   "testo": "Io lavoro otto ore al giorno e a fine mese non ci arrivo, lo stipendio è sempre quello da dieci anni.",
+   "articolo": 36,
+   "articoli_attesi": [
+    36
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "stipendio"
+   ],
+   "etichette": [
+    "stipendi bassi"
+   ],
+   "etichette_attese": [
+    "stipendi bassi"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 2,
+   "testo": "Ma secondo me ci vuole un salario minimo, perché ci sono persone che prendono quattro euro l'ora.",
+   "articolo": 36,
+   "articoli_attesi": [
+    36
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "salario minimo"
+   ],
+   "etichette": [
+    "salario minimo"
+   ],
+   "etichette_attese": [
+    "salario minimo"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.8
+  },
+  {
+   "id": 3,
+   "testo": "Ho trentadue anni e ho fatto solo contratti a tempo determinato, sei mesi qua, tre mesi là.",
+   "articolo": 35,
+   "articoli_attesi": [
+    35,
+    4
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "contratti a tempo determinato"
+   ],
+   "etichette": [
+    "contratti precari"
+   ],
+   "etichette_attese": [
+    "contratti precari"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 3.8
+  },
+  {
+   "id": 4,
+   "testo": "Gli stage non pagati andrebbero vietati, è sfruttamento e basta.",
+   "articolo": 35,
+   "articoli_attesi": [
+    35,
+    36
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "stage non pagati"
+   ],
+   "etichette": [
+    "stage pagati"
+   ],
+   "etichette_attese": [
+    "stage non pagati"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 3.9
+  },
+  {
+   "id": 5,
+   "testo": "Mio figlio è laureato in ingegneria e se n'è andato in Germania perché qui non trovava niente.",
+   "articolo": 4,
+   "articoli_attesi": [
+    35,
+    4
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "trovava niente"
+   ],
+   "etichette": [
+    "occupazione"
+   ],
+   "etichette_attese": [
+    "fuga all'estero"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 3.5
+  },
+  {
+   "id": 6,
+   "testo": "Faccio il rider e se mi faccio male non ho nessuna tutela, niente malattia niente ferie.",
+   "articolo": 35,
+   "articoli_attesi": [
+    35,
+    36,
+    38
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "ho nessuna tutela",
+    "niente malattia niente ferie"
+   ],
+   "etichette": [
+    "assicurazione sanitaria mancante",
+    "benefici sociali mancanti"
+   ],
+   "etichette_attese": [
+    "tutele dei rider"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.7
+  },
+  {
+   "id": 7,
+   "testo": "Gli straordinari non ce li pagano mai, ti dicono o fai così o c'è la fila fuori.",
+   "articolo": 36,
+   "articoli_attesi": [
+    36,
+    35
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "straordinari non ce li pagano"
+   ],
+   "etichette": [
+    "straordinari non pagati"
+   ],
+   "etichette_attese": [
+    "straordinari non pagati"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.1
+  },
+  {
+   "id": 8,
+   "testo": "Nel mio paese la disoccupazione giovanile è altissima, i ragazzi stanno a casa senza far niente.",
+   "articolo": 4,
+   "articoli_attesi": [
+    4,
+    35
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "disoccupazione giovanile è altissima"
+   ],
+   "etichette": [
+    "disoccupazione giovanile altissima"
+   ],
+   "etichette_attese": [
+    "disoccupazione giovanile"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.8
+  },
+  {
+   "id": 9,
+   "testo": "Ancora oggi le donne vengono pagate meno degli uomini per fare lo stesso lavoro.",
+   "articolo": 36,
+   "articoli_attesi": [
+    37,
+    3
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "donne vengono pagate meno degli uomini"
+   ],
+   "etichette": [
+    "donne pagate uomini"
+   ],
+   "etichette_attese": [
+    "disparità salariale"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 10,
+   "testo": "Quando ho detto che ero incinta non mi hanno rinnovato il contratto.",
+   "articolo": 35,
+   "articoli_attesi": [
+    37,
+    31,
+    3
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "mi hanno rinnovato il contratto"
+   ],
+   "etichette": [
+    "contratti precari"
+   ],
+   "etichette_attese": [
+    "discriminazione maternità"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.8
+  },
+  {
+   "id": 11,
+   "testo": "Il lavoro nero nei campi è ovunque, i braccianti vengono pagati due euro a cassetta.",
+   "articolo": 35,
+   "articoli_attesi": [
+    35,
+    36
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "braccianti vengono pagati"
+   ],
+   "etichette": [
+    "braccianti pagati"
+   ],
+   "etichette_attese": [
+    "caporalato"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 12,
+   "testo": "In fabbrica la sicurezza non la controlla nessuno e l'anno scorso è morto un collega.",
+   "articolo": 41,
+   "articoli_attesi": [
+    41,
+    35,
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "sicurezza non la controlla nessuno"
+   ],
+   "etichette": [
+    "sicurezza lavorativa mancante"
+   ],
+   "etichette_attese": [
+    "sicurezza sul lavoro"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.6
+  },
+  {
+   "id": 13,
+   "testo": "Ehm, io penso che i sindacati non rappresentano più i lavoratori veri, quelli precari.",
+   "articolo": 39,
+   "articoli_attesi": [
+    39
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "sindacati non rappresentano"
+   ],
+   "etichette": [
+    "sindacati indifferenti"
+   ],
+   "etichette_attese": [
+    "sindacati"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.8
+  },
+  {
+   "id": 14,
+   "testo": "Ogni volta che c'è sciopero dei treni io perdo una giornata di lavoro, ci vorrebbero più regole.",
+   "articolo": 40,
+   "articoli_attesi": [
+    40
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "sciopero dei treni",
+    "perdo una giornata di lavoro",
+    "ci vorrebbero più regole"
+   ],
+   "etichette": [
+    "treni in sciopero",
+    "giornate di lavoro perse",
+    "regole mancanti"
+   ],
+   "etichette_attese": [
+    "scioperi dei trasporti"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 9.5
+  },
+  {
+   "id": 15,
+   "testo": "Sono un piccolo artigiano e tra tasse e burocrazia lavoro tre mesi l'anno per lo Stato.",
+   "articolo": 53,
+   "articoli_attesi": [
+    53,
+    45,
+    41
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "tasse e burocrazia"
+   ],
+   "etichette": [
+    "tasse e burocrazia"
+   ],
+   "etichette_attese": [
+    "tasse sugli artigiani"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.2
+  },
+  {
+   "id": 16,
+   "testo": "Gli affitti a Milano sono impossibili, settecento euro per una stanza è una follia.",
+   "articolo": 47,
+   "articoli_attesi": [
+    47,
+    42
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "affitti a Milano"
+   ],
+   "etichette": [
+    "affitti alti"
+   ],
+   "etichette_attese": [
+    "affitti alti"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.3
+  },
+  {
+   "id": 17,
+   "testo": "Noi giovani non possiamo comprare casa perché le banche il mutuo non te lo danno senza contratto fisso.",
+   "articolo": 47,
+   "articoli_attesi": [
+    47
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "banche il mutuo non te lo danno"
+   ],
+   "etichette": [
+    "credito impossibile"
+   ],
+   "etichette_attese": [
+    "mutui"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.3
+  },
+  {
+   "id": 18,
+   "testo": "Ci sono migliaia di case sfitte e intanto la gente dorme in macchina.",
+   "articolo": 42,
+   "articoli_attesi": [
+    42,
+    47
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "case sfitte",
+    "gente dorme in macchina"
+   ],
+   "etichette": [
+    "case sfitte",
+    "dormire in macchina"
+   ],
+   "etichette_attese": [
+    "case sfitte"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.9
+  },
+  {
+   "id": 19,
+   "testo": "Nella mia città il centro è diventato tutto affitti brevi per turisti e i residenti se ne vanno.",
+   "articolo": 47,
+   "articoli_attesi": [
+    47,
+    42
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "affitti brevi per turisti"
+   ],
+   "etichette": [
+    "affitti alti"
+   ],
+   "etichette_attese": [
+    "affitti brevi"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.5
+  },
+  {
+   "id": 20,
+   "testo": "Gli studenti fuori sede pagano cifre assurde per un posto letto in doppia.",
+   "articolo": 34,
+   "articoli_attesi": [
+    34,
+    47
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "pagano cifre assurde"
+   ],
+   "etichette": [
+    "pagano cifre assurde"
+   ],
+   "etichette_attese": [
+    "alloggi per studenti"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.0
+  },
+  {
+   "id": 21,
+   "testo": "Ci hanno sfrattato con due bambini piccoli e il comune non ci ha dato nessuna alternativa.",
+   "articolo": 14,
+   "articoli_attesi": [
+    47,
+    14,
+    31
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "Ci hanno sfrattato",
+    "nessuna alternativa"
+   ],
+   "etichette": [
+    "sfratto",
+    "alternativa mancante"
+   ],
+   "etichette_attese": [
+    "sfratti"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.9
+  },
+  {
+   "id": 22,
+   "testo": "Le case popolari sono poche e la graduatoria non si muove da anni.",
+   "articolo": 42,
+   "articoli_attesi": [
+    47
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "case popolari sono poche",
+    "graduatoria non si muove"
+   ],
+   "etichette": [
+    "case popolari",
+    "graduatoria si muove"
+   ],
+   "etichette_attese": [
+    "case popolari"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.7
+  },
+  {
+   "id": 23,
+   "testo": "Le bollette della luce sono raddoppiate e non riesco più a pagarle.",
+   "articolo": 43,
+   "articoli_attesi": [
+    43
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "bollette della luce sono raddoppiate"
+   ],
+   "etichette": [
+    "bollette elevate"
+   ],
+   "etichette_attese": [
+    "bollette care"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.7
+  },
+  {
+   "id": 24,
+   "testo": "Per una mammografia mi hanno dato appuntamento tra un anno e mezzo, è vergognoso.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "mammografia mi hanno dato appuntamento tra un anno e mezzo"
+   ],
+   "etichette": [
+    "trasferimento tardivo"
+   ],
+   "etichette_attese": [
+    "liste d'attesa"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": true,
+   "secondi": 17.6
+  },
+  {
+   "id": 25,
+   "testo": "Al pronto soccorso ho aspettato quattordici ore su una barella nel corridoio.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "pronto soccorso ho aspettato"
+   ],
+   "etichette": [
+    "attesa lunga"
+   ],
+   "etichette_attese": [
+    "pronto soccorso"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.7
+  },
+  {
+   "id": 26,
+   "testo": "Nel mio paese non c'è più il medico di base, è andato in pensione e nessuno l'ha sostituito.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "medico di base, è andato in pensione"
+   ],
+   "etichette": [
+    "medico di base mancante"
+   ],
+   "etichette_attese": [
+    "medici di base"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.4
+  },
+  {
+   "id": 27,
+   "testo": "Chi ha i soldi va dal privato e si cura subito, chi non li ha aspetta e magari muore.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32,
+    3
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "soldi va dal privato",
+    "li ha aspetta",
+    "magari muore"
+   ],
+   "etichette": [
+    "assistenza sanitaria privata",
+    "attesa lunga",
+    "rischi sanitari"
+   ],
+   "etichette_attese": [
+    "sanità privata"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 9.8
+  },
+  {
+   "id": 28,
+   "testo": "Al sud la sanità funziona molto peggio che al nord, e la gente va a curarsi a Milano.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32,
+    3
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "sanità funziona molto peggio"
+   ],
+   "etichette": [
+    "sanità funziona peggio"
+   ],
+   "etichette_attese": [
+    "divario sanitario"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.5
+  },
+  {
+   "id": 29,
+   "testo": "Lo psicologo dovrebbe essere gratuito per tutti, soprattutto per i ragazzi.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "psicologo dovrebbe essere gratuito"
+   ],
+   "etichette": [
+    "psicologo gratuito"
+   ],
+   "etichette_attese": [
+    "salute mentale"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.0
+  },
+  {
+   "id": 30,
+   "testo": "Gli infermieri sono pochissimi e fanno turni di dodici ore, così sbagliano per forza.",
+   "articolo": 2,
+   "articoli_attesi": [
+    32,
+    36
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "infermieri sono pochissimi",
+    "turni di dodici ore",
+    "sbagliano per forza"
+   ],
+   "etichette": [
+    "personale sanitario insufficiente",
+    "turni lunghi",
+    "errore"
+   ],
+   "etichette_attese": [
+    "carenza di infermieri"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 8.5
+  },
+  {
+   "id": 31,
+   "testo": "I farmaci per le malattie rare costano tantissimo e non sono tutti passati dal servizio sanitario.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "farmaci per le malattie rare costano tantissimo",
+    "passati dal servizio sanitario"
+   ],
+   "etichette": [
+    "farmaci costosi",
+    "sanità funziona peggio"
+   ],
+   "etichette_attese": [
+    "farmaci"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 9.0
+  },
+  {
+   "id": 32,
+   "testo": "Mia nonna non è autosufficiente e la RSA costa tremila euro al mese, come facciamo?",
+   "articolo": 38,
+   "articoli_attesi": [
+    38,
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "RSA costa tremila euro"
+   ],
+   "etichette": [
+    "benefici sociali mancanti"
+   ],
+   "etichette_attese": [
+    "assistenza anziani"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.0
+  },
+  {
+   "id": 33,
+   "testo": "Ho dovuto aspettare otto mesi per una risonanza magnetica all'ospedale pubblico.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "aspettare otto mesi"
+   ],
+   "etichette": [
+    "aspettare otto mesi"
+   ],
+   "etichette_attese": [
+    "liste d'attesa"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.9
+  },
+  {
+   "id": 34,
+   "testo": "Secondo me il fine vita deve essere un diritto, ognuno deve poter decidere quando basta.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32,
+    2,
+    13
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "fine vita deve essere un diritto"
+   ],
+   "etichette": [
+    "diritto alla fine vita"
+   ],
+   "etichette_attese": [
+    "fine vita"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.8
+  },
+  {
+   "id": 35,
+   "testo": "I vaccini dovrebbero essere obbligatori per andare a scuola, punto.",
+   "articolo": 32,
+   "articoli_attesi": [
+    32,
+    34
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "vaccini dovrebbero essere obbligatori"
+   ],
+   "etichette": [
+    "vaccini obbligatori"
+   ],
+   "etichette_attese": [
+    "vaccini"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 10.9
+  },
+  {
+   "id": 36,
+   "testo": "Le scuole cadono a pezzi, nella mia aula piove dentro quando fa brutto tempo.",
+   "articolo": 33,
+   "articoli_attesi": [
+    34
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "scuole cadono a pezzi",
+    "piove dentro quando fa brutto tempo"
+   ],
+   "etichette": [
+    "scuole in malo stato",
+    "aula inaffiabili"
+   ],
+   "etichette_attese": [
+    "edifici scolastici"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 8.0
+  },
+  {
+   "id": 37,
+   "testo": "I professori precari cambiano ogni anno e i ragazzi non hanno continuità.",
+   "articolo": 35,
+   "articoli_attesi": [
+    34,
+    35,
+    33
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "professori precari cambiano",
+    "ragazzi non hanno continuità"
+   ],
+   "etichette": [
+    "professori cambiano",
+    "continuità insegnanti mancante"
+   ],
+   "etichette_attese": [
+    "insegnanti precari"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.8
+  },
+  {
+   "id": 38,
+   "testo": "L'università costa troppo, tra tasse affitto e libri una famiglia normale non ce la fa.",
+   "articolo": 34,
+   "articoli_attesi": [
+    34
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "università costa",
+    "tasse affitto e libri"
+   ],
+   "etichette": [
+    "università costa",
+    "tasse e burocrazia"
+   ],
+   "etichette_attese": [
+    "costo dell'università"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 8.4
+  },
+  {
+   "id": 39,
+   "testo": "Le borse di studio arrivano in ritardo o non arrivano proprio anche se ne hai diritto.",
+   "articolo": 34,
+   "articoli_attesi": [
+    34
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "borse di studio arrivano in ritardo"
+   ],
+   "etichette": [
+    "borse di studio ritardate"
+   ],
+   "etichette_attese": [
+    "borse di studio"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.9
+  },
+  {
+   "id": 40,
+   "testo": "Gli insegnanti di sostegno non bastano e i ragazzi disabili restano soli in classe.",
+   "articolo": 33,
+   "articoli_attesi": [
+    34,
+    3,
+    38
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "insegnanti di sostegno non bastano",
+    "ragazzi disabili restano soli in classe"
+   ],
+   "etichette": [
+    "continuità insegnanti mancante",
+    "assistenza scolastica insufficiente"
+   ],
+   "etichette_attese": [
+    "insegnanti di sostegno"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 8.8
+  },
+  {
+   "id": 41,
+   "testo": "Il numero chiuso a medicina è assurdo e poi ci mancano i medici.",
+   "articolo": 32,
+   "articoli_attesi": [
+    34,
+    33,
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "numero chiuso a medicina",
+    "ci mancano i medici"
+   ],
+   "etichette": [
+    "numero chiuso medicina",
+    "ci medici"
+   ],
+   "etichette_attese": [
+    "numero chiuso"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.5
+  },
+  {
+   "id": 42,
+   "testo": "Le scuole paritarie non dovrebbero prendere soldi pubblici.",
+   "articolo": 33,
+   "articoli_attesi": [
+    33,
+    34
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "scuole paritarie non dovrebbero prendere soldi pubblici"
+   ],
+   "etichette": [
+    "scuole paritarie finanziamento"
+   ],
+   "etichette_attese": [
+    "scuole paritarie"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.4
+  },
+  {
+   "id": 43,
+   "testo": "Nella scuola si dovrebbe insegnare educazione civica e anche educazione sessuale seriamente.",
+   "articolo": 30,
+   "articoli_attesi": [
+    34,
+    33
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "educazione civica",
+    "educazione sessuale seriamente"
+   ],
+   "etichette": [
+    "educazione civica",
+    "educazione sessuale"
+   ],
+   "etichette_attese": [
+    "educazione civica"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.6
+  },
+  {
+   "id": 44,
+   "testo": "Ehm, i ragazzi che abbandonano la scuola a quindici anni sono troppi, soprattutto qui al sud.",
+   "articolo": 34,
+   "articoli_attesi": [
+    34
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "ragazzi che abbandonano la scuola"
+   ],
+   "etichette": [
+    "abbandono scuola"
+   ],
+   "etichette_attese": [
+    "abbandono scolastico"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.4
+  },
+  {
+   "id": 45,
+   "testo": "Per la ricerca in Italia non si investe niente e i ricercatori guadagnano una miseria.",
+   "articolo": 21,
+   "articoli_attesi": [
+    9,
+    33,
+    34
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "ricercatori guadagnano una miseria"
+   ],
+   "etichette": [
+    "ricercatori guadagnano miseria"
+   ],
+   "etichette_attese": [
+    "ricerca"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": true,
+   "secondi": 6.6
+  },
+  {
+   "id": 46,
+   "testo": "Il treno regionale per andare a lavoro è sempre in ritardo, almeno mezz'ora ogni mattina.",
+   "articolo": 16,
+   "articoli_attesi": [
+    16,
+    43
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "treno regionale per andare a lavoro"
+   ],
+   "etichette": [
+    "treno in ritardo"
+   ],
+   "etichette_attese": [
+    "treni in ritardo"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.5
+  },
+  {
+   "id": 47,
+   "testo": "L'autobus nella mia zona passa una volta ogni ora e la sera non passa proprio.",
+   "articolo": 16,
+   "articoli_attesi": [
+    16,
+    43
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "autobus nella mia zona passa una volta ogni ora"
+   ],
+   "etichette": [
+    "autobus rari"
+   ],
+   "etichette_attese": [
+    "autobus rari"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.2
+  },
+  {
+   "id": 48,
+   "testo": "I trasporti pubblici dovrebbero essere gratuiti per studenti e anziani.",
+   "articolo": 43,
+   "articoli_attesi": [
+    43,
+    16,
+    34
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "trasporti pubblici"
+   ],
+   "etichette": [
+    "trasporti gratuiti"
+   ],
+   "etichette_attese": [
+    "trasporti gratuiti"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 12.0
+  },
+  {
+   "id": 49,
+   "testo": "Nei paesi di montagna se non hai la macchina sei isolato completamente.",
+   "articolo": 46,
+   "articoli_attesi": [
+    16,
+    44
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "sei isolato completamente"
+   ],
+   "etichette": [
+    "isolamento"
+   ],
+   "etichette_attese": [
+    "isolamento"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": true,
+   "secondi": 4.4
+  },
+  {
+   "id": 50,
+   "testo": "Le strade sono piene di buche e nessuno le ripara, ho rotto due gomme in un mese.",
+   "articolo": 43,
+   "articoli_attesi": [
+    16,
+    43
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "strade sono piene di buche"
+   ],
+   "etichette": [
+    "strade in malo stato"
+   ],
+   "etichette_attese": [
+    "strade dissestate"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.6
+  },
+  {
+   "id": 51,
+   "testo": "I treni la mattina sono pieni come carri bestiame, si viaggia in piedi.",
+   "articolo": 16,
+   "articoli_attesi": [
+    16,
+    43
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "treni la mattina sono pieni"
+   ],
+   "etichette": [
+    "treno affollato"
+   ],
+   "etichette_attese": [
+    "treni affollati"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.0
+  },
+  {
+   "id": 52,
+   "testo": "Per una persona in carrozzina prendere la metro è impossibile, gli ascensori sono sempre rotti.",
+   "articolo": 16,
+   "articoli_attesi": [
+    3,
+    16
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "ascensori sono sempre rotti",
+    "prendere la metro è impossibile"
+   ],
+   "etichette": [
+    "ascensori rotti",
+    "metropolitana inaccessibile"
+   ],
+   "etichette_attese": [
+    "barriere architettoniche"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.3
+  },
+  {
+   "id": 53,
+   "testo": "Ogni estate fa più caldo e la siccità sta distruggendo l'agricoltura.",
+   "articolo": 44,
+   "articoli_attesi": [
+    9,
+    44
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "caldo e la siccità"
+   ],
+   "etichette": [
+    "cambiamento climatico"
+   ],
+   "etichette_attese": [
+    "siccità"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.0
+  },
+  {
+   "id": 54,
+   "testo": "Nella mia città l'aria è irrespirabile, i bambini hanno tutti l'asma.",
+   "articolo": 9,
+   "articoli_attesi": [
+    9,
+    32
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "aria è irrespirabile",
+    "bambini hanno tutti l'asma"
+   ],
+   "etichette": [
+    "aria contaminata",
+    "bambini con asma"
+   ],
+   "etichette_attese": [
+    "inquinamento dell'aria"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": true,
+   "secondi": 6.4
+  },
+  {
+   "id": 55,
+   "testo": "Continuano a costruire capannoni sui terreni agricoli, si cementifica tutto.",
+   "articolo": 44,
+   "articoli_attesi": [
+    9,
+    44,
+    42
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "capannoni sui terreni agricoli"
+   ],
+   "etichette": [
+    "costruzioni irregolari"
+   ],
+   "etichette_attese": [
+    "consumo di suolo"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.2
+  },
+  {
+   "id": 56,
+   "testo": "Le aziende che inquinano i fiumi dovrebbero pagare e chiudere.",
+   "articolo": 41,
+   "articoli_attesi": [
+    41,
+    9
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "aziende che inquinano i fiumi dovrebbero pagare",
+    "chiudere"
+   ],
+   "etichette": [
+    "tasse inquinanti",
+    "aziende chiuse"
+   ],
+   "etichette_attese": [
+    "aziende inquinanti"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.9
+  },
+  {
+   "id": 57,
+   "testo": "Gli animali negli allevamenti intensivi vivono in condizioni terribili.",
+   "articolo": 9,
+   "articoli_attesi": [
+    9,
+    44
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "animali negli allevamenti intensivi vivono in condizioni terribili"
+   ],
+   "etichette": [
+    "allevamenti intensivi"
+   ],
+   "etichette_attese": [
+    "allevamenti intensivi"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.2
+  },
+  {
+   "id": 58,
+   "testo": "Bisogna puntare sul solare e sull'eolico e smettere con il gas e il carbone.",
+   "articolo": 9,
+   "articoli_attesi": [
+    9,
+    43,
+    41
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "solare e sull'eolico"
+   ],
+   "etichette": [
+    "energia rinnovabile"
+   ],
+   "etichette_attese": [
+    "energie rinnovabili"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 59,
+   "testo": "Ogni volta che piove forte c'è un'alluvione perché il territorio non è curato.",
+   "articolo": 9,
+   "articoli_attesi": [
+    9,
+    44
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "territorio non è curato"
+   ],
+   "etichette": [
+    "territorio curato"
+   ],
+   "etichette_attese": [
+    "dissesto idrogeologico"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.4
+  },
+  {
+   "id": 60,
+   "testo": "Le tasse le pagano sempre i soliti, i lavoratori dipendenti, gli altri evadono.",
+   "articolo": 53,
+   "articoli_attesi": [
+    53
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "lavoratori dipendenti",
+    "evadono"
+   ],
+   "etichette": [
+    "lavoratori dipendenti",
+    "tasse evase"
+   ],
+   "etichette_attese": [
+    "evasione fiscale"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.7
+  },
+  {
+   "id": 61,
+   "testo": "I grandi patrimoni dovrebbero pagare di più, non è giusto che il miliardario paghi come me.",
+   "articolo": 53,
+   "articoli_attesi": [
+    53,
+    42
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "grandi patrimoni dovrebbero pagare"
+   ],
+   "etichette": [
+    "tasse ingiuste"
+   ],
+   "etichette_attese": [
+    "tassare i ricchi"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.1
+  },
+  {
+   "id": 62,
+   "testo": "Il debito pubblico lo stiamo lasciando ai nostri figli e nessuno ne risponde.",
+   "articolo": 53,
+   "articoli_attesi": [
+    53,
+    47,
+    2
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "debito pubblico lo stiamo lasciando"
+   ],
+   "etichette": [
+    "debito pubblico"
+   ],
+   "etichette_attese": [
+    "debito pubblico"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.8
+  },
+  {
+   "id": 63,
+   "testo": "Le multinazionali fanno miliardi in Italia e pagano le tasse in Irlanda.",
+   "articolo": 53,
+   "articoli_attesi": [
+    53,
+    41
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "multinazionali fanno miliardi"
+   ],
+   "etichette": [
+    "tasse evase"
+   ],
+   "etichette_attese": [
+    "tasse delle multinazionali"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.9
+  },
+  {
+   "id": 64,
+   "testo": "Mi è arrivata una cartella esattoriale per una multa di dieci anni fa che avevo già pagato.",
+   "articolo": 27,
+   "articoli_attesi": [
+    24,
+    53
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "cartella esattoriale"
+   ],
+   "etichette": [
+    "cartella esattoriale"
+   ],
+   "etichette_attese": [
+    "cartelle esattoriali"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": true,
+   "secondi": 5.0
+  },
+  {
+   "id": 65,
+   "testo": "Ci sono troppi sprechi nella spesa pubblica, soldi buttati in opere mai finite.",
+   "articolo": 54,
+   "articoli_attesi": [
+    54,
+    53
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "sprechi nella spesa pubblica"
+   ],
+   "etichette": [
+    "sprechi pubblici"
+   ],
+   "etichette_attese": [
+    "sprechi pubblici"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.8
+  },
+  {
+   "id": 66,
+   "testo": "Una causa civile in Italia dura dieci anni, la giustizia così non serve a niente.",
+   "articolo": 24,
+   "articoli_attesi": [
+    24
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "causa civile in Italia dura dieci"
+   ],
+   "etichette": [
+    "giustizia lenta"
+   ],
+   "etichette_attese": [
+    "processi lenti"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 67,
+   "testo": "Le carceri sono sovraffollate e i detenuti escono peggio di come sono entrati.",
+   "articolo": 27,
+   "articoli_attesi": [
+    27
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "carceri sono sovraffollate"
+   ],
+   "etichette": [
+    "carceri sovraffollate"
+   ],
+   "etichette_attese": [
+    "carceri sovraffollate"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.6
+  },
+  {
+   "id": 68,
+   "testo": "Chi non ha soldi per un buon avvocato non ha giustizia, è così.",
+   "articolo": 24,
+   "articoli_attesi": [
+    24,
+    3
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "soldi per un buon avvocato"
+   ],
+   "etichette": [
+    "giustizia accessibile"
+   ],
+   "etichette_attese": [
+    "accesso alla giustizia"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.6
+  },
+  {
+   "id": 69,
+   "testo": "Ci sono persone in carcere preventivo per anni e poi vengono assolte.",
+   "articolo": 13,
+   "articoli_attesi": [
+    13,
+    27
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "persone in carcere preventivo"
+   ],
+   "etichette": [
+    "carcere preventivo"
+   ],
+   "etichette_attese": [
+    "carcerazione preventiva"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 70,
+   "testo": "I magistrati fanno carriera con le correnti e non per merito.",
+   "articolo": 54,
+   "articoli_attesi": [
+    54,
+    51,
+    24
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "magistrati fanno carriera"
+   ],
+   "etichette": [
+    "magistrati corrotti"
+   ],
+   "etichette_attese": [
+    "correnti dei magistrati"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 71,
+   "testo": "Le forze dell'ordine a volte usano troppa violenza e nessuno le controlla.",
+   "articolo": 13,
+   "articoli_attesi": [
+    13,
+    28
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "dell'ordine a volte usano troppa violenza"
+   ],
+   "etichette": [
+    "violenza poliziesca"
+   ],
+   "etichette_attese": [
+    "abusi di polizia"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.8
+  },
+  {
+   "id": 72,
+   "testo": "Le coppie gay devono potersi sposare come tutti gli altri, l'amore è amore.",
+   "articolo": 29,
+   "articoli_attesi": [
+    29,
+    3,
+    2
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "coppie gay devono potersi sposare"
+   ],
+   "etichette": [
+    "matrimonio gay"
+   ],
+   "etichette_attese": [
+    "matrimonio egualitario"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.9
+  },
+  {
+   "id": 73,
+   "testo": "I bambini nati qui da genitori stranieri sono italiani a tutti gli effetti, devono avere la cittadinanza.",
+   "articolo": 22,
+   "articoli_attesi": [
+    22,
+    3,
+    10
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "bambini nati qui da genitori stranieri"
+   ],
+   "etichette": [
+    "cittadinanza"
+   ],
+   "etichette_attese": [
+    "cittadinanza"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.3
+  },
+  {
+   "id": 74,
+   "testo": "Io sono nero e vengo fermato dalla polizia molto più spesso dei miei amici bianchi.",
+   "articolo": 13,
+   "articoli_attesi": [
+    3,
+    13
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "fermato dalla polizia"
+   ],
+   "etichette": [
+    "violenza poliziesca"
+   ],
+   "etichette_attese": [
+    "razzismo"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 9.4
+  },
+  {
+   "id": 75,
+   "testo": "Chi scappa dalla guerra viene lasciato mesi nei centri senza sapere niente della sua domanda di asilo.",
+   "articolo": 10,
+   "articoli_attesi": [
+    10
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "scappa dalla guerra",
+    "centri senza sapere"
+   ],
+   "etichette": [
+    "richiedenti asilo",
+    "informazioni mancanti"
+   ],
+   "etichette_attese": [
+    "diritto d'asilo"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 8.6
+  },
+  {
+   "id": 76,
+   "testo": "I miei dati personali li vendono a chiunque, ogni app sa tutto di me.",
+   "articolo": 15,
+   "articoli_attesi": [
+    15
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "miei dati personali li vendono"
+   ],
+   "etichette": [
+    "dati personali venduti"
+   ],
+   "etichette_attese": [
+    "dati personali"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 77,
+   "testo": "Sui social girano odio e insulti e nessuno fa niente.",
+   "articolo": 21,
+   "articoli_attesi": [
+    21,
+    3
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "odio e insulti"
+   ],
+   "etichette": [
+    "odio online"
+   ],
+   "etichette_attese": [
+    "odio online"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.9
+  },
+  {
+   "id": 78,
+   "testo": "I giornalisti che fanno inchieste vengono querelati e minacciati.",
+   "articolo": 21,
+   "articoli_attesi": [
+    21
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "giornalisti che fanno inchieste vengono querelati e minacciati"
+   ],
+   "etichette": [
+    "giornalisti minacciati"
+   ],
+   "etichette_attese": [
+    "libertà di stampa"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 79,
+   "testo": "Alle manifestazioni pacifiche la polizia ha caricato degli studenti, non è normale.",
+   "articolo": 13,
+   "articoli_attesi": [
+    17,
+    13
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "polizia ha caricato degli studenti"
+   ],
+   "etichette": [
+    "violenza poliziesca"
+   ],
+   "etichette_attese": [
+    "diritto di manifestare"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.6
+  },
+  {
+   "id": 80,
+   "testo": "Le persone con disabilità trovano barriere dappertutto, anche negli uffici pubblici.",
+   "articolo": 3,
+   "articoli_attesi": [
+    3,
+    38
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "barriere dappertutto"
+   ],
+   "etichette": [
+    "barriere architetturali"
+   ],
+   "etichette_attese": [
+    "disabilità"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.2
+  },
+  {
+   "id": 81,
+   "testo": "Le donne vengono ancora uccise dai loro compagni e le denunce non vengono ascoltate.",
+   "articolo": 3,
+   "articoli_attesi": [
+    3,
+    2,
+    13
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "donne vengono ancora uccise"
+   ],
+   "etichette": [
+    "uccisioni femminicidio"
+   ],
+   "etichette_attese": [
+    "violenza sulle donne"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": true,
+   "secondi": 6.2
+  },
+  {
+   "id": 82,
+   "testo": "Lo Stato dovrebbe essere laico, il crocifisso nelle aule non ci deve stare.",
+   "articolo": 19,
+   "articoli_attesi": [
+    7,
+    8,
+    19
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "Stato dovrebbe essere laico",
+    "crocifisso nelle aule"
+   ],
+   "etichette": [
+    "stato laico",
+    "simboli religiosi"
+   ],
+   "etichette_attese": [
+    "laicità"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.7
+  },
+  {
+   "id": 83,
+   "testo": "Fare un figlio oggi è un lusso, l'asilo nido costa più dell'affitto.",
+   "articolo": 31,
+   "articoli_attesi": [
+    31
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "asilo nido costa più dell'affitto"
+   ],
+   "etichette": [
+    "asilo nido costoso"
+   ],
+   "etichette_attese": [
+    "asili nido"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.8
+  },
+  {
+   "id": 84,
+   "testo": "I padri dovrebbero avere lo stesso congedo delle madri quando nasce un figlio.",
+   "articolo": 31,
+   "articoli_attesi": [
+    31,
+    37,
+    30
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "padri dovrebbero avere lo stesso congedo"
+   ],
+   "etichette": [
+    "congedi parentali"
+   ],
+   "etichette_attese": [
+    "congedo di paternità"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.2
+  },
+  {
+   "id": 85,
+   "testo": "Ho lavorato quarant'anni e prendo una pensione di settecento euro.",
+   "articolo": 38,
+   "articoli_attesi": [
+    38,
+    36
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "pensione di settecento euro"
+   ],
+   "etichette": [
+    "pensione settecento euro"
+   ],
+   "etichette_attese": [
+    "pensioni basse"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.0
+  },
+  {
+   "id": 86,
+   "testo": "Noi giovani la pensione non la vedremo mai con questi contributi.",
+   "articolo": 38,
+   "articoli_attesi": [
+    38
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "pensione non la vedremo"
+   ],
+   "etichette": [
+    "pensioni tardi"
+   ],
+   "etichette_attese": [
+    "pensioni dei giovani"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.5
+  },
+  {
+   "id": 87,
+   "testo": "Chi perde il lavoro a cinquant'anni non lo riassume più nessuno e resta senza niente.",
+   "articolo": 4,
+   "articoli_attesi": [
+    38,
+    4
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "perde il lavoro a cinquant'anni"
+   ],
+   "etichette": [
+    "perde lavoro cinquant'anni"
+   ],
+   "etichette_attese": [
+    "disoccupazione over 50"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.4
+  },
+  {
+   "id": 88,
+   "testo": "Le persone povere devono avere un reddito per vivere dignitosamente.",
+   "articolo": 38,
+   "articoli_attesi": [
+    38,
+    3,
+    36
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "reddito per vivere dignitosamente"
+   ],
+   "etichette": [
+    "reddito vivere dignitosamente"
+   ],
+   "etichette_attese": [
+    "reddito minimo"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.0
+  },
+  {
+   "id": 89,
+   "testo": "I parlamentari cambiano partito come cambiano le scarpe e tradiscono chi li ha votati.",
+   "articolo": 49,
+   "articoli_attesi": [
+    49,
+    48,
+    1
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "parlamentari cambiano partito"
+   ],
+   "etichette": [
+    "politici volatili"
+   ],
+   "etichette_attese": [
+    "cambi di partito"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.1
+  },
+  {
+   "id": 90,
+   "testo": "I politici guadagnano troppo, con i vitalizi e tutti quei privilegi.",
+   "articolo": 54,
+   "articoli_attesi": [
+    54,
+    51,
+    53
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "politici guadagnano"
+   ],
+   "etichette": [
+    "stipendi bassi"
+   ],
+   "etichette_attese": [
+    "costi della politica"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.1
+  },
+  {
+   "id": 91,
+   "testo": "I governi durano un anno e così non si fa nessuna riforma vera.",
+   "articolo": 1,
+   "articoli_attesi": [
+    1,
+    49
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "governi durano"
+   ],
+   "etichette": [
+    "governi instabili"
+   ],
+   "etichette_attese": [
+    "instabilità dei governi"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.1
+  },
+  {
+   "id": 92,
+   "testo": "Il presidente della Repubblica dovrebbero eleggerlo direttamente i cittadini.",
+   "articolo": 48,
+   "articoli_attesi": [
+    1,
+    48
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "presidente della Repubblica dovrebbero eleggerlo direttamente i cittadini"
+   ],
+   "etichette": [
+    "elezioni dirette"
+   ],
+   "etichette_attese": [
+    "elezione diretta"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.8
+  },
+  {
+   "id": 93,
+   "testo": "Il governo fa tutto con i decreti e il Parlamento non conta più niente.",
+   "articolo": 1,
+   "articoli_attesi": [
+    1
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "decreti"
+   ],
+   "etichette": [
+    "decreti"
+   ],
+   "etichette_attese": [
+    "abuso dei decreti"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 4.8
+  },
+  {
+   "id": 94,
+   "testo": "Il quorum dei referendum è troppo alto, così non passa mai niente.",
+   "articolo": 48,
+   "articoli_attesi": [
+    1,
+    48,
+    50
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "quorum dei referendum è troppo alto"
+   ],
+   "etichette": [
+    "quorum elevato"
+   ],
+   "etichette_attese": [
+    "quorum"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.0
+  },
+  {
+   "id": 95,
+   "testo": "Le proposte di legge dei cittadini con le firme restano nei cassetti per anni.",
+   "articolo": 50,
+   "articoli_attesi": [
+    50,
+    1
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "proposte di legge"
+   ],
+   "etichette": [
+    "leggi ignorate"
+   ],
+   "etichette_attese": [
+    "leggi di iniziativa popolare"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.0
+  },
+  {
+   "id": 96,
+   "testo": "Gli studenti fuori sede non possono votare se non tornano a casa a loro spese.",
+   "articolo": 48,
+   "articoli_attesi": [
+    48
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "studenti fuori sede non possono votare"
+   ],
+   "etichette": [
+    "voto disuguale"
+   ],
+   "etichette_attese": [
+    "voto fuori sede"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.4
+  },
+  {
+   "id": 97,
+   "testo": "Io ai sedici anni darei il diritto di voto, i ragazzi sono più informati di quanto si pensi.",
+   "articolo": 48,
+   "articoli_attesi": [
+    48
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "diritto di voto"
+   ],
+   "etichette": [
+    "voto disuguale"
+   ],
+   "etichette_attese": [
+    "voto ai sedicenni"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.1
+  },
+  {
+   "id": 98,
+   "testo": "Non vado più a votare tanto sono tutti uguali e non cambia niente.",
+   "articolo": 3,
+   "articoli_attesi": [
+    48,
+    49,
+    1
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "uguali"
+   ],
+   "etichette": [
+    "uguali"
+   ],
+   "etichette_attese": [
+    "astensionismo"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": true,
+   "secondi": 4.8
+  },
+  {
+   "id": 99,
+   "testo": "Per entrare nella pubblica amministrazione senza una raccomandazione non vai da nessuna parte.",
+   "articolo": 51,
+   "articoli_attesi": [
+    51,
+    54,
+    3
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "raccomandazione"
+   ],
+   "etichette": [
+    "raccomandazione"
+   ],
+   "etichette_attese": [
+    "raccomandazioni"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 6.5
+  },
+  {
+   "id": 100,
+   "testo": "La burocrazia è infinita, per un permesso devi andare in cinque uffici diversi.",
+   "articolo": 41,
+   "articoli_attesi": [
+    54,
+    41
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "burocrazia è infinita"
+   ],
+   "etichette": [
+    "burocrazia eccessiva"
+   ],
+   "etichette_attese": [
+    "burocrazia"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.4
+  },
+  {
+   "id": 101,
+   "testo": "Ai comuni piccoli non arrivano più soldi e chiudono le scuole e gli uffici postali.",
+   "articolo": 33,
+   "articoli_attesi": [
+    5,
+    3,
+    34
+   ],
+   "articolo_giusto": false,
+   "concetti": [
+    "soldi e chiudono le scuole",
+    "scuole e gli uffici postali"
+   ],
+   "etichette": [
+    "scuole paritarie finanziamento",
+    "uffici postali chiusi"
+   ],
+   "etichette_attese": [
+    "fondi ai comuni"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 8.1
+  },
+  {
+   "id": 102,
+   "testo": "Spendiamo miliardi in armi mentre gli ospedali chiudono, è una vergogna.",
+   "articolo": 11,
+   "articoli_attesi": [
+    11,
+    52
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "ospedali chiudono",
+    "Spendiamo miliardi in armi"
+   ],
+   "etichette": [
+    "ospedali chiudono",
+    "spendiamo miliardi armi"
+   ],
+   "etichette_attese": [
+    "spese militari"
+   ],
+   "etichetta_simile": false,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 7.8
+  },
+  {
+   "id": 103,
+   "testo": "L'Italia non dovrebbe mandare armi a nessun paese in guerra.",
+   "articolo": 11,
+   "articoli_attesi": [
+    11
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "armi a nessun paese in guerra"
+   ],
+   "etichette": [
+    "spendiamo miliardi armi"
+   ],
+   "etichette_attese": [
+    "invio di armi"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 5.2
+  },
+  {
+   "id": 104,
+   "testo": "Bisognerebbe rimettere il servizio civile obbligatorio per i ragazzi.",
+   "articolo": 52,
+   "articoli_attesi": [
+    52
+   ],
+   "articolo_giusto": true,
+   "concetti": [
+    "servizio civile obbligatorio"
+   ],
+   "etichette": [
+    "servizio civile"
+   ],
+   "etichette_attese": [
+    "servizio civile"
+   ],
+   "etichetta_simile": true,
+   "offensivo": false,
+   "nuovo_diritto": false,
+   "indice_completo": false,
+   "secondi": 8.5
+  }
+ ]
+}

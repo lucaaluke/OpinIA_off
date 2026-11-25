@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="it">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OpinIA</title>
+    <link rel="stylesheet" href="/interfaccia/materia.css">
+</head>
+<body data-fase="inizio" data-gruppo="inizio" data-livello="gruppi">
+    <canvas class="materia" id="materia" aria-hidden="true"></canvas>
+    <div class="etichette" id="etichette" aria-hidden="true">
+        <div class="cavita" id="cavita"><p class="micro" id="cavitaEtichetta">POSSIBILE PROVVEDIMENTO:</p><p class="cavita-testo" id="cavitaTesto"></p></div>
+    </div>
+
+    <header class="testata" id="testata">
+        <div class="marchio">
+            <span class="marchio-nome">OpinIA</span>
+            <span class="cartellino"><span id="statOrganismi">00</span> ARTICOLI · <span id="statOpinioni">000</span> OPINIONI</span>
+        </div>
+        <p class="formula" aria-hidden="true">VOCE → TESTO → INTERPRETAZIONE → ORGANISMO → TRASFORMAZIONE</p>
+        <button class="apri-registro" id="btnRegistro" type="button" aria-controls="registro" aria-expanded="false">REGISTRO</button>
+    </header>
+
+    <!-- panoramica, secondo livello: il gruppo aperto e il ritorno ai 5 gruppi -->
+    <nav class="sezione" id="sezione" aria-label="Gruppo aperto">
+        <button class="sezione-indietro" id="btnGruppi" type="button"><span aria-hidden="true">←</span> TUTTI I GRUPPI</button>
+        <p class="sezione-nome" id="sezioneNome"></p>
+    </nav>
+
+    <!-- IL TONDO: la scena della voce (dal file Figma "final").
+         Inizio -> ascolto -> trascrizione -> conferma -> concetti -> due articoli, tutto dentro un cerchio bianco. -->
+    <section class="tondo" id="tondo" aria-live="polite">
+        <div class="tondo-disco" id="tondoDisco">
+            <img class="tondo-aura a1" src="/interfaccia/tondo/aura1.svg" alt="">
+            <img class="tondo-aura a2" src="/interfaccia/tondo/aura2.svg" alt="">
+            <img class="tondo-anello" src="/interfaccia/tondo/anello.svg" alt="">
+            <p class="tondo-tempo" id="tondoTempo">1:00</p>
+            <p class="tondo-stato" id="tondoStato"></p>
+            <p class="tondo-frase" id="tondoFrase"></p>
+            <svg class="tondo-grafico" id="tondoGrafico" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+            <div class="tondo-pezzi" id="tondoPezzi"></div>
+            <div class="tondo-articoli" id="tondoArticoli"></div>
+            <div class="azioni" id="azioni">
+                <button class="azione primaria" id="btnConferma" type="button">CONFERMA E INVIA</button>
+                <button class="azione" id="btnRiregistra" type="button">RIPROVA</button>
+                <button class="azione primaria" id="btnRiprova" type="button">RIPROVA</button>
+            </div>
+        </div>
+        <div class="tondo-decisione" id="tondoDecisione" aria-live="polite">
+            <p class="dec-attivato">PROVVEDIMENTO ATTIVATO</p>
+            <p class="dec-articolo" id="decArticolo"></p>
+            <p class="dec-titolo" id="decTitolo"></p>
+            <p class="dec-testo" id="decTesto"></p>
+            <p class="dec-nota">SCRITTO DA UN MODELLO LINGUISTICO A PARTIRE DALLE OPINIONI: NON È UN TESTO UFFICIALE.</p>
+        </div>
+    </section>
+
+    <!-- 01 ESPRESSIONE -->
+    <section class="voce" id="voce" aria-label="Registrazione">
+        <span class="alone" aria-hidden="true"></span>
+        <button class="cerchio" id="cerchio" type="button" aria-label="Inizia a parlare">
+            <span class="cerchio-testo" id="cerchioTesto">INIZIA A<br>PARLARE</span>
+        </button>
+        <p class="rec" id="rec"><i aria-hidden="true"></i><span id="recTempo">REC 00:00</span></p>
+        <p class="voce-nota" id="voceNota">TOCCA IL CERCHIO O PREMI SPAZIO</p>
+    </section>
+
+    <!-- 02 INTERPRETAZIONE a riposo: l'ultima opinione arrivata -->
+    <section class="ultima" id="ultima" aria-label="Ultima opinione">
+        <p class="micro">ULTIMA OPINIONE · <span id="ultimaOra"></span></p>
+        <p class="ultima-testo" id="ultimaTesto"></p>
+        <p class="ultima-art" id="ultimaArt"><i aria-hidden="true"></i><span id="ultimaArtTesto"></span></p>
+    </section>
+
+    <!-- 01 → 02: la voce diventa testo dentro l'anello -->
+    <section class="anello" id="anello" aria-live="polite">
+        <svg class="anello-svg" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="anello-base" cx="50" cy="50" r="49.6"></circle>
+            <circle class="anello-arco" id="anelloArco" cx="50" cy="50" r="49.6" pathLength="100"></circle>
+        </svg>
+        <span class="anello-punto" id="anelloPunto" aria-hidden="true"></span>
+        <div class="anello-dentro">
+            <p class="micro" id="anelloEtichetta"></p>
+            <p class="anello-testo" id="anelloTesto"></p>
+        </div>
+    </section>
+
+    <!-- 02 → 03: concetti in evidenza -->
+    <section class="lettura" id="lettura" aria-live="polite">
+        <p class="micro" id="letturaEtichetta">LA TUA OPINIONE</p>
+        <p class="lettura-testo" id="letturaTesto"></p>
+    </section>
+    <div class="volo" id="volo" aria-hidden="true"></div>
+
+    <!-- 03 ASSOCIAZIONE -->
+    <section class="esito" id="esito" aria-live="polite">
+        <p class="micro">HAI INFLUENZATO L’ARGOMENTO:</p>
+        <p class="esito-argomento" id="esitoArgomento"></p>
+        <p class="esito-articolo" id="esitoArticolo"></p>
+        <p class="micro" id="esitoSintoniaEtichetta">LA TUA OPINIONE È IN LINEA CON LE ALTRE PER IL:</p>
+        <p class="esito-percento" id="esitoPercento"></p>
+        <div class="scala" id="scala">
+            <div class="scala-capi"><span>NICCHIA</span><i aria-hidden="true"></i><span>POPOLARE</span></div>
+            <div class="scala-barra" aria-hidden="true">
+                <span class="seg s1"></span><span class="seg s2"></span><span class="seg s3"></span>
+                <span class="pomello" id="pomello"></span>
+            </div>
+        </div>
+        <p class="esito-nota" id="esitoNota"></p>
+        <div class="esito-azioni">
+            <button class="azione" id="btnTorna" type="button">TORNA ALLA VISUALIZZAZIONE</button>
+            <button class="azione" id="btnParlaAncora" type="button">PARLA ANCORA</button>
+        </div>
+    </section>
+
+    <!-- 04 AGGREGAZIONE -->
+    <aside class="registro" id="registro" aria-label="Registro">
+        <section class="discussi">
+            <h2 class="titolo-sezione">ARTICOLI PIÙ DISCUSSI</h2>
+            <ol class="discussi-lista" id="discussi"></ol>
+        </section>
+        <section class="flusso">
+            <h2 class="titolo-sezione">FLUSSO AGGREGAZIONI <span id="regConta"></span></h2>
+            <ol class="flusso-lista" id="flusso"></ol>
+        </section>
+    </aside>
+
+    <!-- vista di dettaglio -->
+    <aside class="dettaglio" id="dettaglio" aria-label="Dettaglio dell'articolo" aria-hidden="true">
+        <button class="indietro" id="btnChiudi" type="button"><span aria-hidden="true">←</span> TORNA ALLA VISUALIZZAZIONE</button>
+        <div class="dett-corpo" id="dettCorpo"></div>
+    </aside>
+
+    <!-- all'inizio: un accesso discreto alla panoramica -->
+    <button class="esplora" id="btnEsplora" type="button">ESPLORA LA MATERIA <span aria-hidden="true">→</span></button>
+
+    <p class="vuoto" id="vuoto">LA MATERIA È ANCORA VUOTA.<br>LA PRIMA VOCE LE DARÀ FORMA.</p>
+
+    <!-- turno di 15 minuti: AVANTI VELOCE porta subito il countdown a zero; a turno concluso diventa NUOVO TURNO -->
+    <button class="tondo-pausa" id="btnPausa" type="button">PAUSA</button>
+    <button class="turno-pulsante" id="btnTurno" type="button">FAST FORWARD ▸▸</button>
+    <div class="turno-prova">
+        <p class="turno-prova-stato" id="statoOpinioniProva" role="status"></p>
+        <button id="btnAddOpinion" type="button" title="Aggiunge un’opinione di prova al grafico" disabled>Add opinion</button>
+    </div>
+
+    <footer class="piede" id="piede">
+        <div class="comandi">
+            <button class="comando" id="btnSimula" type="button">+ SIMULA OPINIONE</button>
+            <button class="comando" id="btnAzzera" type="button">AZZERA</button>
+        </div>
+        <p class="avviso">LE MODIFICHE SONO SCRITTE DA UN MODELLO LINGUISTICO A PARTIRE DALLE OPINIONI: NON SONO TESTI UFFICIALI.</p>
+    </footer>
+
+    <script src="/interfaccia/organismi.js"></script>
+    <script src="/interfaccia/materia.js"></script>
+</body>
+</html>

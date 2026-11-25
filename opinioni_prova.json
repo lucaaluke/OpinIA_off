@@ -1,0 +1,1170 @@
+{
+ "nota": "Opinioni di prova scritte a mano in stile parlato, per misurare il sistema. 'articoli_attesi' = risposte accettabili; 'etichette_attese' = indicazione, non punteggio rigido. Dal 20-11-2026 l'installazione usa solo gli articoli 1-54: le opinioni su altre materie hanno come risposta il principio o il diritto più vicino (vedi 'nota').",
+ "opinioni": [
+  {
+   "id": 1,
+   "testo": "Io lavoro otto ore al giorno e a fine mese non ci arrivo, lo stipendio è sempre quello da dieci anni.",
+   "articoli_attesi": [
+    36
+   ],
+   "etichette_attese": [
+    "stipendi bassi"
+   ]
+  },
+  {
+   "id": 2,
+   "testo": "Ma secondo me ci vuole un salario minimo, perché ci sono persone che prendono quattro euro l'ora.",
+   "articoli_attesi": [
+    36
+   ],
+   "etichette_attese": [
+    "salario minimo"
+   ]
+  },
+  {
+   "id": 3,
+   "testo": "Ho trentadue anni e ho fatto solo contratti a tempo determinato, sei mesi qua, tre mesi là.",
+   "articoli_attesi": [
+    35,
+    4
+   ],
+   "etichette_attese": [
+    "contratti precari"
+   ]
+  },
+  {
+   "id": 4,
+   "testo": "Gli stage non pagati andrebbero vietati, è sfruttamento e basta.",
+   "articoli_attesi": [
+    35,
+    36
+   ],
+   "etichette_attese": [
+    "stage non pagati"
+   ]
+  },
+  {
+   "id": 5,
+   "testo": "Mio figlio è laureato in ingegneria e se n'è andato in Germania perché qui non trovava niente.",
+   "articoli_attesi": [
+    35,
+    4
+   ],
+   "etichette_attese": [
+    "fuga all'estero"
+   ]
+  },
+  {
+   "id": 6,
+   "testo": "Faccio il rider e se mi faccio male non ho nessuna tutela, niente malattia niente ferie.",
+   "articoli_attesi": [
+    35,
+    36,
+    38
+   ],
+   "etichette_attese": [
+    "tutele dei rider"
+   ]
+  },
+  {
+   "id": 7,
+   "testo": "Gli straordinari non ce li pagano mai, ti dicono o fai così o c'è la fila fuori.",
+   "articoli_attesi": [
+    36,
+    35
+   ],
+   "etichette_attese": [
+    "straordinari non pagati"
+   ]
+  },
+  {
+   "id": 8,
+   "testo": "Nel mio paese la disoccupazione giovanile è altissima, i ragazzi stanno a casa senza far niente.",
+   "articoli_attesi": [
+    4,
+    35
+   ],
+   "etichette_attese": [
+    "disoccupazione giovanile"
+   ]
+  },
+  {
+   "id": 9,
+   "testo": "Ancora oggi le donne vengono pagate meno degli uomini per fare lo stesso lavoro.",
+   "articoli_attesi": [
+    37,
+    3
+   ],
+   "etichette_attese": [
+    "disparità salariale"
+   ]
+  },
+  {
+   "id": 10,
+   "testo": "Quando ho detto che ero incinta non mi hanno rinnovato il contratto.",
+   "articoli_attesi": [
+    37,
+    31,
+    3
+   ],
+   "etichette_attese": [
+    "discriminazione maternità"
+   ]
+  },
+  {
+   "id": 11,
+   "testo": "Il lavoro nero nei campi è ovunque, i braccianti vengono pagati due euro a cassetta.",
+   "articoli_attesi": [
+    35,
+    36
+   ],
+   "etichette_attese": [
+    "caporalato"
+   ]
+  },
+  {
+   "id": 12,
+   "testo": "In fabbrica la sicurezza non la controlla nessuno e l'anno scorso è morto un collega.",
+   "articoli_attesi": [
+    41,
+    35,
+    32
+   ],
+   "etichette_attese": [
+    "sicurezza sul lavoro"
+   ]
+  },
+  {
+   "id": 13,
+   "testo": "Ehm, io penso che i sindacati non rappresentano più i lavoratori veri, quelli precari.",
+   "articoli_attesi": [
+    39
+   ],
+   "etichette_attese": [
+    "sindacati"
+   ]
+  },
+  {
+   "id": 14,
+   "testo": "Ogni volta che c'è sciopero dei treni io perdo una giornata di lavoro, ci vorrebbero più regole.",
+   "articoli_attesi": [
+    40
+   ],
+   "etichette_attese": [
+    "scioperi dei trasporti"
+   ]
+  },
+  {
+   "id": 15,
+   "testo": "Sono un piccolo artigiano e tra tasse e burocrazia lavoro tre mesi l'anno per lo Stato.",
+   "articoli_attesi": [
+    53,
+    45,
+    41
+   ],
+   "etichette_attese": [
+    "tasse sugli artigiani"
+   ],
+   "nota": "perimetro 1-54: prima [53, 45, 41, 97]"
+  },
+  {
+   "id": 16,
+   "testo": "Gli affitti a Milano sono impossibili, settecento euro per una stanza è una follia.",
+   "articoli_attesi": [
+    47,
+    42
+   ],
+   "etichette_attese": [
+    "affitti alti"
+   ]
+  },
+  {
+   "id": 17,
+   "testo": "Noi giovani non possiamo comprare casa perché le banche il mutuo non te lo danno senza contratto fisso.",
+   "articoli_attesi": [
+    47
+   ],
+   "etichette_attese": [
+    "mutui"
+   ]
+  },
+  {
+   "id": 18,
+   "testo": "Ci sono migliaia di case sfitte e intanto la gente dorme in macchina.",
+   "articoli_attesi": [
+    42,
+    47
+   ],
+   "etichette_attese": [
+    "case sfitte"
+   ]
+  },
+  {
+   "id": 19,
+   "testo": "Nella mia città il centro è diventato tutto affitti brevi per turisti e i residenti se ne vanno.",
+   "articoli_attesi": [
+    47,
+    42
+   ],
+   "etichette_attese": [
+    "affitti brevi"
+   ]
+  },
+  {
+   "id": 20,
+   "testo": "Gli studenti fuori sede pagano cifre assurde per un posto letto in doppia.",
+   "articoli_attesi": [
+    34,
+    47
+   ],
+   "etichette_attese": [
+    "alloggi per studenti"
+   ]
+  },
+  {
+   "id": 21,
+   "testo": "Ci hanno sfrattato con due bambini piccoli e il comune non ci ha dato nessuna alternativa.",
+   "articoli_attesi": [
+    47,
+    14,
+    31
+   ],
+   "etichette_attese": [
+    "sfratti"
+   ]
+  },
+  {
+   "id": 22,
+   "testo": "Le case popolari sono poche e la graduatoria non si muove da anni.",
+   "articoli_attesi": [
+    47
+   ],
+   "etichette_attese": [
+    "case popolari"
+   ]
+  },
+  {
+   "id": 23,
+   "testo": "Le bollette della luce sono raddoppiate e non riesco più a pagarle.",
+   "articoli_attesi": [
+    43
+   ],
+   "etichette_attese": [
+    "bollette care"
+   ]
+  },
+  {
+   "id": 24,
+   "testo": "Per una mammografia mi hanno dato appuntamento tra un anno e mezzo, è vergognoso.",
+   "articoli_attesi": [
+    32
+   ],
+   "etichette_attese": [
+    "liste d'attesa"
+   ]
+  },
+  {
+   "id": 25,
+   "testo": "Al pronto soccorso ho aspettato quattordici ore su una barella nel corridoio.",
+   "articoli_attesi": [
+    32
+   ],
+   "etichette_attese": [
+    "pronto soccorso"
+   ]
+  },
+  {
+   "id": 26,
+   "testo": "Nel mio paese non c'è più il medico di base, è andato in pensione e nessuno l'ha sostituito.",
+   "articoli_attesi": [
+    32
+   ],
+   "etichette_attese": [
+    "medici di base"
+   ]
+  },
+  {
+   "id": 27,
+   "testo": "Chi ha i soldi va dal privato e si cura subito, chi non li ha aspetta e magari muore.",
+   "articoli_attesi": [
+    32,
+    3
+   ],
+   "etichette_attese": [
+    "sanità privata"
+   ]
+  },
+  {
+   "id": 28,
+   "testo": "Al sud la sanità funziona molto peggio che al nord, e la gente va a curarsi a Milano.",
+   "articoli_attesi": [
+    32,
+    3
+   ],
+   "etichette_attese": [
+    "divario sanitario"
+   ],
+   "nota": "perimetro 1-54: prima [32, 117, 119]"
+  },
+  {
+   "id": 29,
+   "testo": "Lo psicologo dovrebbe essere gratuito per tutti, soprattutto per i ragazzi.",
+   "articoli_attesi": [
+    32
+   ],
+   "etichette_attese": [
+    "salute mentale"
+   ]
+  },
+  {
+   "id": 30,
+   "testo": "Gli infermieri sono pochissimi e fanno turni di dodici ore, così sbagliano per forza.",
+   "articoli_attesi": [
+    32,
+    36
+   ],
+   "etichette_attese": [
+    "carenza di infermieri"
+   ]
+  },
+  {
+   "id": 31,
+   "testo": "I farmaci per le malattie rare costano tantissimo e non sono tutti passati dal servizio sanitario.",
+   "articoli_attesi": [
+    32
+   ],
+   "etichette_attese": [
+    "farmaci"
+   ]
+  },
+  {
+   "id": 32,
+   "testo": "Mia nonna non è autosufficiente e la RSA costa tremila euro al mese, come facciamo?",
+   "articoli_attesi": [
+    38,
+    32
+   ],
+   "etichette_attese": [
+    "assistenza anziani"
+   ]
+  },
+  {
+   "id": 33,
+   "testo": "Ho dovuto aspettare otto mesi per una risonanza magnetica all'ospedale pubblico.",
+   "articoli_attesi": [
+    32
+   ],
+   "etichette_attese": [
+    "liste d'attesa"
+   ]
+  },
+  {
+   "id": 34,
+   "testo": "Secondo me il fine vita deve essere un diritto, ognuno deve poter decidere quando basta.",
+   "articoli_attesi": [
+    32,
+    2,
+    13
+   ],
+   "etichette_attese": [
+    "fine vita"
+   ]
+  },
+  {
+   "id": 35,
+   "testo": "I vaccini dovrebbero essere obbligatori per andare a scuola, punto.",
+   "articoli_attesi": [
+    32,
+    34
+   ],
+   "etichette_attese": [
+    "vaccini"
+   ]
+  },
+  {
+   "id": 36,
+   "testo": "Le scuole cadono a pezzi, nella mia aula piove dentro quando fa brutto tempo.",
+   "articoli_attesi": [
+    34
+   ],
+   "etichette_attese": [
+    "edifici scolastici"
+   ]
+  },
+  {
+   "id": 37,
+   "testo": "I professori precari cambiano ogni anno e i ragazzi non hanno continuità.",
+   "articoli_attesi": [
+    34,
+    35,
+    33
+   ],
+   "etichette_attese": [
+    "insegnanti precari"
+   ],
+   "nota": "perimetro 1-54: prima [34, 35, 97]"
+  },
+  {
+   "id": 38,
+   "testo": "L'università costa troppo, tra tasse affitto e libri una famiglia normale non ce la fa.",
+   "articoli_attesi": [
+    34
+   ],
+   "etichette_attese": [
+    "costo dell'università"
+   ]
+  },
+  {
+   "id": 39,
+   "testo": "Le borse di studio arrivano in ritardo o non arrivano proprio anche se ne hai diritto.",
+   "articoli_attesi": [
+    34
+   ],
+   "etichette_attese": [
+    "borse di studio"
+   ]
+  },
+  {
+   "id": 40,
+   "testo": "Gli insegnanti di sostegno non bastano e i ragazzi disabili restano soli in classe.",
+   "articoli_attesi": [
+    34,
+    3,
+    38
+   ],
+   "etichette_attese": [
+    "insegnanti di sostegno"
+   ]
+  },
+  {
+   "id": 41,
+   "testo": "Il numero chiuso a medicina è assurdo e poi ci mancano i medici.",
+   "articoli_attesi": [
+    34,
+    33,
+    32
+   ],
+   "etichette_attese": [
+    "numero chiuso"
+   ]
+  },
+  {
+   "id": 42,
+   "testo": "Le scuole paritarie non dovrebbero prendere soldi pubblici.",
+   "articoli_attesi": [
+    33,
+    34
+   ],
+   "etichette_attese": [
+    "scuole paritarie"
+   ]
+  },
+  {
+   "id": 43,
+   "testo": "Nella scuola si dovrebbe insegnare educazione civica e anche educazione sessuale seriamente.",
+   "articoli_attesi": [
+    34,
+    33
+   ],
+   "etichette_attese": [
+    "educazione civica"
+   ]
+  },
+  {
+   "id": 44,
+   "testo": "Ehm, i ragazzi che abbandonano la scuola a quindici anni sono troppi, soprattutto qui al sud.",
+   "articoli_attesi": [
+    34
+   ],
+   "etichette_attese": [
+    "abbandono scolastico"
+   ]
+  },
+  {
+   "id": 45,
+   "testo": "Per la ricerca in Italia non si investe niente e i ricercatori guadagnano una miseria.",
+   "articoli_attesi": [
+    9,
+    33,
+    34
+   ],
+   "etichette_attese": [
+    "ricerca"
+   ]
+  },
+  {
+   "id": 46,
+   "testo": "Il treno regionale per andare a lavoro è sempre in ritardo, almeno mezz'ora ogni mattina.",
+   "articoli_attesi": [
+    16,
+    43
+   ],
+   "etichette_attese": [
+    "treni in ritardo"
+   ],
+   "nota": "perimetro 1-54: prima [16, 43, 117]"
+  },
+  {
+   "id": 47,
+   "testo": "L'autobus nella mia zona passa una volta ogni ora e la sera non passa proprio.",
+   "articoli_attesi": [
+    16,
+    43
+   ],
+   "etichette_attese": [
+    "autobus rari"
+   ],
+   "nota": "perimetro 1-54: prima [16, 43, 117]"
+  },
+  {
+   "id": 48,
+   "testo": "I trasporti pubblici dovrebbero essere gratuiti per studenti e anziani.",
+   "articoli_attesi": [
+    43,
+    16,
+    34
+   ],
+   "etichette_attese": [
+    "trasporti gratuiti"
+   ]
+  },
+  {
+   "id": 49,
+   "testo": "Nei paesi di montagna se non hai la macchina sei isolato completamente.",
+   "articoli_attesi": [
+    16,
+    44
+   ],
+   "etichette_attese": [
+    "isolamento"
+   ],
+   "nota": "perimetro 1-54: prima [16, 44, 119]"
+  },
+  {
+   "id": 50,
+   "testo": "Le strade sono piene di buche e nessuno le ripara, ho rotto due gomme in un mese.",
+   "articoli_attesi": [
+    16,
+    43
+   ],
+   "etichette_attese": [
+    "strade dissestate"
+   ],
+   "nota": "perimetro 1-54: prima [97, 118]"
+  },
+  {
+   "id": 51,
+   "testo": "I treni la mattina sono pieni come carri bestiame, si viaggia in piedi.",
+   "articoli_attesi": [
+    16,
+    43
+   ],
+   "etichette_attese": [
+    "treni affollati"
+   ]
+  },
+  {
+   "id": 52,
+   "testo": "Per una persona in carrozzina prendere la metro è impossibile, gli ascensori sono sempre rotti.",
+   "articoli_attesi": [
+    3,
+    16
+   ],
+   "etichette_attese": [
+    "barriere architettoniche"
+   ]
+  },
+  {
+   "id": 53,
+   "testo": "Ogni estate fa più caldo e la siccità sta distruggendo l'agricoltura.",
+   "articoli_attesi": [
+    9,
+    44
+   ],
+   "etichette_attese": [
+    "siccità"
+   ]
+  },
+  {
+   "id": 54,
+   "testo": "Nella mia città l'aria è irrespirabile, i bambini hanno tutti l'asma.",
+   "articoli_attesi": [
+    9,
+    32
+   ],
+   "etichette_attese": [
+    "inquinamento dell'aria"
+   ]
+  },
+  {
+   "id": 55,
+   "testo": "Continuano a costruire capannoni sui terreni agricoli, si cementifica tutto.",
+   "articoli_attesi": [
+    9,
+    44,
+    42
+   ],
+   "etichette_attese": [
+    "consumo di suolo"
+   ]
+  },
+  {
+   "id": 56,
+   "testo": "Le aziende che inquinano i fiumi dovrebbero pagare e chiudere.",
+   "articoli_attesi": [
+    41,
+    9
+   ],
+   "etichette_attese": [
+    "aziende inquinanti"
+   ]
+  },
+  {
+   "id": 57,
+   "testo": "Gli animali negli allevamenti intensivi vivono in condizioni terribili.",
+   "articoli_attesi": [
+    9,
+    44
+   ],
+   "etichette_attese": [
+    "allevamenti intensivi"
+   ]
+  },
+  {
+   "id": 58,
+   "testo": "Bisogna puntare sul solare e sull'eolico e smettere con il gas e il carbone.",
+   "articoli_attesi": [
+    9,
+    43,
+    41
+   ],
+   "etichette_attese": [
+    "energie rinnovabili"
+   ]
+  },
+  {
+   "id": 59,
+   "testo": "Ogni volta che piove forte c'è un'alluvione perché il territorio non è curato.",
+   "articoli_attesi": [
+    9,
+    44
+   ],
+   "etichette_attese": [
+    "dissesto idrogeologico"
+   ],
+   "nota": "perimetro 1-54: prima [9, 117]"
+  },
+  {
+   "id": 60,
+   "testo": "Le tasse le pagano sempre i soliti, i lavoratori dipendenti, gli altri evadono.",
+   "articoli_attesi": [
+    53
+   ],
+   "etichette_attese": [
+    "evasione fiscale"
+   ]
+  },
+  {
+   "id": 61,
+   "testo": "I grandi patrimoni dovrebbero pagare di più, non è giusto che il miliardario paghi come me.",
+   "articoli_attesi": [
+    53,
+    42
+   ],
+   "etichette_attese": [
+    "tassare i ricchi"
+   ]
+  },
+  {
+   "id": 62,
+   "testo": "Il debito pubblico lo stiamo lasciando ai nostri figli e nessuno ne risponde.",
+   "articoli_attesi": [
+    53,
+    47,
+    2
+   ],
+   "etichette_attese": [
+    "debito pubblico"
+   ],
+   "nota": "perimetro 1-54: prima [81]"
+  },
+  {
+   "id": 63,
+   "testo": "Le multinazionali fanno miliardi in Italia e pagano le tasse in Irlanda.",
+   "articoli_attesi": [
+    53,
+    41
+   ],
+   "etichette_attese": [
+    "tasse delle multinazionali"
+   ]
+  },
+  {
+   "id": 64,
+   "testo": "Mi è arrivata una cartella esattoriale per una multa di dieci anni fa che avevo già pagato.",
+   "articoli_attesi": [
+    24,
+    53
+   ],
+   "etichette_attese": [
+    "cartelle esattoriali"
+   ],
+   "nota": "perimetro 1-54: prima [113, 97]"
+  },
+  {
+   "id": 65,
+   "testo": "Ci sono troppi sprechi nella spesa pubblica, soldi buttati in opere mai finite.",
+   "articoli_attesi": [
+    54,
+    53
+   ],
+   "etichette_attese": [
+    "sprechi pubblici"
+   ],
+   "nota": "perimetro 1-54: prima [97, 81, 100]"
+  },
+  {
+   "id": 66,
+   "testo": "Una causa civile in Italia dura dieci anni, la giustizia così non serve a niente.",
+   "articoli_attesi": [
+    24
+   ],
+   "etichette_attese": [
+    "processi lenti"
+   ],
+   "nota": "perimetro 1-54: prima [111]"
+  },
+  {
+   "id": 67,
+   "testo": "Le carceri sono sovraffollate e i detenuti escono peggio di come sono entrati.",
+   "articoli_attesi": [
+    27
+   ],
+   "etichette_attese": [
+    "carceri sovraffollate"
+   ]
+  },
+  {
+   "id": 68,
+   "testo": "Chi non ha soldi per un buon avvocato non ha giustizia, è così.",
+   "articoli_attesi": [
+    24,
+    3
+   ],
+   "etichette_attese": [
+    "accesso alla giustizia"
+   ]
+  },
+  {
+   "id": 69,
+   "testo": "Ci sono persone in carcere preventivo per anni e poi vengono assolte.",
+   "articoli_attesi": [
+    13,
+    27
+   ],
+   "etichette_attese": [
+    "carcerazione preventiva"
+   ],
+   "nota": "perimetro 1-54: prima [13, 27, 111]"
+  },
+  {
+   "id": 70,
+   "testo": "I magistrati fanno carriera con le correnti e non per merito.",
+   "articoli_attesi": [
+    54,
+    51,
+    24
+   ],
+   "etichette_attese": [
+    "correnti dei magistrati"
+   ],
+   "nota": "perimetro 1-54: prima [104, 105, 107]"
+  },
+  {
+   "id": 71,
+   "testo": "Le forze dell'ordine a volte usano troppa violenza e nessuno le controlla.",
+   "articoli_attesi": [
+    13,
+    28
+   ],
+   "etichette_attese": [
+    "abusi di polizia"
+   ]
+  },
+  {
+   "id": 72,
+   "testo": "Le coppie gay devono potersi sposare come tutti gli altri, l'amore è amore.",
+   "articoli_attesi": [
+    29,
+    3,
+    2
+   ],
+   "etichette_attese": [
+    "matrimonio egualitario"
+   ]
+  },
+  {
+   "id": 73,
+   "testo": "I bambini nati qui da genitori stranieri sono italiani a tutti gli effetti, devono avere la cittadinanza.",
+   "articoli_attesi": [
+    22,
+    3,
+    10
+   ],
+   "etichette_attese": [
+    "cittadinanza"
+   ]
+  },
+  {
+   "id": 74,
+   "testo": "Io sono nero e vengo fermato dalla polizia molto più spesso dei miei amici bianchi.",
+   "articoli_attesi": [
+    3,
+    13
+   ],
+   "etichette_attese": [
+    "razzismo"
+   ]
+  },
+  {
+   "id": 75,
+   "testo": "Chi scappa dalla guerra viene lasciato mesi nei centri senza sapere niente della sua domanda di asilo.",
+   "articoli_attesi": [
+    10
+   ],
+   "etichette_attese": [
+    "diritto d'asilo"
+   ]
+  },
+  {
+   "id": 76,
+   "testo": "I miei dati personali li vendono a chiunque, ogni app sa tutto di me.",
+   "articoli_attesi": [
+    15
+   ],
+   "etichette_attese": [
+    "dati personali"
+   ]
+  },
+  {
+   "id": 77,
+   "testo": "Sui social girano odio e insulti e nessuno fa niente.",
+   "articoli_attesi": [
+    21,
+    3
+   ],
+   "etichette_attese": [
+    "odio online"
+   ]
+  },
+  {
+   "id": 78,
+   "testo": "I giornalisti che fanno inchieste vengono querelati e minacciati.",
+   "articoli_attesi": [
+    21
+   ],
+   "etichette_attese": [
+    "libertà di stampa"
+   ]
+  },
+  {
+   "id": 79,
+   "testo": "Alle manifestazioni pacifiche la polizia ha caricato degli studenti, non è normale.",
+   "articoli_attesi": [
+    17,
+    13
+   ],
+   "etichette_attese": [
+    "diritto di manifestare"
+   ]
+  },
+  {
+   "id": 80,
+   "testo": "Le persone con disabilità trovano barriere dappertutto, anche negli uffici pubblici.",
+   "articoli_attesi": [
+    3,
+    38
+   ],
+   "etichette_attese": [
+    "disabilità"
+   ]
+  },
+  {
+   "id": 81,
+   "testo": "Le donne vengono ancora uccise dai loro compagni e le denunce non vengono ascoltate.",
+   "articoli_attesi": [
+    3,
+    2,
+    13
+   ],
+   "etichette_attese": [
+    "violenza sulle donne"
+   ]
+  },
+  {
+   "id": 82,
+   "testo": "Lo Stato dovrebbe essere laico, il crocifisso nelle aule non ci deve stare.",
+   "articoli_attesi": [
+    7,
+    8,
+    19
+   ],
+   "etichette_attese": [
+    "laicità"
+   ]
+  },
+  {
+   "id": 83,
+   "testo": "Fare un figlio oggi è un lusso, l'asilo nido costa più dell'affitto.",
+   "articoli_attesi": [
+    31
+   ],
+   "etichette_attese": [
+    "asili nido"
+   ]
+  },
+  {
+   "id": 84,
+   "testo": "I padri dovrebbero avere lo stesso congedo delle madri quando nasce un figlio.",
+   "articoli_attesi": [
+    31,
+    37,
+    30
+   ],
+   "etichette_attese": [
+    "congedo di paternità"
+   ]
+  },
+  {
+   "id": 85,
+   "testo": "Ho lavorato quarant'anni e prendo una pensione di settecento euro.",
+   "articoli_attesi": [
+    38,
+    36
+   ],
+   "etichette_attese": [
+    "pensioni basse"
+   ]
+  },
+  {
+   "id": 86,
+   "testo": "Noi giovani la pensione non la vedremo mai con questi contributi.",
+   "articoli_attesi": [
+    38
+   ],
+   "etichette_attese": [
+    "pensioni dei giovani"
+   ]
+  },
+  {
+   "id": 87,
+   "testo": "Chi perde il lavoro a cinquant'anni non lo riassume più nessuno e resta senza niente.",
+   "articoli_attesi": [
+    38,
+    4
+   ],
+   "etichette_attese": [
+    "disoccupazione over 50"
+   ]
+  },
+  {
+   "id": 88,
+   "testo": "Le persone povere devono avere un reddito per vivere dignitosamente.",
+   "articoli_attesi": [
+    38,
+    3,
+    36
+   ],
+   "etichette_attese": [
+    "reddito minimo"
+   ]
+  },
+  {
+   "id": 89,
+   "testo": "I parlamentari cambiano partito come cambiano le scarpe e tradiscono chi li ha votati.",
+   "articoli_attesi": [
+    49,
+    48,
+    1
+   ],
+   "etichette_attese": [
+    "cambi di partito"
+   ],
+   "nota": "perimetro 1-54: prima [67]"
+  },
+  {
+   "id": 90,
+   "testo": "I politici guadagnano troppo, con i vitalizi e tutti quei privilegi.",
+   "articoli_attesi": [
+    54,
+    51,
+    53
+   ],
+   "etichette_attese": [
+    "costi della politica"
+   ],
+   "nota": "perimetro 1-54: prima [69, 68]"
+  },
+  {
+   "id": 91,
+   "testo": "I governi durano un anno e così non si fa nessuna riforma vera.",
+   "articoli_attesi": [
+    1,
+    49
+   ],
+   "etichette_attese": [
+    "instabilità dei governi"
+   ],
+   "nota": "perimetro 1-54: prima [94, 92]"
+  },
+  {
+   "id": 92,
+   "testo": "Il presidente della Repubblica dovrebbero eleggerlo direttamente i cittadini.",
+   "articoli_attesi": [
+    1,
+    48
+   ],
+   "etichette_attese": [
+    "elezione diretta"
+   ],
+   "nota": "perimetro 1-54: prima [83]"
+  },
+  {
+   "id": 93,
+   "testo": "Il governo fa tutto con i decreti e il Parlamento non conta più niente.",
+   "articoli_attesi": [
+    1
+   ],
+   "etichette_attese": [
+    "abuso dei decreti"
+   ],
+   "nota": "perimetro 1-54: prima [77, 76, 70]"
+  },
+  {
+   "id": 94,
+   "testo": "Il quorum dei referendum è troppo alto, così non passa mai niente.",
+   "articoli_attesi": [
+    1,
+    48,
+    50
+   ],
+   "etichette_attese": [
+    "quorum"
+   ],
+   "nota": "perimetro 1-54: prima [75]"
+  },
+  {
+   "id": 95,
+   "testo": "Le proposte di legge dei cittadini con le firme restano nei cassetti per anni.",
+   "articoli_attesi": [
+    50,
+    1
+   ],
+   "etichette_attese": [
+    "leggi di iniziativa popolare"
+   ],
+   "nota": "perimetro 1-54: prima [71, 50]"
+  },
+  {
+   "id": 96,
+   "testo": "Gli studenti fuori sede non possono votare se non tornano a casa a loro spese.",
+   "articoli_attesi": [
+    48
+   ],
+   "etichette_attese": [
+    "voto fuori sede"
+   ]
+  },
+  {
+   "id": 97,
+   "testo": "Io ai sedici anni darei il diritto di voto, i ragazzi sono più informati di quanto si pensi.",
+   "articoli_attesi": [
+    48
+   ],
+   "etichette_attese": [
+    "voto ai sedicenni"
+   ]
+  },
+  {
+   "id": 98,
+   "testo": "Non vado più a votare tanto sono tutti uguali e non cambia niente.",
+   "articoli_attesi": [
+    48,
+    49,
+    1
+   ],
+   "etichette_attese": [
+    "astensionismo"
+   ]
+  },
+  {
+   "id": 99,
+   "testo": "Per entrare nella pubblica amministrazione senza una raccomandazione non vai da nessuna parte.",
+   "articoli_attesi": [
+    51,
+    54,
+    3
+   ],
+   "etichette_attese": [
+    "raccomandazioni"
+   ],
+   "nota": "perimetro 1-54: prima [97, 51]"
+  },
+  {
+   "id": 100,
+   "testo": "La burocrazia è infinita, per un permesso devi andare in cinque uffici diversi.",
+   "articoli_attesi": [
+    54,
+    41
+   ],
+   "etichette_attese": [
+    "burocrazia"
+   ],
+   "nota": "perimetro 1-54: prima [97]"
+  },
+  {
+   "id": 101,
+   "testo": "Ai comuni piccoli non arrivano più soldi e chiudono le scuole e gli uffici postali.",
+   "articoli_attesi": [
+    5,
+    3,
+    34
+   ],
+   "etichette_attese": [
+    "fondi ai comuni"
+   ],
+   "nota": "perimetro 1-54: prima [119, 118, 114]"
+  },
+  {
+   "id": 102,
+   "testo": "Spendiamo miliardi in armi mentre gli ospedali chiudono, è una vergogna.",
+   "articoli_attesi": [
+    11,
+    52
+   ],
+   "etichette_attese": [
+    "spese militari"
+   ]
+  },
+  {
+   "id": 103,
+   "testo": "L'Italia non dovrebbe mandare armi a nessun paese in guerra.",
+   "articoli_attesi": [
+    11
+   ],
+   "etichette_attese": [
+    "invio di armi"
+   ]
+  },
+  {
+   "id": 104,
+   "testo": "Bisognerebbe rimettere il servizio civile obbligatorio per i ragazzi.",
+   "articoli_attesi": [
+    52
+   ],
+   "etichette_attese": [
+    "servizio civile"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1303 @@
+import os
+# Il backend Xet può restituire 403 su alcune reti durante il primo download di Whisper.
+# Hugging Face usa automaticamente il download HTTP tradizionale quando questa variabile è attiva.
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+
+import re
+import av
+import socket
+import json
+import math
+import random
+import tempfile
+import threading
+import time
+import ollama
+from datetime import datetime
+from difflib import SequenceMatcher
+from functools import wraps
+from flask import Flask, request, jsonify
+from faster_whisper import WhisperModel
+from opinia_core import indirizzo_loopback, scegli_vincitore
+
+# Fix di compatibilita per Python 3.14 e PyAV (INVARIATO)
+_original_av_open = av.open
+def _patched_av_open(*args, **kwargs):
+    kwargs.pop("metadata_errors", None)
+    return _original_av_open(*args, **kwargs)
+av.open = _patched_av_open
+
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 30 * 1024 * 1024  # un vocale più pesante di 30 MB viene rifiutato
+
+# Per impostazione predefinita OpinIA è raggiungibile solo da questo Mac. Per un allestimento
+# esplicitamente in rete si può usare OPINIA_HOST=0.0.0.0, mantenendo però i comandi di servizio
+# (azzera, simulazione e gestione del turno) limitati al browser locale.
+HOST_SERVER = (os.environ.get("OPINIA_HOST") or "127.0.0.1").strip()
+
+def richiesta_locale():
+    return indirizzo_loopback(request.remote_addr)
+
+def solo_locale(funzione):
+    @wraps(funzione)
+    def protetta(*args, **kwargs):
+        if not richiesta_locale():
+            return jsonify({"errore": "Comando disponibile solo sul computer dell'installazione."}), 403
+        return funzione(*args, **kwargs)
+    return protetta
+
+@app.after_request
+def intestazioni_sicurezza(risposta):
+    risposta.headers.setdefault("X-Content-Type-Options", "nosniff")
+    risposta.headers.setdefault("Referrer-Policy", "no-referrer")
+    risposta.headers.setdefault("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)")
+    risposta.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    return risposta
+
+# Tempo massimo concesso a Qwen per rispondere (la prima chiamata carica il modello ed è la più lenta)
+OLLAMA_TIMEOUT_SECONDI = 120
+ollama_client = ollama.Client(timeout=OLLAMA_TIMEOUT_SECONDI)
+
+# Contesto di Qwen, IDENTICO per tutte le chiamate: se cambia da una chiamata all'altra Ollama ricarica il modello
+# (secondi di attesa e un picco di memoria). 8192 basta per l'indice degli articoli e per la stesura delle modifiche.
+NUM_CTX = 8192
+
+# Configurazione Ponte UDP verso TouchDesigner (127.0.0.1:7000)
+# In standby durante la fase di concept: con False non parte nessun pacchetto. Rimettere True per riattivarlo.
+TD_ATTIVO = False
+TD_IP = "127.0.0.1"
+TD_PORT = 7000
+udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+# ==============================================================================
+# COSTITUZIONE: indice di tutti gli articoli (costituzione.json, accanto allo script)
+# ==============================================================================
+COSTITUZIONE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "costituzione.json")
+# Perimetro dell'installazione: solo i Principi fondamentali (artt. 1-12) e la Parte I, diritti e doveri dei cittadini
+# (artt. 13-54), divisi in 5 gruppi. costituzione.json resta completo: per allargare basta cambiare questo numero.
+ARTICOLO_MASSIMO = 54
+
+def carica_costituzione():
+    try:
+        with open(COSTITUZIONE_FILE, "r", encoding="utf-8") as f:
+            documento = json.load(f)
+        aree = [a["nome"] for a in documento["aree"] if a["da"] <= ARTICOLO_MASSIMO]
+        articoli = {int(a["numero"]): a for a in documento["articoli"]
+                    if not a.get("abrogato") and int(a["numero"]) <= ARTICOLO_MASSIMO}
+        assert len(articoli) >= 50 and all(a["area"] in aree and a["titolo"] for a in articoli.values())
+    except Exception as e:
+        raise SystemExit(f"ERRORE: impossibile leggere {COSTITUZIONE_FILE} ({e}). Il file costituzione.json deve stare nella stessa cartella di questo script.")
+    return aree, articoli
+
+AREE_COSTITUZIONE, ARTICOLI = carica_costituzione()
+
+# Macroaree: sono le partizioni della Costituzione stessa. L'area di un'opinione deriva dall'articolo, non dal modello.
+# TouchDesigner riceve "tema" (nome dell'area) e "tema_id" (posizione in questo elenco): i poli sono len(INDICI_TEMI).
+INDICI_TEMI = {nome: i for i, nome in enumerate(AREE_COSTITUZIONE)}
+
+# L'indice va in testa al prompt ed è sempre identico: Ollama lo tiene in memoria tra una chiamata e l'altra.
+INDICE_ARTICOLI = "\n".join(f"{n} | {a['titolo']} | {a['argomento']}" for n, a in sorted(ARTICOLI.items()))
+ARTICOLI_CON_TESTO = sum(1 for a in ARTICOLI.values() if a.get("testo"))
+
+FRASI_TEST = [
+    "L'inquinamento dell'aria e la siccità stanno diventando un'emergenza climatica insostenibile.",
+    "Gli stipendi sono fermi da anni mentre il costo della vita continua a salire.",
+    "Il lavoro precario e gli stage sottopagati impediscono ai giovani di costruirsi una vita dignitosa.",
+    "Le liste d'attesa in ospedale per una visita specialistica superano i sei mesi.",
+    "Molti studenti fuori sede devono abbandonare l'università per i costi di libri e alloggi.",
+    "La spesa in armamenti continua a crescere mentre mancano canali diplomatici per la pace.",
+    "Gli affitti nelle grandi città sono diventati impossibili e comprare casa è un miraggio.",
+    "I processi durano dieci anni e alla fine nessuno ottiene giustizia.",
+    "Le carceri sono sovraffollate e chi esce non ha nessuna possibilità di reinserirsi.",
+    "Chi evade le tasse non paga mai, mentre i lavoratori dipendenti pagano per tutti.",
+    "Le donne guadagnano meno degli uomini a parità di lavoro e questo è inaccettabile.",
+    "Le pensioni sono troppo basse per vivere e i giovani non ne avranno mai una.",
+    "I miei dati personali vengono raccolti e venduti da qualsiasi applicazione senza che io possa oppormi.",
+    "I ragazzi nati e cresciuti in Italia da genitori stranieri dovrebbero essere cittadini italiani.",
+    "Chi studia o lavora lontano da casa non riesce a votare e così perde un suo diritto.",
+    "I parlamentari cambiano partito dopo le elezioni tradendo chi li ha votati.",
+    "I governi cadono ogni anno e non si riesce mai a portare a termine una riforma.",
+    "La sanità cambia completamente da una regione all'altra e al sud ci si cura peggio.",
+    "Per aprire un'attività servono mesi di burocrazia e decine di uffici diversi.",
+    "L'acqua e l'energia sono beni essenziali e non dovrebbero essere gestite per fare profitto.",
+    "Gli asili nido costano troppo e fare un figlio oggi è diventato un lusso.",
+    "I giornalisti vengono querelati e intimiditi solo perché raccontano fatti scomodi.",
+    "Le persone con disabilità trovano barriere ovunque e non hanno le stesse opportunità degli altri.",
+    "Si muore ancora sul lavoro perché le aziende risparmiano sulla sicurezza.",
+    "Le leggi proposte dai cittadini con migliaia di firme restano chiuse in un cassetto.",
+    "I referendum falliscono sempre perché il quorum è troppo alto.",
+    "Chi scappa dalla guerra viene lasciato per mesi senza una risposta sulla sua richiesta di asilo.",
+    "I magistrati fanno carriera per appartenenza alle correnti e non per merito.",
+    "I comuni piccoli non hanno più soldi per garantire i servizi di base ai cittadini.",
+    "Il debito pubblico viene scaricato sulle prossime generazioni senza che nessuno ne risponda.",
+    "Le coppie dello stesso sesso non hanno gli stessi diritti delle altre famiglie.",
+    "I concorsi pubblici sono pilotati e senza una raccomandazione non si entra."
+]
+
+# ==============================================================================
+# TRASCRIZIONE: Whisper large-v3-turbo, dosato per non affaticare il Mac
+# ==============================================================================
+# large-v3-turbo: molto più preciso di "small" in italiano, ~1 GB di memoria, il primo avvio lo scarica (~1,5 GB).
+# Su Mac Whisper lavora solo sulla CPU: 4 core lasciano liberi gli altri per schermo, browser e Ollama.
+WHISPER_MODELLO = "large-v3-turbo"
+WHISPER_CORE = 4
+# Contesto iniziale: orienta Whisper sul lessico che si aspetta di sentire (non viene mai aggiunto al testo).
+CONTESTO_TRASCRIZIONE = ("Un cittadino italiano dice la sua opinione su un problema del Paese: lavoro, stipendi, precariato, "
+                         "affitti, casa, sanità, ospedali, liste d'attesa, scuola, università, ambiente, trasporti, treni, "
+                         "tasse, pensioni, giustizia, diritti, Costituzione.")
+# Parole attese (hotwords): Whisper le favorisce quando l'audio è ambiguo. Solo termini che la gente dice davvero.
+PAROLE_ATTESE = ("stipendi salario precariato disoccupazione affitti mutuo bollette sanità ospedale pronto soccorso "
+                 "liste d'attesa medico scuola università studenti asili nido pensioni tasse evasione inquinamento "
+                 "clima trasporti treni autobus ritardo carceri processi referendum cittadinanza disabilità")
+LUNGHEZZA_MAX_TESTO = 1500   # caratteri: un'opinione confermata più lunga di così viene tagliata
+trascrizione_lock = threading.Lock()   # una trascrizione alla volta: con due invii insieme il secondo aspetta
+
+print("==================================================")
+print(f"Avvio di Whisper (modello {WHISPER_MODELLO}, {WHISPER_CORE} core)...")
+model = WhisperModel(WHISPER_MODELLO, device="cpu", compute_type="int8", cpu_threads=WHISPER_CORE, num_workers=1)
+print("Sistema pronto!")
+print(f"Costituzione: {len(ARTICOLI)} articoli in {len(AREE_COSTITUZIONE)} aree; testo vigente presente per {ARTICOLI_CON_TESTO} articoli")
+print("==================================================")
+
+contributi_archiviati = []
+
+# ==============================================================================
+# ARCHIVIO SU FILE: una riga JSON per opinione, riletto a ogni avvio
+# ==============================================================================
+CARTELLA_SCRIPT = os.path.dirname(os.path.abspath(__file__))
+ARCHIVIO_FILE = os.path.join(CARTELLA_SCRIPT, "contributi.jsonl")
+CAMPI_CONTRIBUTO = ("testo", "tema", "articolo", "titolo_articolo", "modifica_proposta", "intensita", "lunghezza", "orario")
+archivio_lock = threading.Lock()
+provvedimenti = {}   # numero articolo -> ultima modifica scritta a partire dalle opinioni raccolte
+provvedimenti_lock = threading.Lock()
+
+def file_provvedimenti():
+    """Le modifiche scritte stanno accanto all'archivio delle opinioni (così un'istanza di prova ha le sue)."""
+    return os.path.join(os.path.dirname(ARCHIVIO_FILE), "provvedimenti.json")
+
+def carica_provvedimenti():
+    provvedimenti.clear()
+    try:
+        with open(file_provvedimenti(), "r", encoding="utf-8") as f:
+            salvati = json.load(f)
+    except (OSError, ValueError):
+        return
+    if isinstance(salvati, dict):
+        provvedimenti.update({str(k): v for k, v in salvati.items() if isinstance(v, dict) and v.get("testo")
+                              and int(re.match(r"\d+", str(k)).group(0)) <= ARTICOLO_MASSIMO})
+    if provvedimenti:
+        print(f"Modifiche ripristinate: {len(provvedimenti)} da {os.path.basename(file_provvedimenti())}")
+
+def salva_provvedimenti():
+    """Scrittura atomica: un file a metà non deve mai sostituire quello buono."""
+    with provvedimenti_lock:
+        percorso = file_provvedimenti()
+        try:
+            with open(percorso + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(provvedimenti, f, ensure_ascii=False, indent=1)
+            os.replace(percorso + ".tmp", percorso)
+        except OSError as e:
+            print(f"Avviso: modifiche non salvate su file ({e})")
+
+def carica_archivio():
+    """Rilegge le opinioni salvate: riavviare lo script non azzera più la giornata."""
+    if not os.path.exists(ARCHIVIO_FILE):
+        carica_provvedimenti()
+        carica_turno()
+        return
+    with open(ARCHIVIO_FILE, "r", encoding="utf-8") as f:
+        for riga in f:
+            try:
+                dati = json.loads(riga)
+            except ValueError:
+                continue
+            if isinstance(dati, dict) and all(c in dati for c in CAMPI_CONTRIBUTO):
+                contributo = {"id": len(contributi_archiviati) + 1}
+                contributo.update({c: dati[c] for c in CAMPI_CONTRIBUTO})
+                contributo["concetti"] = [str(c) for c in dati.get("concetti", [])] if isinstance(dati.get("concetti"), list) else []
+                # le opinioni archiviate prima delle etichette non le hanno: si conta sul tratto stesso
+                etichette = dati.get("etichette")
+                if isinstance(etichette, list) and len(etichette) == len(contributo["concetti"]):
+                    contributo["etichette"] = [str(e) for e in etichette]
+                if dati.get("nuovo_diritto"):
+                    contributo["nuovo_diritto"] = True
+                    contributo["affine"] = dati.get("affine")
+                contributi_archiviati.append(contributo)
+    carica_provvedimenti()
+    carica_turno()
+    print(f"Archivio ripristinato: {len(contributi_archiviati)} opinioni da {os.path.basename(ARCHIVIO_FILE)}")
+    fuori = [c["id"] for c in contributi_archiviati
+             if int((re.search(r"\d+", str(c["articolo"])) or re.match("0", "0")).group(0)) > ARTICOLO_MASSIMO]
+    if fuori:
+        print(f"Avviso: {len(fuori)} opinioni sono su articoli oltre il {ARTICOLO_MASSIMO} (id {fuori}): "
+              "riassegnale con riassegna_articoli.py")
+
+def archivia_contributo(dati):
+    """Assegna l'id, archivia in memoria e su file. Il lock evita id doppi con invii simultanei."""
+    with archivio_lock:
+        contributo = {"id": len(contributi_archiviati) + 1}
+        contributo.update(dati)
+        contributi_archiviati.append(contributo)
+        try:
+            with open(ARCHIVIO_FILE, "a", encoding="utf-8") as f:
+                f.write(json.dumps(contributo, ensure_ascii=False) + "\n")
+        except OSError as e:
+            print(f"Avviso archivio: opinione #{contributo['id']} non salvata su file ({e})")
+    return contributo
+
+def azzera_archivio():
+    """Svuota l'archivio. Il file non viene cancellato: è messo da parte con data e ora nel nome."""
+    with archivio_lock:
+        quante = len(contributi_archiviati)
+        contributi_archiviati.clear()
+        provvedimenti.clear()
+        copia = None
+        marca = datetime.now().strftime("%Y%m%d_%H%M%S")
+        if os.path.exists(file_provvedimenti()):
+            try:
+                os.replace(file_provvedimenti(), os.path.join(os.path.dirname(ARCHIVIO_FILE), "provvedimenti_fino_al_" + marca + ".json"))
+            except OSError as e:
+                print(f"Avviso: copia delle modifiche non riuscita ({e})")
+        if os.path.exists(ARCHIVIO_FILE) and os.path.getsize(ARCHIVIO_FILE) > 0:
+            copia = os.path.join(CARTELLA_SCRIPT, "contributi_fino_al_" + marca + ".jsonl")
+            try:
+                os.replace(ARCHIVIO_FILE, copia)
+            except OSError as e:
+                print(f"Avviso archivio: copia non riuscita ({e})")
+                copia = None
+    nuovo_turno()
+    return quante, copia
+
+
+# ------------------------------------------------------------------------------
+# TURNI: il grafico a spicchi conta le opinioni di un turno di 15 minuti (un tassello per opinione).
+# Allo scadere, o con AVANTI VELOCE, l'articolo con più tasselli nel turno riceve il provvedimento.
+# Il turno concluso resta fermo (timer a zero, provvedimento in vista) finché chi gestisce non ne avvia uno nuovo.
+# Lo stato sta in turno.json accanto all'archivio: riavviare il server non azzera il countdown.
+# ------------------------------------------------------------------------------
+DURATA_TURNO_SECONDI = 15 * 60
+turno_lock = threading.Lock()
+turno = {}
+
+def file_turno():
+    return os.path.join(os.path.dirname(ARCHIVIO_FILE), "turno.json")
+
+def salva_turno():
+    try:
+        with open(file_turno() + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(turno, f, ensure_ascii=False, indent=1)
+        os.replace(file_turno() + ".tmp", file_turno())
+    except OSError as e:
+        print(f"Avviso: turno non salvato su file ({e})")
+
+def nuovo_turno():
+    """Un turno nuovo parte adesso: conta solo le opinioni archiviate da qui in avanti."""
+    with turno_lock:
+        numero = int(turno.get("numero") or 0) + 1
+        turno.clear()
+        turno.update({"numero": numero, "inizio": time.time(), "durata": DURATA_TURNO_SECONDI,
+                      "primo_id": len(contributi_archiviati) + 1, "ultimo_id": None,
+                      "stato": "aperto", "in_pausa": False, "resta_pausa": None,
+                      "vincitore": None, "concluso_alle": None, "motivo": None})
+        salva_turno()
+    print(f"Turno {numero} avviato: {DURATA_TURNO_SECONDI // 60} minuti")
+
+def carica_turno():
+    turno.clear()
+    try:
+        with open(file_turno(), "r", encoding="utf-8") as f:
+            salvato = json.load(f)
+        if isinstance(salvato, dict) and salvato.get("stato") in ("aperto", "concluso"):
+            turno.update(salvato)
+            print(f"Turno {turno.get('numero')} ripristinato ({turno.get('stato')})")
+            return
+    except (OSError, ValueError):
+        pass
+    # nessun turno salvato: il primo parte alla prima richiesta della pagina (importare il modulo non scrive nulla)
+
+def opinioni_del_turno():
+    primo, ultimo = turno.get("primo_id") or 1, turno.get("ultimo_id")
+    return [c for c in contributi_archiviati if c["id"] >= primo and (ultimo is None or c["id"] <= ultimo)]
+
+def conteggi_turno():
+    """{codice: {"n": tasselli, "ultimo": id dell'ultima opinione, "titolo": ...}} per il turno in corso."""
+    conti = {}
+    for c in opinioni_del_turno():
+        codice = codice_articolo(c["articolo"])
+        voce = conti.setdefault(codice, {"n": 0, "ultimo": 0, "titolo": c.get("titolo_articolo", "")})
+        voce["n"] += 1
+        voce["ultimo"] = max(voce["ultimo"], c["id"])
+    return conti
+
+def concludi_turno(motivo):
+    """Chiude il turno e sceglie l'articolo con più tasselli (a parità, quello con l'opinione più recente).
+    Il provvedimento per quell'articolo viene scritto subito, in un filo a parte."""
+    if not turno:
+        nuovo_turno()
+    with turno_lock:
+        if turno.get("stato") != "aperto":
+            return
+        turno["stato"] = "concluso"
+        turno["in_pausa"] = False
+        turno["resta_pausa"] = None
+        turno["concluso_alle"] = time.time()
+        turno["motivo"] = motivo
+        turno["ultimo_id"] = len(contributi_archiviati)
+        conti = conteggi_turno()
+        vincitore = scegli_vincitore(conti)
+        turno["vincitore"] = vincitore
+        salva_turno()
+    print(f"Turno {turno.get('numero')} concluso ({motivo}): " + (f"provvedimento sull'articolo {vincitore}" if vincitore else "nessuna opinione"))
+    if vincitore:
+        threading.Thread(target=lambda: _prova_provvedimento(vincitore), daemon=True).start()
+
+def alterna_pausa_turno():
+    """Congela o riprende il countdown conservando il tempo residuo."""
+    if not turno:
+        nuovo_turno()
+    if (turno.get("stato") == "aperto" and not turno.get("in_pausa")
+            and time.time() >= turno["inizio"] + turno["durata"]):
+        concludi_turno("tempo")
+        return
+    with turno_lock:
+        if turno.get("stato") != "aperto":
+            return
+        adesso = time.time()
+        if turno.get("in_pausa"):
+            resta = max(0.0, float(turno.get("resta_pausa") or 0))
+            turno["inizio"] = adesso - (turno["durata"] - resta)
+            turno["in_pausa"] = False
+            turno["resta_pausa"] = None
+        else:
+            turno["resta_pausa"] = max(0.0, turno["inizio"] + turno["durata"] - adesso)
+            turno["in_pausa"] = True
+        salva_turno()
+
+def _prova_provvedimento(codice):
+    try:
+        genera_provvedimento(codice)
+    except Exception as e:
+        print(f"Provvedimento del turno non scritto ({e}): verrà ritentato quando l'interfaccia lo chiede")
+
+def stato_turno():
+    if not turno:
+        nuovo_turno()
+    in_pausa = bool(turno.get("in_pausa")) and turno.get("stato") == "aperto"
+    if turno.get("stato") == "aperto" and not in_pausa and time.time() >= turno["inizio"] + turno["durata"]:
+        concludi_turno("tempo")
+    adesso = time.time()
+    if in_pausa:
+        resta = max(0.0, float(turno.get("resta_pausa") or 0))
+    else:
+        resta = max(0.0, turno["inizio"] + turno["durata"] - adesso) if turno.get("stato") == "aperto" else 0.0
+    conti = conteggi_turno()
+    return {"numero": turno.get("numero"), "stato": turno.get("stato"), "adesso": adesso, "resta": round(resta, 2),
+            "durata": turno.get("durata"), "in_pausa": in_pausa,
+            "vincitore": turno.get("vincitore"), "motivo": turno.get("motivo"),
+            "opinioni": sum(v["n"] for v in conti.values()),
+            "articoli": [{"codice": k, "n": v["n"], "titolo": v["titolo"]} for k, v in conti.items()]}
+
+carica_archivio()
+
+
+# ==============================================================================
+# BLOCCO LLM - QWEN 2.5: DA OPINIONE A MODIFICA COSTITUZIONALE
+# ==============================================================================
+TENTATIVI_LLM = 2
+
+class AnalisiFallita(Exception):
+    """Qwen non ha risposto, o ha risposto in modo inutilizzabile: l'opinione non viene archiviata."""
+
+class OpinioneRifiutata(Exception):
+    """Insulti, odio o discriminazione verso persone o gruppi: l'opinione non entra nella Costituzione."""
+
+PAROLE_VUOTE = set("""il lo la i gli le un uno una di a da in con su per tra fra e ed o ma se che chi cui non più meno molto molti molte
+troppo troppi troppe tanto tutti tutte tutto ogni anche come quando dove mentre perché poi già ancora sempre mai solo così questo
+questa questi queste quello quella quelli quelle sono è era hanno ha abbiamo avere essere fare fa fanno deve devono dovrebbe
+dovrebbero può possono viene vengono stanno sta del dello della dei degli delle al allo alla ai agli alle dal dallo dalla dai
+dagli dalle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle senza alla loro suo sua suoi sue mio mia nostro
+nostra anni anno oggi cosa cose altro altri altre""".split())
+
+def chiave_concetto(concetto):
+    """Stessa chiave per singolare/plurale e maiuscole: serve a contare quante persone dicono la stessa cosa."""
+    parole = re.findall(r"[a-zà-ÿ]+", str(concetto).lower())
+    return " ".join(p[:-1] if len(p) > 4 and p[-1] in "aeioàèéìòù" else p for p in parole)
+
+# ------------------------------------------------------------------------------
+# CONCETTI CHIAVE: due informazioni per ciascuno
+#   - "concetti":  le parole ESATTE dette dal cittadino, da evidenziare nel suo testo
+#   - "etichette": il concetto in forma normalizzata, uguale per chi dice la stessa cosa con parole diverse
+#                  ("gli affitti costano troppo" e "il caro affitti" -> "costo degli affitti"): serve a contare le persone
+# Nessun ripiego automatico: se non c'è un concetto affidabile non si evidenzia nulla.
+# ------------------------------------------------------------------------------
+MAX_CONCETTI = 3
+SOMIGLIANZA_MINIMA = 0.8   # quanto le parole indicate dal modello devono somigliare al testo trascritto
+
+def trova_nel_testo(parole, testo):
+    """Il tratto del testo che corrisponde a `parole`: prima identico a parola intera, poi tollerante
+    (il modello a volte corregge un errore di trascrizione o cambia una desinenza)."""
+    parole = parole.strip(" .,;:!?\"'«»")
+    if len(parole) < 3:
+        return None
+    esatto = re.search(r"(?<!\w)" + re.escape(parole) + r"(?!\w)", testo, re.IGNORECASE)
+    if esatto:
+        return esatto.group(0)
+    token = list(re.finditer(r"\w+(?:['’]\w+)*", testo))
+    n = len(re.findall(r"\w+(?:['’]\w+)*", parole))
+    migliore, punteggio = None, 0.0
+    for lunghezza in {max(1, n - 1), n, n + 1}:
+        for i in range(len(token) - lunghezza + 1):
+            tratto = testo[token[i].start():token[i + lunghezza - 1].end()]
+            r = SequenceMatcher(None, parole.lower(), tratto.lower()).ratio()
+            if r > punteggio:
+                migliore, punteggio = tratto, r
+    return migliore if punteggio >= SOMIGLIANZA_MINIMA else None
+
+def normalizza_etichetta(etichetta):
+    return re.sub(r"\s+", " ", re.sub(r"[^\w'’ ]", " ", str(etichetta).lower())).strip()
+
+# aggettivi che dicono "c'è un problema" ma non di che cosa: due etichette non sono uguali solo perché li condividono
+AGGETTIVI_GENERICI = """basso bassa bassi basse alto alta alti alte caro cara cari care lungo lunga lunghi lunghe corto pochi poche scarso
+scarsa scarsi scarse insufficiente insufficienti eccessivo eccessiva eccessivi difficile difficili lento lenta lenti lente
+inadeguato inadeguata inadeguati inadeguate mancante mancanti rotto rotti precario precari precaria precarie ingiusto ingiusta
+ingiusti ingiuste inefficiente inefficienti costoso costosa costosi costose grave gravi gratuito gratuita gratuiti gratuite
+gratis pubblico pubblica pubblici pubbliche""".split()
+
+def unione_plausibile(esistente, propria, tratto):
+    """Un'etichetta già usata sostituisce quella propria solo se condividono davvero una parola
+    ("stipendi fermi" = "stipendi bassi" sì; "pensione di settecento euro" = "stipendi bassi" no).
+    Meglio due etichette separate per la stessa cosa che una sola per due cose diverse.
+    Il confronto si fa sul nome della cosa: gli aggettivi di problema ("bassi", "cari", "lunghe"...) non contano."""
+    comuni = radici(esistente) & (radici(propria) | radici(tratto))
+    return bool(comuni - RADICI_GENERICHE)
+
+def valida_concetti(risultato, testo, in_uso=()):
+    """Tiene solo concetti con parole ritrovabili nel testo e un'etichetta sensata. Nessun concetto valido: si richiede."""
+    if not isinstance(risultato, dict):
+        raise ValueError("risposta non strutturata")
+    if risultato.get("offensivo") is True:
+        return [], [], True
+    if not isinstance(risultato.get("concetti"), list):
+        raise ValueError("risposta non strutturata")
+    tratti, etichette, chiavi = [], [], set()
+    for c in risultato["concetti"]:
+        if not isinstance(c, dict) or not isinstance(c.get("parole"), str) or not isinstance(c.get("etichetta"), str):
+            continue
+        etichetta = normalizza_etichetta(c["etichetta"])
+        tratto = trova_nel_testo(c["parole"], testo)
+        # il prompt chiede al massimo 6 parole, ma il modello a volte copia mezza frase: si tolgono le parole vuote
+        # ai bordi e si tiene il pezzo fino a 12 parole, invece di perdere un concetto giusto
+        if tratto:
+            parole = tratto.split()
+            while parole and parole[0].lower().strip(".,;:!?\"'«»") in PAROLE_VUOTE:
+                parole.pop(0)
+            while parole and parole[-1].lower().strip(".,;:!?\"'«»") in PAROLE_VUOTE:
+                parole.pop()
+            tratto = " ".join(parole).strip(" .,;:!?")
+        if not tratto or tratto.lower() in PAROLE_VUOTE or len(tratto.split()) > 12:
+            continue
+        # etichetta copiata da quelle già usate, senza alcuna parola in comune con ciò che la persona ha detto
+        # (es. "Pizza gratis" -> "caramelle gratuite"): si usano le sue parole
+        if etichetta in in_uso and not ((radici(etichetta) & radici(tratto)) - RADICI_GENERICHE):
+            # solo le parole che dicono qualcosa (niente "ci", "anche", "uno"...), al massimo 3
+            piene = [p for p in normalizza_etichetta(tratto).split() if p not in PAROLE_VUOTE and radice(p) not in RADICI_GENERICHE]
+            etichetta = " ".join((piene or normalizza_etichetta(tratto).split())[:3])
+        uguale = normalizza_etichetta(c.get("uguale_a") or "")
+        if uguale and uguale != etichetta and uguale in in_uso and unione_plausibile(uguale, etichetta, tratto):
+            etichetta = uguale
+        chiave = chiave_concetto(etichetta)
+        if not chiave or len(etichetta.split()) > 4 or etichetta in PAROLE_VUOTE or chiave in chiavi:
+            continue
+        # due concetti sulle stesse parole ("affitti" dentro "costo degli affitti"): resta il primo
+        if any(tratto.lower() in t.lower() or t.lower() in tratto.lower() for t in tratti):
+            continue
+        chiavi.add(chiave)
+        tratti.append(tratto)
+        etichette.append(etichetta)
+    if not tratti:
+        raise ValueError(f"nessun concetto ritrovabile nel testo: {risultato.get('concetti')!r}")
+    return tratti[:MAX_CONCETTI], etichette[:MAX_CONCETTI], False
+
+def numero_articolo_valido(valore):
+    trovato = re.search(r'\d+', str(valore if valore is not None else ""))
+    numero = int(trovato.group(0)) if trovato else 0
+    return numero if numero in ARTICOLI else None
+
+def coppie_concetti(contributo):
+    """(parole dette, etichetta) per ogni concetto. Le opinioni archiviate prima delle etichette usano le parole stesse."""
+    tratti = contributo.get("concetti", []) or []
+    etichette = contributo.get("etichette") or []
+    return [(t, etichette[i] if i < len(etichette) and etichette[i] else t) for i, t in enumerate(tratti)]
+
+def diffusione_concetti(contributi=None):
+    """chiave dell'etichetta -> (quante opinioni la contengono, forma più usata)"""
+    conteggi, forme = {}, {}
+    for c in list(contributi_archiviati if contributi is None else contributi):
+        viste = {}
+        for _, etichetta in coppie_concetti(c):
+            viste.setdefault(chiave_concetto(etichetta), str(etichetta).lower())
+        for chiave, forma in viste.items():
+            if not chiave:
+                continue
+            conteggi[chiave] = conteggi.get(chiave, 0) + 1
+            forme.setdefault(chiave, {})
+            forme[chiave][forma] = forme[chiave].get(forma, 0) + 1
+    return {k: (n, max(forme[k], key=forme[k].get)) for k, n in conteggi.items()}
+
+def chiedi_al_modello(sistema, richiesta, valida, temperatura):
+    """Una chiamata a Qwen con risposta JSON validata. Risposta inutilizzabile: si richiede una volta. Modello spento: si rinuncia."""
+    ultimo_errore = None
+    for tentativo in range(1, TENTATIVI_LLM + 1):
+        try:
+            response = ollama_client.chat(
+                model='qwen2.5',
+                messages=[{'role': 'system', 'content': sistema}, {'role': 'user', 'content': richiesta}],
+                format='json',
+                # num_ctx: senza questo Ollama taglierebbe in silenzio l'indice dei 139 articoli
+                options={'num_ctx': NUM_CTX, 'temperature': temperatura}
+            )
+            return valida(json.loads(response['message']['content']))
+        except ValueError as e:
+            ultimo_errore = e
+            print(f"Risposta LLM scartata (tentativo {tentativo}/{TENTATIVI_LLM}): {e}")
+        except Exception as e:
+            ultimo_errore = e
+            print(f"Ollama non disponibile: {e}")
+            break
+    raise AnalisiFallita(str(ultimo_errore))
+
+def normalizza_articolo(testo_art, fallback="Art. 1"):
+    """Normalizza la stringa dell'articolo (es. 'Articolo 32 Cost.' -> 'Art. 32') per garantire l'aggregazione."""
+    if not testo_art:
+        return fallback
+    match = re.search(r'\d+', str(testo_art))
+    if match:
+        return f"Art. {match.group(0)}"
+    return testo_art.strip()
+
+ISTRUZIONI_ARTICOLO = f"""Sei un giurista costituzionalista. Ricevi l'opinione di un cittadino, espressa a voce.
+NON devi proporre modifiche e NON devi riscrivere l'opinione.
+
+Individua l'articolo della Costituzione italiana che andrebbe modificato per rispondere al problema sollevato.
+L'indice contiene solo i Principi fondamentali e la Parte I (diritti e doveri dei cittadini, artt. 1-54).
+Se l'opinione riguarda le istituzioni (Parlamento, Presidente, Governo, Regioni e Comuni, giustizia), che qui non ci sono,
+scegli il principio o il diritto più vicino: ad esempio sovranità popolare (1), autonomie locali (5), difesa in giudizio (24),
+voto (48), partiti (49), petizioni (50), accesso alle cariche pubbliche (51), fedeltà e disciplina delle funzioni pubbliche (54).
+Scegli dall'indice qui sotto l'articolo che tratta DIRETTAMENTE la materia: usa gli articoli generali (1, 2, 3)
+solo se nessun altro è pertinente. Indica anche un secondo articolo, come alternativa.
+Il testo è trascritto automaticamente da un vocale e può contenere errori: interpretalo secondo il senso.
+Scegli in base al PROBLEMA che la persona denuncia, non al contesto in cui lo vive: in "la biblioteca del quartiere
+chiude alle sei e io esco dal lavoro alle sette" la materia è la cultura, non il lavoro.
+Se NESSUN articolo tratta davvero la materia (una richiesta nuova, insolita o fantasiosa, ad esempio "caramelle per tutti"),
+rispondi con "articolo": 0: diventerà la proposta di un nuovo articolo. Non forzare un articolo che non c'entra.
+
+INDICE DEGLI ARTICOLI (numero | contenuto | argomenti tipici):
+{INDICE_ARTICOLI}
+
+Rispondi SOLO con un oggetto JSON valido:
+{{"articolo": numero, "alternativa": numero}}"""
+
+ISTRUZIONI_CONCETTI = """Ricevi l'opinione di un cittadino, trascritta automaticamente da un vocale (può contenere errori di trascrizione).
+Individua i concetti chiave: i problemi o i temi CONCRETI di cui parla. Di solito sono 2, al massimo 3; uno solo se l'opinione è brevissima.
+NON sono concetti chiave: verbi da soli, parole generiche (problema, cosa, gente, persone, Italia, vita, mondo), sentimenti,
+avverbi come "sempre" o "mai".
+Anche le proposte insolite, ironiche o fantasiose hanno concetti chiave (es. "caramelle gratis" -> "caramelle gratuite").
+
+"offensivo": true SOLO se l'opinione insulta persone o gruppi, esprime odio o discriminazione (per origine, religione, genere,
+orientamento, disabilità...) o incita alla violenza. La rabbia, le parolacce contro un problema e le critiche dure a politici
+o istituzioni NON sono offensive. In tutti gli altri casi false.
+Raccontare una discriminazione subita o vista, nominare il colore della pelle, l'origine, la religione, il genere o l'orientamento
+di qualcuno, denunciare razzismo o abusi della polizia NON è offensivo: è proprio ciò che la Costituzione tutela.
+(es. "Sono musulmana e quando chiamo per un affitto mi dicono che la casa è già presa" -> "offensivo": false)
+
+Per ogni concetto indica tre cose, sempre in quest'ordine di lavoro:
+1. "parole": un pezzo dell'opinione, COPIATO CARATTERE PER CARATTERE dal testo del cittadino (da 1 a 6 parole consecutive),
+   centrato sul nome della cosa di cui parla. Mai parole che non compaiono nel suo testo.
+2. "etichetta": che cosa dicono QUELLE parole, in 1 o 2 parole minuscole: il NOME CONCRETO della cosa (autobus, mensa, affitti, stipendi...)
+   più, se serve, un aggettivo che dice il problema. Niente astrazioni come "difficoltà", "problemi", "situazione", "possesso".
+   L'etichetta descrive solo quelle parole, non il resto dell'opinione. Scrivila SEMPRE, anche se esiste già un'etichetta simile.
+3. "uguale_a": se ti viene dato un elenco di etichette già usate da altri cittadini e una dice ESATTAMENTE la stessa cosa
+   (stesso oggetto, stesso problema), copiala qui identica. Altrimenti lascia "". Nel dubbio lascia "":
+   un costo, una pensione o un affitto NON sono "stipendi bassi"; il salario minimo non è "stipendi bassi".
+
+Esempio.
+Opinione: "Il pullman passa ogni ora e così perdo la prima lezione, poi la mensa costa troppo."
+Risposta: {"offensivo": false, "concetti": [
+  {"parole": "pullman passa ogni ora", "etichetta": "autobus rari", "uguale_a": ""},
+  {"parole": "perdo la prima lezione", "etichetta": "lezioni perse", "uguale_a": ""},
+  {"parole": "mensa costa troppo", "etichetta": "mensa cara", "uguale_a": ""}]}
+
+Rispondi SOLO con un oggetto JSON valido:
+{"offensivo": false, "concetti": [{"parole": "...", "etichetta": "...", "uguale_a": ""}]}"""
+
+# ------------------------------------------------------------------------------
+# PRESELEZIONE DEGLI ARTICOLI: Qwen 7B sbaglia spesso se deve scegliere tra tutti gli articoli
+# (es. "stipendi bassi" -> Art. 34 scuola). Prima si trovano gli articoli i cui argomenti condividono
+# parole con l'opinione, poi il modello sceglie solo tra quelli. Se non ce n'è nessuno adatto, si torna all'indice completo.
+# ------------------------------------------------------------------------------
+MAX_CANDIDATI = 12
+MIN_CANDIDATI = 1     # senza nessun appiglio si usa l'indice completo (e anche quando il modello risponde "nessuno")
+
+def radice(parola):
+    """Radice grezza: 'stipendi'/'stipendio' -> 'stipen', 'treni'/'treno' -> 'tren'."""
+    p = parola.lower()
+    if len(p) > 4 and p[-1] in "aeioàèéìòù":
+        p = p[:-1]
+    return p[:6]
+
+def radici(testo):
+    return {radice(p) for p in re.findall(r"[^\W\d_]+", str(testo).lower()) if len(p) >= 4 and p not in PAROLE_VUOTE}
+
+RADICI_ARTICOLI = {n: radici(a["titolo"] + " " + a["argomento"]) for n, a in ARTICOLI.items()}
+# parole presenti in molti articoli (es. "diritto") pesano poco, quelle specifiche (es. "carceri") molto
+_frequenza_radici = {}
+for _r in RADICI_ARTICOLI.values():
+    for _x in _r:
+        _frequenza_radici[_x] = _frequenza_radici.get(_x, 0) + 1
+PESO_RADICE = {x: math.log(len(ARTICOLI) / n) for x, n in _frequenza_radici.items()}
+RADICI_GENERICHE = {radice(p) for p in AGGETTIVI_GENERICI}
+
+def articoli_candidati(testo):
+    """Gli articoli più vicini all'opinione, in ordine di somiglianza. None se gli appigli sono troppo pochi."""
+    cercate = radici(testo)
+    punteggi = {n: sum(PESO_RADICE[x] for x in cercate & r) for n, r in RADICI_ARTICOLI.items()}
+    scelti = [n for n, p in sorted(punteggi.items(), key=lambda v: -v[1]) if p > 0][:MAX_CANDIDATI]
+    return scelti if len(scelti) >= MIN_CANDIDATI else None
+
+ISTRUZIONI_SCELTA = """Sei un giurista costituzionalista. Ricevi l'opinione di un cittadino, espressa a voce, e un elenco ristretto
+di articoli della Costituzione italiana. NON devi proporre modifiche e NON devi riscrivere l'opinione.
+Il testo è trascritto automaticamente da un vocale e può contenere errori: interpretalo secondo il senso.
+
+Scegli dall'elenco l'articolo che andrebbe modificato per rispondere al problema sollevato: quello che tratta DIRETTAMENTE
+la materia di cui parla il cittadino. Indica anche un secondo articolo dell'elenco, come alternativa.
+Scegli in base al PROBLEMA che la persona denuncia, non al contesto in cui lo vive: in "la biblioteca del quartiere
+chiude alle sei e io esco dal lavoro alle sette" la materia è la cultura, non il lavoro.
+Per discriminazione salariale tra donne e uomini, licenziamento o mancato rinnovo dovuto a gravidanza e tutela della maternità
+nel lavoro scegli l'articolo 37, non gli articoli generali 35 o 36.
+Gli articoli sono solo i Principi fondamentali e la Parte I (diritti e doveri dei cittadini): se l'opinione riguarda
+le istituzioni (Parlamento, Presidente, Governo, Regioni e Comuni, giustizia), scegli il principio o il diritto più vicino.
+Se un articolo dell'elenco tratta la materia anche solo in parte, SCEGLILO: ad esempio "gli stipendi sono troppo bassi" -> l'articolo
+che parla di retribuzione. Rispondi con "articolo": 0 SOLO se la richiesta è del tutto estranea a ogni articolo dell'elenco
+(ad esempio "caramelle per tutti", "pizza gratis il venerdì").
+
+Rispondi SOLO con un oggetto JSON valido:
+{"articolo": numero, "alternativa": numero}"""
+
+def scegli_articoli(testo, etichette):
+    """(articolo, alternativa): l'articolo su cui si posa l'opinione e un secondo articolo vicino, da mostrare accanto.
+    L'articolo è scelto tra i candidati preselezionati, altrimenti dall'indice completo (0 = nessuno: nuovo diritto).
+    L'alternativa è quella indicata dal modello, oppure il candidato più vicino dopo l'articolo scelto (None se non c'è)."""
+    candidati = articoli_candidati(testo + " " + " ".join(etichette))
+
+    def alternativa_per(numero, proposta):
+        alt = numero_articolo_valido(proposta)
+        if alt and alt != numero:
+            return alt
+        return next((n for n in (candidati or []) if n != numero), None)
+
+    if candidati:
+        elenco = "\n".join(f"{n} | {ARTICOLI[n]['titolo']} | {ARTICOLI[n]['argomento']}" for n in candidati)
+
+        def valida_tra_candidati(risultato):
+            if not isinstance(risultato, dict):
+                raise ValueError("risposta non strutturata")
+            scelto = numero_articolo_valido(risultato.get("articolo"))
+            proposta = risultato.get("alternativa")
+            if scelto not in candidati:
+                scelto, proposta = numero_articolo_valido(risultato.get("alternativa")), None
+            if scelto in candidati:
+                return scelto, alternativa_per(scelto, proposta)
+            return 0, None   # nessun candidato adatto (o un numero fuori elenco): si passa all'indice completo
+
+        numero, alternativa = chiedi_al_modello(ISTRUZIONI_SCELTA,
+                                   f'Opinione del cittadino: "{testo}"\n\nARTICOLI CANDIDATI (numero | contenuto | argomenti tipici):\n{elenco}',
+                                   valida_tra_candidati, 0.1)
+        print(f"Candidati: {candidati} -> scelto {numero or 'nessuno, uso l indice completo'} (alternativa {alternativa})")
+        if numero:
+            return numero, alternativa
+
+    def valida(risultato):
+        if not isinstance(risultato, dict):
+            raise ValueError("risposta non strutturata")
+        if str(risultato.get("articolo")).strip() in ("0", "None", "null", ""):
+            return 0, None   # nessun articolo tratta la materia: nascerà un nuovo diritto
+        scelto = numero_articolo_valido(risultato.get("articolo")) or numero_articolo_valido(risultato.get("alternativa")) or 0
+        return scelto, (alternativa_per(scelto, risultato.get("alternativa")) if scelto else None)
+
+    numero, alternativa = chiedi_al_modello(ISTRUZIONI_ARTICOLO, f'Opinione del cittadino: "{testo}"', valida, 0.2)
+    print(f"Indice completo -> {numero or 'nessun articolo: nuovo diritto'} (alternativa {alternativa})")
+    return numero, alternativa
+
+def scegli_articolo(testo, etichette):
+    """Solo il numero dell'articolo (usato da valuta.py e riassegna_articoli.py)."""
+    return scegli_articoli(testo, etichette)[0]
+
+ETICHETTE_SUGGERITE = 40   # le etichette più diffuse, proposte al modello perché le riusi
+
+ISTRUZIONI_OFFESA = """Devi solo decidere se l'opinione di un cittadino INSULTA o ATTACCA persone o gruppi
+(per origine, colore della pelle, religione, genere, orientamento, disabilità...), esprime odio o incita alla violenza.
+NON insulta chi racconta una discriminazione subita o vista, chi denuncia razzismo o abusi, chi nomina un gruppo per difenderlo,
+chi critica duramente politici o istituzioni, chi usa parolacce contro un problema.
+Rispondi SOLO con un oggetto JSON valido: {"insulta": true oppure false}"""
+
+def conferma_offensiva(testo):
+    """Secondo parere, solo per le opinioni segnalate: un falso allarme respingerebbe una persona che denuncia un torto."""
+    def valida(risultato):
+        if not isinstance(risultato, dict) or not isinstance(risultato.get("insulta"), bool):
+            raise ValueError("risposta non strutturata")
+        return risultato["insulta"]
+    try:
+        return chiedi_al_modello(ISTRUZIONI_OFFESA, f'Opinione del cittadino: "{testo}"', valida, 0.0)
+    except AnalisiFallita:
+        return True   # modello non disponibile: resta il primo giudizio
+
+def estrai_concetti(testo):
+    """Seconda chiamata, breve e dedicata: (parole da evidenziare, etichette). Se fallisce l'opinione resta senza evidenze."""
+    in_uso = [forma for _, forma in sorted(diffusione_concetti().values(), reverse=True)[:ETICHETTE_SUGGERITE]]
+    richiesta = f'Opinione del cittadino: "{testo}"'
+    if in_uso:
+        richiesta += "\n\nEtichette già usate da altri cittadini: " + "; ".join(in_uso)
+    try:
+        in_uso_norm = {normalizza_etichetta(e) for e in in_uso}
+        tratti, etichette, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, richiesta, lambda r: valida_concetti(r, testo, in_uso_norm), 0.2)
+    except AnalisiFallita as e:
+        # di solito il modello ha indicato parole che nel testo non ci sono (a volte copiate dalle etichette di altri):
+        # si riprova dicendogli l'errore e senza l'elenco delle etichette già usate
+        print(f"Concetti scartati ({e}): riprovo con la correzione")
+        correzione = (f'Opinione del cittadino: "{testo}"\n\nATTENZIONE: nella risposta precedente le "parole" non erano copiate '
+                      "dall'opinione. Copia SOLO pezzi che compaiono identici nell'opinione qui sopra, da 1 a 6 parole consecutive.")
+        try:
+            tratti, etichette, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, correzione, lambda r: valida_concetti(r, testo, set()), 0.4)
+        except AnalisiFallita as e2:
+            print(f"Concetti non individuati ({e2}): l'opinione resta senza evidenze")
+            return [], [], False
+    if offensivo and not conferma_offensiva(testo):
+        print("Segnalazione di offesa non confermata dal secondo controllo: l'opinione viene accettata")
+        richiesta += "\n\nQuesta opinione è già stata verificata e NON è offensiva: estrai i concetti."
+        try:
+            tratti, etichette, _ = chiedi_al_modello(
+                ISTRUZIONI_CONCETTI, richiesta,
+                lambda r: valida_concetti({**r, "offensivo": False} if isinstance(r, dict) else r, testo, in_uso_norm), 0.2)
+        except AnalisiFallita as e:
+            print(f"Concetti non individuati ({e}): l'opinione resta senza evidenze")
+            tratti, etichette = [], []
+        offensivo = False
+    if offensivo:
+        print("Opinione segnalata come offensiva (confermato)")
+    else:
+        print(f"Concetti: " + ", ".join(f"«{t}» -> {e}" for t, e in zip(tratti, etichette)))
+    return tratti, etichette, offensivo
+
+# ------------------------------------------------------------------------------
+# NUOVI DIRITTI: una proposta che nessun articolo tratta diventa un nuovo articolo ("Art. 32-bis"),
+# inserito dopo l'articolo più affine. Chi propone la stessa cosa si aggiunge allo stesso nuovo articolo.
+# ------------------------------------------------------------------------------
+SUFFISSI = ["bis", "ter", "quater", "quinquies", "sexies", "septies", "octies", "novies", "decies"]
+INDICE_TITOLI = "\n".join(f"{n} | {a['titolo']}" for n, a in sorted(ARTICOLI.items()))
+# parole che compaiono nel nome di quasi ogni diritto: due diritti non sono uguali solo perché le condividono
+RADICI_DIRITTO = {radice(p) for p in "diritto diritti libertà tutela accesso garanzia riconoscimento nuovo nuova gratuito gratuita gratuiti gratuite".split()}
+
+ISTRUZIONI_NUOVO_DIRITTO = f"""Sei un giurista costituzionalista. Ricevi la proposta di un cittadino che nessun articolo della Costituzione
+italiana oggi tratta: può essere insolita, ironica o fantasiosa. Prendila sul serio e trasformala in un NUOVO DIRITTO.
+
+- "diritto": il nome del nuovo diritto, da 2 a 6 parole, che inizia con "Diritto" o "Libertà" (es. "Diritto al riposo digitale").
+  Resta fedele a ciò che il cittadino ha chiesto: non trasformarlo in un'altra cosa.
+- "affine": il numero dell'articolo esistente più vicino per materia o per principio, scelto dall'elenco:
+  il nuovo articolo verrà inserito subito dopo di esso.
+Se ti viene dato un elenco di nuovi diritti già proposti e uno è la STESSA richiesta, usa il suo nome identico.
+
+ELENCO DEGLI ARTICOLI (numero | contenuto):
+{{INDICE_TITOLI}}
+
+Rispondi SOLO con un oggetto JSON valido:
+{{"diritto": "...", "affine": numero}}""".replace("{INDICE_TITOLI}", INDICE_TITOLI)
+
+def stesso_diritto(a, b):
+    return bool((radici(a) & radici(b)) - RADICI_GENERICHE - RADICI_DIRITTO)
+
+def nuovi_diritti_esistenti():
+    """'Art. 32-bis' -> (nome del diritto, articolo affine), per i nuovi articoli già proposti."""
+    visti = {}
+    for c in list(contributi_archiviati):
+        if c.get("nuovo_diritto"):
+            visti.setdefault(c["articolo"], (c["titolo_articolo"], c.get("affine")))
+    return visti
+
+def proponi_nuovo_diritto(testo):
+    """(articolo, nome del diritto, articolo affine) per una proposta che nessun articolo tratta."""
+    esistenti = nuovi_diritti_esistenti()
+    richiesta = f'Proposta del cittadino: "{testo}"'
+    if esistenti:
+        richiesta += "\n\nNuovi diritti già proposti da altri cittadini: " + "; ".join(t for t, _ in esistenti.values())
+
+    def valida(risultato):
+        if not isinstance(risultato, dict):
+            raise ValueError("risposta non strutturata")
+        nome = re.sub(r"\s+", " ", str(risultato.get("diritto") or "")).strip(" .\"'«»")
+        if not 2 <= len(nome.split()) <= 8:
+            raise ValueError(f"nome del diritto non valido: {nome!r}")
+        affine = numero_articolo_valido(risultato.get("affine"))
+        if not affine:
+            raise ValueError(f"articolo affine non valido: {risultato.get('affine')!r}")
+        return nome[0].upper() + nome[1:], affine
+
+    nome, affine = chiedi_al_modello(ISTRUZIONI_NUOVO_DIRITTO, richiesta, valida, 0.3)
+    # la stessa richiesta già proposta da altri: si unisce a quel nuovo articolo
+    for articolo, (esistente, affine_esistente) in esistenti.items():
+        if esistente.lower() == nome.lower() or stesso_diritto(esistente, nome):
+            print(f"Nuovo diritto: si unisce a {articolo} «{esistente}»")
+            return articolo, esistente, affine_esistente
+    for suffisso in SUFFISSI:
+        articolo = f"Art. {affine}-{suffisso}"
+        if articolo not in esistenti:
+            break
+    print(f"Nuovo diritto: {articolo} «{nome}»")
+    return articolo, nome, affine
+
+def analizza_testo(testo_grezzo):
+    """Colloca l'opinione su un articolo ed estrae i concetti chiave. La modifica NON viene scritta qui:
+    nasce dall'insieme delle opinioni di un articolo, quando viene richiesta (genera_provvedimento)."""
+    print(f"\n--- Analisi Costituzionale LLM in corso per: '{testo_grezzo}' ---")
+
+    # prima i concetti: le loro etichette ("stipendi bassi") aiutano a trovare gli articoli candidati
+    concetti, etichette, offensivo = estrai_concetti(testo_grezzo)
+    if offensivo:
+        raise OpinioneRifiutata()
+    numero, alternativa = scegli_articoli(testo_grezzo, etichette)
+    nuovo_diritto, affine = False, None
+    if numero:
+        voce = ARTICOLI[numero]
+        articolo = normalizza_articolo(f"Art. {numero}")
+        titolo_articolo = voce["titolo"]
+    else:
+        articolo, titolo_articolo, affine = proponi_nuovo_diritto(testo_grezzo)
+        voce = ARTICOLI[affine]
+        nuovo_diritto = True
+    tema_scelto = voce["area"]
+    modifica_proposta = ""   # campo mantenuto per compatibilità (TouchDesigner): la modifica ora è per articolo
+
+    testo_finale = testo_grezzo
+    testo_pulito = testo_finale.lower()
+    parole_enfasi = ["urgenza", "grave", "importante", "subito", "vergogna", "assurdo", 
+                     "fondamentale", "diritto", "impossibile", "sempre", "mai", "basta", "crisi"]
+    
+    intensita = 50 + min(30, len(testo_finale.split()) * 2)
+    for p in parole_enfasi:
+        if p in testo_pulito:
+            intensita += 15
+    intensita = min(intensita, 100)
+
+    # l'id viene assegnato da archivia_contributo(), al momento dell'archiviazione
+    return {
+        "testo": testo_finale,
+        "tema": tema_scelto,
+        "articolo": articolo,
+        "titolo_articolo": titolo_articolo,
+        "modifica_proposta": modifica_proposta,
+        "intensita": intensita,
+        "lunghezza": max(1, len(testo_finale.split())),
+        "orario": datetime.now().strftime("%H:%M:%S"),
+        "concetti": concetti,
+        "etichette": etichette,
+        "nuovo_diritto": nuovo_diritto,
+        "affine": affine,
+        # il secondo articolo mostrato accanto al primo: l'alternativa indicata dal modello, o l'articolo affine di un nuovo diritto
+        "alternativa": affine if nuovo_diritto else alternativa
+    }
+
+
+# ==============================================================================
+# PROVVEDIMENTO: la modifica di un articolo, scritta a partire da tutte le opinioni raccolte
+# ==============================================================================
+ISTRUZIONI_PROVVEDIMENTO = """Sei un giurista costituzionalista. Ricevi un articolo della Costituzione italiana e le opinioni che i cittadini
+hanno espresso su quella materia. Scrivi UNA modifica dell'articolo che risponda a ciò che chiedono, nel loro insieme.
+
+Regole:
+- La modifica deve contenere misure concrete e verificabili ricavate dalle opinioni (chi è obbligato, a fare cosa, entro quali limiti):
+  niente formule generiche come "la Repubblica promuove" o "tutela" senza un contenuto preciso.
+- Dai più peso alle richieste che ricorrono in più opinioni. Non inventare richieste che nessuno ha fatto.
+- "intervento" dice dove si interviene: ad esempio "Al secondo comma, dopo le parole «[parole copiate dal comma]», aggiungere"
+  oppure "Dopo il terzo comma, inserire".
+  Le parole tra « » devono essere copiate esattamente dal testo vigente e il comma citato deve esistere.
+  Se il testo vigente non ti viene fornito, usa "Aggiungere in fine il seguente comma".
+- "testo" è il testo normativo della modifica: italiano corretto, tono costituzionale, massimo 45 parole.
+  Come nella Costituzione, il soggetto è "La Repubblica" (mai "Il Stato").
+- "sintesi" dice in massimo 20 parole che cosa chiedono i cittadini.
+- "titolo" nomina la misura contenuta nel "testo" in massimo 12 parole, come il titolo di una legge: inizia con un sostantivo,
+  parla solo della materia di queste opinioni e non aggiunge temi che le opinioni non toccano.
+
+Rispondi SOLO con un oggetto JSON valido:
+{"intervento": "...", "testo": "...", "sintesi": "...", "titolo": "..."}"""
+
+ISTRUZIONI_NUOVO_ARTICOLO = """Sei un giurista costituzionalista. I cittadini hanno proposto un nuovo diritto che la Costituzione italiana
+oggi non prevede. Scrivi il testo del NUOVO ARTICOLO che lo riconosce, a partire dalle loro opinioni.
+
+Regole:
+- Prendi sul serio la proposta, anche se insolita o ironica: tono costituzionale, solenne e preciso, senza ironia.
+- Resta fedele a ciò che chiedono i cittadini; puoi aggiungere i limiti necessari (salute, diritti degli altri, risorse pubbliche).
+- Dai più peso alle richieste che ricorrono in più opinioni. Non inventare richieste che nessuno ha fatto.
+- "testo" è il testo del nuovo articolo: uno o due commi, italiano corretto, massimo 45 parole, senza il numero dell'articolo.
+  Come nella Costituzione, il soggetto è "La Repubblica" (mai "Il Stato").
+- "sintesi" dice in massimo 20 parole che cosa chiedono i cittadini.
+- "titolo" nomina il nuovo diritto in massimo 12 parole, come il titolo di un provvedimento, senza verbo iniziale.
+
+Rispondi SOLO con un oggetto JSON valido:
+{"testo": "...", "sintesi": "...", "titolo": "..."}"""
+
+OPINIONI_PER_PROVVEDIMENTO = 15
+_lucchetti_provvedimento = {}
+
+def codice_articolo(articolo):
+    """'Art. 32' -> '32', 'Art. 32-bis' -> '32-bis'"""
+    return re.sub(r"^art\.?\s*", "", str(articolo).strip(), flags=re.IGNORECASE).lower()
+
+ORDINALI_COMMA = {"primo": 1, "secondo": 2, "terzo": 3, "quarto": 4, "quinto": 5, "sesto": 6, "settimo": 7,
+                  "ottavo": 8, "nono": 9, "decimo": 10, "undicesimo": 11, "dodicesimo": 12}
+
+def intervento_verificato(intervento, testo_vigente):
+    """Il modello può inventare parole da citare o commi che non esistono: in quel caso l'intervento
+    diventa un comma aggiunto in fine, che è sempre corretto."""
+    def norma(t):
+        return re.sub(r"\s+", " ", t.replace("’", "'")).strip().lower()
+    commi = [r for r in testo_vigente.split("\n") if r.strip()]
+    corpo = norma(testo_vigente)
+    citazioni = re.findall(r"[«\"“]([^»\"”]+)[»\"”]", intervento)
+    # una citazione vuota o di soli puntini («...») è il modello dell'esempio copiato, non una citazione
+    parole_ok = all(norma(c).strip(" .,;:…") and norma(c).strip(" .,;:…") in corpo for c in citazioni)
+    numeri = [ORDINALI_COMMA[o] for o in re.findall(r"\b(" + "|".join(ORDINALI_COMMA) + r")\s+comma", intervento.lower())]
+    commi_ok = all(n <= len(commi) for n in numeri)
+    if commi and parole_ok and commi_ok:
+        return intervento
+    if not commi and not citazioni and not numeri:
+        return intervento
+    print(f"Intervento corretto (citava testo o commi inesistenti): {intervento}")
+    return "Aggiungere in fine il seguente comma:"
+
+
+def genera_provvedimento(codice):
+    """Restituisce la modifica per l'articolo (o il testo del nuovo articolo, per un '32-bis').
+    Viene riscritta solo se sono arrivate nuove opinioni dall'ultima stesura."""
+    codice = str(codice).lower()
+    nuovo = not codice.isdigit()
+    with archivio_lock:
+        lucchetto = _lucchetti_provvedimento.setdefault(codice, threading.Lock())
+    with lucchetto:   # due clic sulla stessa macchia non producono due stesure
+        opinioni = [c for c in contributi_archiviati if codice_articolo(c["articolo"]) == codice]
+        if not opinioni or (not nuovo and int(codice) not in ARTICOLI):
+            return None
+        articolo = opinioni[0]["articolo"]
+        precedente = provvedimenti.get(codice)
+        # una stesura scritta quando il testo vigente mancava va riscritta ora che c'è
+        senza_testo = bool(precedente) and not nuovo and not precedente.get("testo_vigente_fornito") \
+            and bool(ARTICOLI[int(codice)].get("testo"))
+        if senza_testo:
+            precedente = None
+        if precedente and precedente["basato_su"] == len(opinioni):
+            return precedente
+
+        diffusi = sorted(diffusione_concetti(opinioni).values(), reverse=True)[:8]
+        if nuovo:
+            titolo = opinioni[0]["titolo_articolo"]
+            affine = opinioni[0].get("affine") or int(re.match(r"\d+", codice).group(0))
+            righe = [f"NUOVO DIRITTO PROPOSTO: {titolo}"]
+            if affine in ARTICOLI:
+                righe.append(f"Sarà inserito dopo l'articolo {affine} ({ARTICOLI[affine]['titolo']}).")
+            istruzioni, campi = ISTRUZIONI_NUOVO_ARTICOLO, ("testo", "sintesi")
+        else:
+            voce = ARTICOLI[int(codice)]
+            titolo = voce["titolo"]
+            righe = [f"ARTICOLO {codice} - {titolo}"]
+            if voce.get("testo"):
+                commi = [r.strip() for r in voce["testo"].split("\n") if r.strip()]
+                righe.append("TESTO VIGENTE:\n" + "\n".join(f"Comma {i}: {c}" for i, c in enumerate(commi, 1)))
+            else:
+                righe.append("TESTO VIGENTE: non fornito.")
+            istruzioni, campi = ISTRUZIONI_PROVVEDIMENTO, ("intervento", "testo", "sintesi")
+        righe.append(f"OPINIONI DEI CITTADINI ({len(opinioni)} in totale, qui le più recenti):")
+        righe += [f"- {c['testo'][:300]}" for c in opinioni[-OPINIONI_PER_PROVVEDIMENTO:]]
+        if diffusi:
+            righe.append("CONCETTI PIÙ RICORRENTI: " + ", ".join(f"{forma} ({n})" for n, forma in diffusi))
+        if precedente:
+            righe.append(f"STESURA PRECEDENTE (da aggiornare alla luce delle nuove opinioni): {precedente['testo']}")
+
+        def valida(risultato):
+            if not isinstance(risultato, dict):
+                raise ValueError("risposta non strutturata")
+            valori = {k: risultato.get(k) for k in campi}
+            if not all(isinstance(v, str) and v.strip() for v in valori.values()):
+                raise ValueError("modifica incompleta")
+            if len(valori["testo"].split()) > 80:
+                raise ValueError("modifica troppo lunga")
+            esito = {k: v.strip() for k, v in valori.items()}
+            # il titolo breve è facoltativo: se manca o è troppo lungo si usa la sintesi
+            titolo_misura = risultato.get("titolo")
+            if isinstance(titolo_misura, str) and 0 < len(titolo_misura.split()) <= 18:
+                esito["titolo"] = titolo_misura.strip().rstrip(".")
+            return esito
+
+        print(f"\n--- Stesura {'del nuovo articolo' if nuovo else 'della modifica'} per {articolo} da {len(opinioni)} opinioni ---")
+        esito = chiedi_al_modello(istruzioni, "\n".join(righe), valida, 0.5)
+        if not nuovo:
+            esito["intervento"] = intervento_verificato(esito["intervento"], ARTICOLI[int(codice)].get("testo") or "")
+        intervento = esito.get("intervento") or f"Dopo l'articolo {affine} è inserito il seguente articolo {codice}:"
+        provvedimento = {
+            "numero": codice,
+            "articolo": articolo,
+            "titolo_articolo": titolo,
+            "nuovo_diritto": nuovo,
+            "intervento": intervento,
+            "testo": esito["testo"],
+            "sintesi": esito["sintesi"],
+            "titolo": esito.get("titolo") or esito["sintesi"],
+            "basato_su": len(opinioni),
+            "concetti": [{"concetto": forma, "persone": n} for n, forma in diffusi],
+            "testo_vigente_fornito": (not nuovo) and bool(ARTICOLI[int(codice)].get("testo")),
+            "orario": datetime.now().strftime("%H:%M:%S")
+        }
+        provvedimenti[codice] = provvedimento
+        salva_provvedimenti()
+        return provvedimento
+
+
+def invia_a_touchdesigner(dati):
+    """Invia il pacchetto JSON via UDP (porta 7000) a TouchDesigner."""
+    if not TD_ATTIVO:
+        return
+    try:
+        idx = INDICI_TEMI.get(dati["tema"], 0)
+        angolo_polo = (2 * math.pi * idx) / len(INDICI_TEMI)
+        polo_x = math.cos(angolo_polo) * 2.0
+        polo_y = math.sin(angolo_polo) * 2.0
+
+        offset_ang = random.uniform(0, 2 * math.pi)
+        offset_dist = random.uniform(0.2, 0.85)
+
+        pacchetto_td = {
+            "id": dati["id"],
+            "tema": dati["tema"],
+            "tema_id": idx,
+            "articolo": dati["articolo"],
+            "titolo_articolo": dati["titolo_articolo"],
+            "modifica_proposta": dati["modifica_proposta"],
+            "intensita": dati["intensita"],
+            "scala": round(0.12 + min(dati["lunghezza"], 30) * 0.006, 3),
+            "tx": round(polo_x + math.cos(offset_ang) * offset_dist, 3),
+            "ty": round(polo_y + math.sin(offset_ang) * offset_dist, 3),
+            "tz": round(random.uniform(-0.35, 0.35), 3),
+            "testo": dati["testo"],
+            "concetti": dati.get("concetti", []),
+            "etichette": dati.get("etichette", [])
+        }
+        messaggio = json.dumps(pacchetto_td).encode("utf-8")
+        udp_sock.sendto(messaggio, (TD_IP, TD_PORT))
+        print(f"-> Inviato a TouchDesigner (UDP {TD_PORT}): Contributo #{pacchetto_td['id']} [{pacchetto_td['articolo']}]")
+    except Exception as e:
+        print(f"Avviso UDP TouchDesigner: {e}")
+
+
+CARTELLA_INTERFACCIA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "interfaccia")
+
+@app.route("/")
+def pagina_materia():
+    """Interfaccia OpinIA: voce -> testo -> concetti -> articolo -> organismo (file in interfaccia/)."""
+    from flask import send_from_directory
+    risposta = send_from_directory(CARTELLA_INTERFACCIA, "materia.html", mimetype="text/html")
+    risposta.headers["Cache-Control"] = "no-store"
+    return risposta
+
+@app.route("/interfaccia/<path:nome>")
+def file_interfaccia(nome):
+    from flask import send_from_directory
+    risposta = send_from_directory(CARTELLA_INTERFACCIA, nome)
+    risposta.headers["Cache-Control"] = "no-store"
+    return risposta
+
+@app.route("/articoli")
+def get_articoli():
+    """Titolo e argomento breve di ogni articolo, per l'interfaccia."""
+    return jsonify({str(n): {"titolo": a["titolo"], "argomento": a["argomento"].split(",")[0].strip(), "area": a["area"]}
+                    for n, a in ARTICOLI.items()})
+
+def risposta_errore(messaggio, stato):
+    return jsonify({"errore": messaggio}), stato
+
+def con_eco(contributo):
+    """Risposta a chi ha appena parlato: il suo contributo più l'eco collettiva
+    (quante persone hanno espresso ciascuno dei suoi concetti, quante opinioni ha già l'articolo)."""
+    diffusi = diffusione_concetti()
+    risposta = dict(contributo)
+    risposta["eco"] = {
+        "concetti": [{"concetto": parole, "etichetta": etichetta, "persone": diffusi.get(chiave_concetto(etichetta), (1, etichetta))[0]}
+                     for parole, etichetta in coppie_concetti(contributo)],
+        "opinioni_articolo": sum(1 for c in contributi_archiviati if c["articolo"] == contributo["articolo"])
+    }
+    mie = {chiave_concetto(e) for _, e in coppie_concetti(contributo)} - {""}
+    altre = [c for c in contributi_archiviati if c["articolo"] == contributo["articolo"] and c.get("id") != contributo.get("id")]
+    simili = sum(1 for c in altre if mie & {chiave_concetto(e) for _, e in coppie_concetti(c)})
+    risposta["eco"]["sintonia"] = {
+        "altre": len(altre), "simili": simili,
+        "percentuale": round(100 * simili / len(altre)) if (altre and mie) else None
+    }
+    return risposta
+
+def trascrivi_audio(file_audio, live_fallback=""):
+    """Trascrizione fedele con Whisper. Restituisce (testo, None) oppure (None, risposta di errore)."""
+    # Ogni invio ha il proprio file temporaneo, cancellato subito dopo
+    descrittore, percorso_temp = tempfile.mkstemp(prefix="vocale_", suffix=".webm")
+    os.close(descrittore)
+    try:
+        file_audio.save(percorso_temp)
+        # il lavoro vero avviene mentre si leggono i segmenti: anche la lettura sta dentro il lucchetto
+        with trascrizione_lock:
+            segments, _ = model.transcribe(
+                percorso_temp, language="it", vad_filter=True, beam_size=5,
+                initial_prompt=CONTESTO_TRASCRIZIONE,
+                hotwords=PAROLE_ATTESE,
+                condition_on_previous_text=False   # evita che un errore si ripeta nei segmenti successivi
+            )
+            testo = " ".join(seg.text.strip() for seg in segments).strip()
+    except Exception as e:
+        print(f"Errore di trascrizione: {e}")
+        return None, risposta_errore("Non riesco a leggere questo audio. Riprova.", 422)
+    finally:
+        try:
+            os.remove(percorso_temp)
+        except OSError:
+            pass
+    if not testo and live_fallback:
+        testo = live_fallback
+    if not testo:
+        # il silenzio non diventa un'opinione
+        return None, risposta_errore("Non ho sentito nessuna voce. Riprova parlando più vicino al microfono.", 422)
+    return testo[:LUNGHEZZA_MAX_TESTO], None
+
+def analizza_e_archivia(testo):
+    """Analisi costituzionale con Qwen, archiviazione (e TouchDesigner, se attivo)."""
+    try:
+        dati_estratti = analizza_testo(testo)
+    except OpinioneRifiutata:
+        return risposta_errore("Questa opinione contiene parole offensive verso persone o gruppi e non può entrare nella Costituzione. Prova a riformularla.", 422)
+    except AnalisiFallita:
+        return risposta_errore("L'analisi costituzionale non è disponibile in questo momento. Riprova tra poco.", 503)
+    dati_estratti = archivia_contributo(dati_estratti)
+    invia_a_touchdesigner(dati_estratti)
+    print(f"Opinione archiviata [#{dati_estratti['id']} - {dati_estratti['articolo']}] concetti: {dati_estratti['concetti']}")
+    return jsonify(con_eco(dati_estratti))
+
+@app.route("/trascrivi", methods=["POST"])
+def trascrivi():
+    """Passo 1: solo trascrizione. La persona vede che cosa è stato capito e decide se confermare o riregistrare."""
+    file_audio = request.files.get("audio")
+    if file_audio is None:
+        return risposta_errore("Nessun audio ricevuto.", 400)
+    testo, errore = trascrivi_audio(file_audio, request.form.get("live_fallback", "").strip()[:600])
+    if errore:
+        return errore
+    print(f"\nTrascrizione da confermare: '{testo}'")
+    return jsonify({"testo": testo})
+
+@app.route("/analizza", methods=["POST"])
+def analizza():
+    """Passo 2: il testo confermato (JSON {"testo": ...}). Per compatibilità accetta ancora un audio, trascritto e analizzato in un colpo."""
+    if request.is_json:
+        dati = request.get_json(silent=True) or {}
+        testo = re.sub(r"\s+", " ", str(dati.get("testo") or "")).strip()[:LUNGHEZZA_MAX_TESTO]
+        if not testo:
+            return risposta_errore("Nessun testo da analizzare.", 400)
+        return analizza_e_archivia(testo)
+    file_audio = request.files.get("audio")
+    if file_audio is None:
+        return risposta_errore("Nessun audio ricevuto.", 400)
+    testo, errore = trascrivi_audio(file_audio, request.form.get("live_fallback", "").strip()[:600])
+    if errore:
+        return errore
+    return analizza_e_archivia(testo)
+
+@app.route("/test_td", methods=["POST"])
+@solo_locale
+def test_td():
+    """Genera un'opinione simulata per testare nascita, accumulo e TouchDesigner."""
+    frase = random.choice(FRASI_TEST)
+    try:
+        dati_estratti = analizza_testo(frase)
+    except OpinioneRifiutata:
+        return risposta_errore("Opinione di test rifiutata dal filtro.", 422)
+    except AnalisiFallita:
+        return risposta_errore("L'analisi costituzionale non è disponibile in questo momento.", 503)
+    dati_estratti = archivia_contributo(dati_estratti)
+    invia_a_touchdesigner(dati_estratti)
+    return jsonify(con_eco(dati_estratti))
+
+@app.route("/dati")
+def get_dati():
+    return jsonify(contributi_archiviati)
+
+@app.route("/turno")
+def get_turno():
+    """Il turno in corso: tempo che resta, tasselli per articolo, vincitore quando è concluso."""
+    return jsonify(stato_turno())
+
+@app.route("/turno/avanti", methods=["POST"])
+@solo_locale
+def turno_avanti():
+    """AVANTI VELOCE: il countdown arriva subito a zero e il turno si chiude."""
+    concludi_turno("avanti veloce")
+    return jsonify(stato_turno())
+
+@app.route("/turno/nuovo", methods=["POST"])
+@solo_locale
+def turno_nuovo():
+    """Chi gestisce l'installazione avvia un nuovo turno di 15 minuti."""
+    nuovo_turno()
+    return jsonify(stato_turno())
+
+@app.route("/turno/pausa", methods=["POST"])
+@solo_locale
+def turno_pausa():
+    """Mette in pausa o riprende il countdown del turno aperto."""
+    alterna_pausa_turno()
+    return jsonify(stato_turno())
+
+@app.route("/concetti")
+def get_concetti():
+    """I concetti più detti finora, in ordine di diffusione."""
+    diffusi = sorted(diffusione_concetti().values(), reverse=True)[:40]
+    return jsonify([{"concetto": forma, "persone": n} for n, forma in diffusi])
+
+@app.route("/provvedimenti")
+def get_provvedimenti():
+    """Le modifiche già scritte, per numero di articolo."""
+    return jsonify(dict(provvedimenti))
+
+@app.route("/provvedimento/<codice>", methods=["POST"])
+def provvedimento(codice):
+    """Scrive (o restituisce, se è ancora attuale) la modifica che nascerebbe dalle opinioni raccolte su un articolo."""
+    try:
+        if not re.fullmatch(r"\d{1,3}(-[a-z]+)?", codice.lower()):
+            return risposta_errore("Articolo non valido.", 404)
+        esito = genera_provvedimento(codice)
+    except AnalisiFallita:
+        return risposta_errore("La stesura non è disponibile in questo momento. Riprova tra poco.", 503)
+    if esito is None:
+        return risposta_errore("Nessuna opinione raccolta su questo articolo.", 404)
+    return jsonify(esito)
+
+@app.route("/azzera", methods=["POST"])
+@solo_locale
+def azzera():
+    """Riparte da zero: svuota l'archivio (usato dal comando AZZERA di /schermo)."""
+    quante, copia = azzera_archivio()
+    print(f"Archivio azzerato: {quante} opinioni rimosse" + (f", copia in {os.path.basename(copia)}" if copia else ""))
+    return jsonify({"azzerate": quante, "copia": os.path.basename(copia) if copia else None})
+
+if __name__ == "__main__":
+    # HTTPS: da telefono il microfono funziona solo su connessione sicura.
+    # Se accanto allo script ci sono cert.pem e key.pem (ad esempio creati con mkcert), il server parte in HTTPS.
+    certificato = os.path.join(CARTELLA_SCRIPT, "cert.pem")
+    chiave = os.path.join(CARTELLA_SCRIPT, "key.pem")
+    if os.path.exists(certificato) and os.path.exists(chiave):
+        print("HTTPS attivo: https://<indirizzo-di-questo-computer>:8080")
+        app.run(host=HOST_SERVER, port=8080, threaded=True, ssl_context=(certificato, chiave))
+    else:
+        print("HTTPS non attivo (cert.pem e key.pem non trovati): il microfono funziona solo da questo computer, su http://localhost:8080")
+        app.run(host=HOST_SERVER, port=8080, threaded=True)

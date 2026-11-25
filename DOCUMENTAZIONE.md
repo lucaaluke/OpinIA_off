@@ -1,0 +1,380 @@
+# OpinIA — documentazione
+
+*Aggiornata al 24 novembre 2026.*
+
+## 1. Che cos'è
+
+Il progetto si chiama **OpinIA** dal 24 novembre 2026; prima si chiamava MATERIA COSTITUENTE.
+
+**Il percorso.** Un'installazione in cui i visitatori dicono a voce un'opinione su un problema del Paese.
+
+- La macchina la trascrive e il visitatore la conferma.
+- Un modello linguistico locale (Qwen 2.5, tramite Ollama) ne estrae i concetti chiave e la collega a un articolo della Costituzione italiana, tra l'1 e il 54.
+
+**La visualizzazione.**
+
+- Ogni opinione aggiunge un tassello allo spicchio del proprio articolo.
+- Le opinioni sono raccolte in turni di 15 minuti.
+- Alla fine del turno l'articolo con più tasselli riceve una **modifica proposta**, scritta a partire dalle opinioni raccolte su quella materia.
+
+Le modifiche sono scritte da un modello linguistico e non sono testi ufficiali. L'interfaccia lo dichiara.
+
+## 2. Come si avvia
+
+Per installarla da zero su un altro Mac, partendo solo da questa cartella, segui `GUIDA_NUOVO_MAC.md`. I pacchetti Python sono elencati in `requirements.txt`.
+
+Il codice è anche su GitHub, nel repository **privato** https://github.com/tamafilofilotama-cpu/opinia. Le opinioni dei visitatori e le modifiche proposte non ci sono: le esclude `.gitignore`. Come salvare e scaricare le modifiche è spiegato in fondo a `GUIDA_NUOVO_MAC.md`.
+
+**Serve**
+
+- **Sistema:** un Mac con Python 3.13.
+- **Pacchetti Python:** `flask`, `faster-whisper`, `ollama` e `av`.
+- **Modello linguistico:** Ollama in esecuzione con il modello `qwen2.5` scaricato (`ollama pull qwen2.5`).
+- **Trascrizione:** al primo avvio Whisper scarica il modello `large-v3-turbo`.
+
+**Avvio**
+
+```bash
+cd ~/Desktop/opinia
+```
+
+```bash
+source .venv/bin/activate && python macchina.py
+```
+
+Poi apri **http://localhost:8080** in Chrome. All'avvio il terminale scrive, tra l'altro:
+
+- `Costituzione: 54 articoli in 5 aree; testo vigente presente per 54 articoli`
+- `Archivio ripristinato: N opinioni da contributi.jsonl`
+
+Se ci sono `cert.pem` e `key.pem` accanto allo script, il server parte in HTTPS. Serve solo per usare il microfono da un altro dispositivo, per esempio un telefono.
+
+**Quando riavviare**
+
+- Le modifiche a `macchina.py` o a `costituzione.json` richiedono il riavvio del server.
+- Le modifiche ai file in `interfaccia/` richiedono solo di ricaricare la pagina.
+
+## 3. Il percorso del visitatore
+
+Tutta l'esperienza avviene dentro **il tondo**: un grande cerchio bianco al centro dello schermo, con testo nero, ricavato dal frame Figma "final" (file "speculiamo").
+
+Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a spicchi conta un **tassello per ogni opinione**, sull'articolo a cui è stata collegata. Allo scadere del turno, o premendo **FAST FORWARD**, l'articolo con più tasselli riceve il provvedimento. La panoramica a bolle non fa più parte dell'esperienza: il grafico è l'unica visualizzazione finale.
+
+| Fase | Cosa si vede nel tondo | Come si esce |
+|---|---|---|
+| **Riposo (il grafico)** | La classifica a spicchi del turno, con al centro il **countdown** (da 15:00) e sotto "AL PROVVEDIMENTO"; in basso "TOCCA IL CERCHIO PER PARLARE". Lo spicchio dell'ultima opinione è blu. Con il turno appena iniziato: "ANCORA NESSUNA OPINIONE IN QUESTO TURNO". In basso a destra, fuori dal cerchio, il pulsante **FAST FORWARD ▸▸**. | Clic nel tondo o Spazio (o il pulsante fisico): ascolto. FAST FORWARD: fine del turno. |
+| **Ascolto** | Il grafico svanisce e sale un conto alla rovescia grigio da **1:00**. Sul bordo compare un'aura blu-lavanda-rosa che pulsa con il volume della voce. La frase si scrive **lettera per lettera** mentre si parla (anteprima del browser). In basso, piccolo: "TI ASCOLTO · TOCCA IL CERCHIO PER FINIRE". | Clic nel tondo o Spazio: fine. A zero si ferma da sola. Esc: annulla. |
+| **Trascrizione** | Appena la persona finisce di parlare, l'aura si spegne e sul bordo compare l'**anello sfumato**, che gira e si ferma. Il tempo si ferma, in basso "TRASCRIVO". Quando arriva il testo di Whisper, le lettere diverse dall'anteprima compaiono a loro volta. | Automatica. |
+| **Conferma** | Il testo di Whisper, "HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE" e i pulsanti CONFERMA E INVIA (pieno, blu) e RIREGISTRA (bordo sfumato). Il testo non si può correggere a mano. | Conferma: analisi. Riregistra: nuovo ascolto. |
+| **Avviso** | Silenzio o errore: il messaggio al posto della frase e il pulsante RIPROVA. | Clic nel tondo o RIPROVA: nuovo ascolto. Dopo 7 s: riposo. |
+| **Analisi** | La frase resta, in basso "STO INTERPRETANDO LA TUA OPINIONE…". | Automatica. |
+| **Concetti** | Sotto ogni concetto si disegna un **tratto rosa sfumato**, uno ogni mezzo secondo. Poi il resto della frase svanisce e le parole chiave vanno a disporsi **vicino al bordo** (una in alto; due in alto e in basso; tre in alto e ai due lati in basso), sempre dentro il cerchio e, se troppo lunghe, rimpicciolite. | Automatica. |
+| **Il tassello** | Al centro compare piccolo il grafico del turno. Lo spicchio dell'articolo si accende con un contorno blu tratteggiato e gli altri si attenuano. Le parole chiave convergono tutte su quello spicchio e si fondono in **un solo tassello** rosa, che entra nella fetta: lo spicchio cresce e la sua etichetta passa per esempio da "art. 32 · 2" a "art. 32 · 3". Poi il grafico si ingrandisce e diventa di nuovo la schermata di riposo. | Automatica. |
+| **Provvedimento** | Allo scadere dei 15 minuti, o con FAST FORWARD (il countdown corre a zero in un secondo e mezzo), il grafico sale e si rimpicciolisce, lo spicchio vincitore resta acceso e gli altri si attenuano; al centro "0:00 · PROVVEDIMENTO ATTIVATO". Sotto: "PROVVEDIMENTO ATTIVATO", l'articolo, il titolo della modifica e il suo testo, e la nota che è scritta da un modello linguistico. In basso a destra il pulsante diventa **NUOVO TURNO**. | Il turno resta fermo, e non si può parlare, finché chi gestisce non preme NUOVO TURNO (o il tasto **N**). |
+
+**Comandi per chi gestisce l'installazione**
+
+- **FAST FORWARD ▸▸** (in basso a destra): chiude subito il turno e attiva il provvedimento.
+- **NUOVO TURNO**, o il tasto **N**, a turno concluso: riparte un countdown di 15:00 con il grafico vuoto.
+- **Esc:** annulla la registrazione o torna al grafico.
+- **Tasto indietro di Chrome:** fa lo stesso passo indietro di Esc e non esce dalla pagina.
+- **Spazio:** come premere il cerchio. Un pulsante fisico che simula lo Spazio funziona allo stesso modo.
+- **+ SIMULA OPINIONE e AZZERA:** sono invisibili e compaiono passando il mouse nell'angolo in basso a sinistra. SIMULA aggiunge un'opinione di prova al turno. AZZERA chiede una seconda conferma, mette da parte l'archivio con data e ora nel nome, senza cancellarlo, e fa ripartire il turno.
+
+## 4. Che cosa succede dietro
+
+### 4.1 Voce → testo
+
+1. **Registrazione.** Il browser registra tutto l'audio della sessione.
+2. **Anteprima dal vivo.** Mentre il visitatore parla, il riconoscimento vocale del browser mostra le parole nell'anello.
+   - In Chrome questo passa dai server di Google.
+   - È una scelta voluta, del 19 novembre: è meglio dirlo ai visitatori con un cartello.
+   - Il testo di Google serve solo come anteprima, e come riserva nel caso raro in cui Whisper non restituisca nulla.
+3. **Trascrizione vera (`/trascrivi`).** Alla fine, l'audio va al server locale, che lo trascrive con **Whisper large-v3-turbo** sul processore.
+   - Impostazioni: italiano fisso, filtro dei silenzi, una frase di contesto, un elenco di parole attese (stipendi, precariato, affitti, bollette…).
+   - Il file temporaneo viene cancellato subito dopo.
+   - Il silenzio non diventa mai un'opinione.
+4. **Conferma.** Solo il testo confermato prosegue. Prima della conferma non si salva nulla.
+
+### 4.2 Testo → concetti → articolo (`/analizza`)
+
+1. **Concetti.** Qwen indica da 1 a 3 concetti concreti: un pezzo copiato dal testo e un'etichetta breve, per esempio «passa ogni ora» → "autobus rari".
+   - Le etichette già usate da altri visitatori gli vengono proposte, così le opinioni simili si raccolgono sotto lo stesso concetto.
+2. **Controllo offese.** Nella stessa risposta Qwen dice se l'opinione insulta persone o gruppi.
+   - Raccontare una discriminazione subita, o denunciare razzismo o abusi, non è un'offesa.
+   - Una segnalazione viene ricontrollata con una seconda domanda dedicata. L'opinione è rifiutata solo se anche il secondo controllo conferma.
+3. **Preselezione.** Le parole dell'opinione e delle etichette vengono confrontate con titolo e parole chiave di ogni articolo, e si tengono i 12 candidati più vicini.
+4. **Scelta.** Qwen sceglie un articolo e un'alternativa tra i candidati, oppure tra tutti i 54 articoli se i candidati sono troppo pochi. Le regole principali:
+   - si sceglie in base al problema denunciato, non al contesto;
+   - i temi istituzionali (Parlamento, Presidente, Regioni, giustizia) vanno sul principio o sul diritto più vicino.
+5. **Nuovo diritto.** Se nessun articolo tratta davvero la richiesta, per esempio "pizza gratis il venerdì", nasce un nuovo articolo "N-bis", inserito dopo l'articolo più affine.
+   - Chi propone la stessa cosa si aggiunge allo stesso nuovo articolo.
+   - Se la stessa posizione ha già un nuovo diritto diverso, il successivo diventa "N-ter", poi "N-quater" e così via.
+6. **Archivio.** L'opinione viene aggiunta a `contributi.jsonl`, una riga per opinione, solo sull'articolo scelto.
+7. **Alternativa.** La risposta contiene anche `alternativa`: il secondo articolo indicato da Qwen, oppure il candidato più vicino dopo quello scelto. Per un nuovo diritto è l'articolo affine. Serve solo per la seconda pillola: l'opinione non viene contata lì.
+
+### 4.3 Articolo → modifica proposta (`/provvedimento/<numero>`)
+
+**Quando nasce.** Una modifica viene scritta quando qualcuno apre un organismo (esito o dettaglio).
+
+**Cosa riceve Qwen**
+
+- il **testo vigente** dell'articolo, comma per comma;
+- le opinioni più recenti;
+- i concetti più ricorrenti;
+- l'eventuale stesura precedente.
+
+**Cosa restituisce**
+
+- dove intervenire;
+- il testo della modifica (massimo 45 parole);
+- una sintesi;
+- un titolo breve.
+
+**Controllo dei riferimenti.** Se Qwen cita parole che nell'articolo non esistono, o un comma che non c'è, l'indicazione diventa automaticamente "Aggiungere in fine il seguente comma:".
+
+**Quando viene riscritta.** Solo se sono arrivate nuove opinioni, oppure se era stata scritta prima che fosse disponibile il testo vigente. Le modifiche sono salvate in `provvedimenti.json` e sopravvivono al riavvio.
+
+### 4.4 Il turno e il provvedimento
+
+- **Durata e stato:** il turno dura `DURATA_TURNO_SECONDI = 15 * 60` (in `macchina.py`). Lo stato è salvato in `turno.json`, accanto all'archivio, quindi riavviare il server non azzera il countdown. Il primo turno parte alla prima apertura della pagina.
+- **Cosa conta:** il turno conta solo le opinioni archiviate dopo il suo inizio, un tassello per opinione.
+- **Fine del turno:** il server sceglie l'articolo con più tasselli (a parità, quello con l'opinione più recente) e fa scrivere subito il provvedimento, come al punto 4.3, usando tutte le opinioni raccolte su quell'articolo.
+- **Turno concluso:** resta fermo finché non si avvia un nuovo turno. Le opinioni date in quel momento non vengono contate nel turno concluso.
+
+## 5. Perimetro: articoli 1–54 in 5 gruppi
+
+Dal 20 novembre la macchina usa solo i Principi fondamentali e la Parte I della Costituzione:
+
+| Gruppo | Articoli |
+|---|---|
+| Principi fondamentali | 1–12 |
+| Rapporti civili (Titolo I) | 13–28 |
+| Rapporti etico-sociali (Titolo II) | 29–34 |
+| Rapporti economici (Titolo III) | 35–47 |
+| Rapporti politici (Titolo IV) | 48–54 |
+
+**Dove si imposta.** Il limite è un solo numero in `macchina.py`: `ARTICOLO_MASSIMO = 54`. `costituzione.json` contiene ancora tutti i 139 articoli, quindi per allargare basta cambiare quel numero e riavviare.
+
+**Opinioni fuori perimetro.** Se all'avvio il server avvisa che nell'archivio ci sono opinioni su articoli oltre il limite, si riassegnano con:
+
+```bash
+python3 riassegna_articoli.py
+```
+
+Senza opzioni mostra soltanto cosa cambierebbe. Con `--scrivi` fa una copia dell'archivio e poi lo aggiorna; il server va fermato prima. Il 20 novembre sono state riassegnate così 5 opinioni reali (artt. 83, 117, 118, 119), e la copia originale è `contributi_prima_riassegnazione_20261120_174651.jsonl`, ora nella cartella d'archivio.
+
+## 6. La Costituzione nei dati (`costituzione.json`)
+
+Per ogni articolo il file contiene:
+
+- **numero**, **titolo** e **area** (il gruppo).
+- **argomento:** parole chiave scritte a mano che orientano la preselezione. La prima parola chiave è anche il sottotitolo mostrato nell'interfaccia.
+- **testo:** il testo vigente ufficiale da **Normattiva**, scaricato il 19 novembre 2026, un comma per riga.
+  - Le lettere a), b)… restano nel comma che le introduce.
+  - Un comma abrogato resta come segnaposto, così la numerazione non cambia.
+- **vigore_dal:** la data della versione in vigore.
+- **abrogato:** vale `true` per i 5 articoli abrogati (fuori perimetro).
+
+Il 21 novembre sono state aggiunte parole chiave in fondo agli articoli che ora accolgono temi un tempo in altre parti della Costituzione:
+
+- **trasporti:** artt. 16 e 43;
+- **alluvioni ed energia:** artt. 9 e 44;
+- **sprechi, costi della politica, correnti e raccomandazioni:** artt. 54 e 51;
+- **debito pubblico:** art. 53;
+- **elezione diretta, referendum e iniziativa popolare:** artt. 1, 48 e 50.
+
+## 7. La visualizzazione (`interfaccia/`)
+
+**Palette.** Blu #4E73F5, pervinca #8B89E8, lavanda #DFC2F2 e rosa #FFDDE2 su crema #F4F2EC, con il testo in blu notte #19214A. Il carattere è IBM Plex Sans/Mono.
+
+**Organismi.** Sono disegnati in WebGL in due passaggi:
+
+1. le macchie di densità (corpo, cellule, luce, alone);
+2. una mappa di colore con riflesso di vetro, leggero moto liquido e grana.
+
+La crescita di un organismo segue il numero di opinioni:
+
+| Opinioni | Cosa succede |
+|---|---|
+| 1–12 | Cellule sull'anello. |
+| 13–24 | Gemme su steli all'esterno. |
+| 25–40 | Cellule interne. |
+| Oltre 40 | Le cellule esistenti diventano più grandi. |
+
+Il raggio dell'anello cresce con il logaritmo del numero di opinioni.
+
+La panoramica a bolle (organismi, gruppi, dettaglio, registro) è ancora nel codice ma **non viene più mostrata**: `DISEGNA_ORGANISMI = false` in `materia.js` e le sue parti sono nascoste nel CSS. Le note che seguono descrivono come funzionava.
+
+**Disposizione su due livelli.**
+
+- **Gruppi:** al primo livello i 5 gruppi stanno ciascuno nella sua zona: Principi al centro, Civili in alto a sinistra, Etico-sociali in alto a destra, Economici in basso a destra, Politici in basso a sinistra.
+  - La grandezza di un gruppo cresce con il numero di opinioni, partendo da una base che lascia spazio alle scritte.
+- **Articoli:** dentro un gruppo, i suoi articoli si spargono su tutto lo schermo a distanze diverse.
+- **Stabilità:** la disposizione dipende dall'articolo, quindi è la stessa a ogni ricarica.
+- **Movimento:** a riposo ogni organismo galleggia piano; sotto il cursore si muove un po' di più.
+
+Tutto questo è in `materia.js`: `MACRO` elenca i gruppi, `NUCLEI` le loro posizioni, `disponi()` e `disposizione()` calcolano la disposizione.
+
+**Impostazioni del movimento.** In cima a `organismi.js`:
+
+| Impostazione | Valore | Cosa regola |
+|---|---|---|
+| `MOTO` | 0.85 | Correnti liquide. |
+| `VETRO` | 0.8 | Riflessi. |
+| `VELOCITA` e `AMPIEZZA` | 1.5 e 1.4 | Movimento a riposo. |
+| `VELOCITA_HOVER` e `AMPIEZZA_HOVER` | 1.3 e 1.2 | Movimento in più sotto il cursore. |
+
+**Tempi.** In cima a `materia.js`:
+
+| Impostazione | Valore | Cosa regola |
+|---|---|---|
+| `DURATA_MAX_SECONDI` | 60 | Durata massima di una registrazione. |
+| `SECONDI_ESITO` | 15 | Quanto restano i due articoli prima di passare alla panoramica. |
+| `SECONDI_AVVISO` | 7 | Quanto resta un avviso di errore. |
+| `SECONDI_INATTIVITA` | 75 | Dopo quanto la panoramica e il dettaglio tornano all'inizio. |
+
+**Il tondo.** HTML in `materia.html` (sezione `#tondo`), stili in `materia.css` (blocco "IL TONDO"), logica in `materia.js`:
+
+- **Funzioni:** `tondoFrase()` per le lettere; `mostraConcetti()` e `staccaConcetti()` per tratti e parole verso il bordo; `preparaSpicchi()` e `alimentaSpicchi()` per la classifica a spicchi (SVG `#tondoGrafico`) e il tassello; `leggiTurno()`, `aggiornaTimer()`, `mostraDecisione()` e `avantiVeloce()` per il turno, il countdown, il provvedimento e FAST FORWARD.
+- **Misure:** sono tutte frazioni del diametro `--d` (`min(88vmin, 1400px)`, su telefono `min(94vw, 88dvh)`), come nel frame Figma di 3000 px.
+- **Grafiche:** quelle esportate da Figma (aura e anello) sono in `interfaccia/tondo/`.
+- **Tempi:** durate e curve delle animazioni vengono dal file Figma. Le scritte arrivano lettera per lettera, una ogni 31 ms. Il tratto rosa si disegna in 0,5 s. L'anello compare in 1,9 s e gira per 4,5 s. Le pillole compaiono in 0,5 s ciascuna. I tempi complessivi seguono invece quelli reali: quanto parla la persona, quanto impiegano Whisper e Qwen.
+- **Prove:** dalla console del browser, `Materia.provaConcetti({testo, concetti, articolo, titolo_articolo, alternativa})` fa partire concetti, tassello e grafico senza registrare; `Materia.provaSpicchi('Art. 32', 'grande')` mostra il grafico del turno fermo, piccolo o grande.
+
+Le interfacce sperimentali precedenti sono state rimosse dal server: resta una sola interfaccia supportata, servita dalla cartella `interfaccia/`.
+
+## 8. File del progetto
+
+| File | A cosa serve |
+|---|---|
+| `macchina.py` | Il server: trascrizione, analisi con Qwen, archivio, modifiche, rotte. |
+| `opinia_core.py` | Regole pure e testabili: indirizzi locali e scelta del vincitore del turno. |
+| `costituzione.json` | Gli articoli: titoli, parole chiave, gruppi, testo vigente. |
+| `interfaccia/materia.html`, `materia.css`, `materia.js` | L'interfaccia principale. |
+| `interfaccia/organismi.js` | Forma, crescita e disegno WebGL degli organismi. |
+| `contributi.jsonl` | **L'archivio delle opinioni reali.** Va protetto. |
+| `turno.json` | Il turno di 15 minuti in corso: inizio, stato, vincitore. Si crea da solo. |
+| `provvedimenti.json` | Le modifiche proposte già scritte. |
+| `opinioni_prova.json` | 104 opinioni di prova scritte a mano, con gli articoli accettabili. |
+| `valuta.py` | Misura la precisione sulle opinioni di prova, senza toccare l'archivio. |
+| `riassegna_articoli.py` | Riassegna le opinioni fuori perimetro. |
+| `valutazione_*.json` | Il dettaglio dell'ultima misura (le precedenti sono nella cartella d'archivio). |
+| `requirements.txt` | I pacchetti Python da installare. |
+| `GUIDA_NUOVO_MAC.md` | Come installare tutto su un altro Mac. |
+| `LAVORARE_SUL_PROGETTO.md` | Il flusso di lavoro: modifiche in VS Code, condivisione con GitHub Desktop. |
+| `.vscode/` | Impostazioni condivise di VS Code: niente riformattazione automatica, comandi pronti (avvia, apri, controlla, misura), debug con F5. |
+| `tests/` | Controlli automatici delle regole di sicurezza e della scelta del vincitore. |
+
+**Archivio fuori dalla cartella.** Le versioni precedenti di `macchina.py`, gli archivi di opinioni messi da parte, le copie di `costituzione.json` e delle opinioni di prova, le misure vecchie e la registrazione di prova `ultimo_vocale.webm` sono in `prototipo_macchina_qwen_archivio_2026-11-23`, accanto alla cartella del progetto, dal 23 novembre.
+
+**Copie di sicurezza nuove.** AZZERA crea `contributi_fino_al_*.jsonl` nella cartella del progetto; `riassegna_articoli.py --scrivi` crea `contributi_prima_riassegnazione_*.jsonl`.
+
+## 9. Rotte del server
+
+| Rotta | Cosa fa |
+|---|---|
+| `GET /` | L'interfaccia principale. |
+| `GET /interfaccia/<file>` | I file dell'interfaccia. |
+| `POST /trascrivi` | Audio → testo (non salva nulla). |
+| `POST /analizza` | Testo confermato (JSON `{"testo": …}`) → concetti, articolo, archiviazione. |
+| `GET /dati` | Tutte le opinioni archiviate. |
+| `GET /turno` | Il turno in corso: tempo che resta, tasselli per articolo, stato, vincitore. |
+| `POST /turno/avanti` | FAST FORWARD: chiude subito il turno e sceglie l'articolo con più tasselli. |
+| `POST /turno/nuovo` | Avvia un nuovo turno di 15 minuti. |
+| `POST /turno/pausa` | Mette in pausa o riprende il timer del turno. |
+| `GET /articoli` | Titolo, argomento e gruppo dei 54 articoli. |
+| `GET /concetti` | I concetti più detti. |
+| `GET /provvedimenti` | Le modifiche già scritte. |
+| `POST /provvedimento/<numero>` | Scrive (o restituisce) la modifica di un articolo. |
+| `POST /azzera` | Svuota l'archivio, mettendo da parte il file. |
+| `POST /test_td` | Opinione simulata (comando SIMULA). |
+
+TouchDesigner è collegabile via UDP sulla porta 7000, ma è spento (`TD_ATTIVO = False`).
+
+## 10. Dati e privacy
+
+- **Opinioni:** archivio e modifiche restano sul computer, nei file JSON della cartella.
+- **Audio:** viene salvato solo in un file temporaneo per la trascrizione e cancellato subito.
+- **Unico dato che esce dal computer:** l'anteprima delle parole in Chrome, che passa da Google.
+- **Prove:** si fanno su un'istanza separata (porta 8081, archivio in una cartella temporanea). L'archivio reale viene confrontato byte per byte con una copia prima e dopo.
+
+## 11. Misure
+
+`valuta.py` fa analizzare a Qwen le 104 opinioni di prova e conta quante volte l'articolo scelto è tra quelli accettabili.
+
+```bash
+python3 valuta.py
+```
+
+| Data | Situazione | Articolo giusto |
+|---|---|---|
+| 17 nov | Tutti i 139 articoli | 92/104 (88%) |
+| 21 nov | Solo artt. 1–54, prima delle correzioni | 87/104 (84%): 72/80 sui temi rimasti, 15/24 sui temi istituzionali spostati |
+| 21 nov | Dopo le correzioni (offese, parole chiave, regole di scelta) | **94/104 (90%)**: 73/80 sui temi rimasti, 21/24 sui temi istituzionali spostati |
+| 24 nov | Dopo la correzione dei concetti scartati (secondo tentativo con correzione, pezzi lunghi accorciati) | 92/104 (88%); concetti trovati in **104/104** (prima 102) |
+| 24 nov | Dopo la regola sull'art. 37 e le parole chiave per gravidanza e lavoro | **94/104 (90%)**; concetti trovati in **104/104** |
+
+**Dopo le correzioni**
+
+- Nessuna opinione seria è stata rifiutata come offensiva. L'opinione sul razzismo ora va sull'art. 3.
+- Nessuna opinione è stata trattata per errore come nuovo diritto.
+- In 104 opinioni su 104 sono stati trovati concetti.
+
+**Attenzione:** alcune parole chiave aggiunte coincidono con parole delle opinioni di prova (per esempio "allevamenti intensivi"). Sui temi istituzionali il miglioramento reale con i visitatori potrebbe essere un po' più basso di quello misurato.
+
+Nell'ultima misura il tempo medio di analisi è stato di 3,3 secondi per opinione (concetti + articolo), esclusa la trascrizione.
+
+Gli errori rimasti riguardano soprattutto i confini tra sanità e assistenza sociale, scuola e libertà d'insegnamento, casa popolare e proprietà. Il dettaglio dell'ultima misura salvata prima di questa correzione è in `valutazione_20261124_110320.json`; la verifica 94/104 è stata eseguita con `valuta.py --non-salvare`.
+
+## 12. Cronologia delle cose fatte
+
+- **Fino al 17 nov.**
+  - La trascrizione si conferma prima dell'invio (CONFERMA E INVIA / RIREGISTRA).
+  - Parole attese per Whisper.
+  - Opinioni di prova e script di misura.
+  - L'archivio sopravvive al riavvio.
+- **18 nov.**
+  - Nuova interfaccia dalle 4 immagini di riferimento: fondo crema, testo blu notte, concetti evidenziati e in volo, esito con scala nicchia/popolare, panoramica con registro, dettaglio in 4 sezioni.
+  - Organismi radiali in WebGL.
+  - Le modifiche hanno un titolo breve e vengono salvate su file.
+  - La precedente vista viene conservata temporaneamente durante la transizione grafica.
+- **18–19 nov.**
+  - **Inizio e panoramica:** la schermata iniziale mostra solo il cerchio, che lascia il posto al timer; c'è il link "ESPLORA LA MATERIA". La panoramica è minimale, con il registro a richiesta e i comandi di servizio nascosti.
+  - **Organismi:** meno gelatinosi, poi più fluidi; "ART." davanti ai numeri; disposizione sparsa e irregolare; più movimento a riposo e in hover.
+  - **Testo vigente:** il testo ufficiale da Normattiva è nel file degli articoli, con un controllo che impedisce di citare parole o commi inesistenti.
+- **20 nov.**
+  - Perimetro ristretto agli articoli 1–54 in 5 gruppi.
+  - Regole per i temi istituzionali.
+  - Riassegnazione delle 5 opinioni fuori perimetro.
+  - Gli organismi si raccolgono per gruppo.
+- **21 nov.**
+  - Opinioni di prova adeguate al nuovo perimetro.
+  - Correzione dei falsi allarmi di offesa: un'opinione sul razzismo subito veniva rifiutata.
+  - Parole chiave per i temi spostati.
+  - Regola "problema, non contesto".
+  - Panoramica a due livelli: prima i 5 gruppi come grandi organismi, poi entrando gli articoli del gruppo, poi il dettaglio.
+  - Il tasto indietro di Chrome resta dentro la pagina.
+- **23 nov.**
+  - La fase della voce è ridisegnata dal frame Figma "final": il tondo bianco, il conto alla rovescia, l'aura che pulsa con la voce, la frase lettera per lettera, il tratto rosa sotto i concetti, l'anello che gira e due articoli in pillola. La conferma con RIREGISTRA resta. Dopo i due articoli si va alla panoramica.
+  - Qwen restituisce anche un articolo alternativo, mostrato nella seconda pillola.
+  - Pulizia della cartella: versioni vecchie, copie di sicurezza, misure vecchie e la registrazione di prova spostate in `prototipo_macchina_qwen_archivio_2026-11-23`.
+  - Aggiunti `GUIDA_NUOVO_MAC.md` e `requirements.txt`; la guida è stata seguita passo per passo su una copia pulita della cartella.
+- **24 nov.**
+  - Progetto su GitHub, in un repository privato, senza i dati dei visitatori.
+  - Nuovo nome: **OpinIA** (prima MATERIA COSTITUENTE), nell'interfaccia, nel titolo della pagina e nei documenti.
+  - L'anello sfumato del tondo parte appena la persona finisce di parlare, non più quando si staccano i concetti.
+  - Concetti più affidabili: se Qwen indica parole che nella frase non ci sono, riprova sapendo l'errore; un pezzo di frase lungo viene accorciato invece di essere scartato. Prima alcune opinioni (per esempio sulle attese in sanità) finivano senza nessun concetto evidenziato.
+  - Classifica circolare a spicchi nel tondo, ispirata al poster dei 100 metri olimpici: le parole chiave si dispongono al bordo, volano nello spicchio del loro articolo e il grafico si ingrandisce mostrando tutti gli articoli.
+  - Il grafico diventa la schermata finale e di riposo; la panoramica a bolle e le due pillole non si mostrano più.
+  - Turni di 15 minuti con countdown al centro del grafico, FAST FORWARD e NUOVO TURNO; un tassello per opinione; allo scadere l'articolo con più tasselli riceve il provvedimento, mostrato nel tondo.
+
+## 13. Limiti noti e prossimi passi
+
+- **Microfono.** Va provato nello spazio vero, con il microfono definitivo. Per un microfono poco visibile e fisso il consiglio è una capsula cardioide a incasso, o un microfono piatto da superficie, entro 10–20 cm dalla bocca. A un metro serve uno shotgun puntato su un punto segnato, o un array con riduzione del rumore.
+- **Font.** IBM Plex Sans e Mono sono inclusi localmente in `interfaccia/fonts/`; l'interfaccia mantiene il proprio carattere anche senza internet.
+- **Modalità chiosco.** Avvio automatico di server e Chrome a schermo intero, permesso del microfono già concesso, niente stop dello schermo.
+- **Avviso ai visitatori.** Un cartello o una nota sull'anteprima vocale che passa da Google.
+- **Qualità delle modifiche.** A volte la modifica ripete in parte un comma già esistente: si può aggiungere un controllo.
+- **Velocità di Whisper.** Misurare l'attesa reale e valutare una versione che usa il chip grafico del Mac.
+- **Controlli non fatti.** Non sono stati verificati di persona il ritorno automatico dopo l'esito e quello dopo 75 secondi di inattività.

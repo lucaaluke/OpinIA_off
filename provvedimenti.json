@@ -1,0 +1,94 @@
+{
+ "16": {
+  "numero": "16",
+  "articolo": "Art. 16",
+  "titolo_articolo": "Libertà di circolazione e soggiorno",
+  "nuovo_diritto": false,
+  "intervento": "Aggiungere in fine il seguente comma:",
+  "testo": "La Repubblica garantisce a tutti i suoi cittadini un servizio ferroviario efficiente, con un livello di servizi che non comporti ritardi sostanziali, e i requisiti di pulizia e benessere ambientale dei parchi urbani, garantiti dallo Stato.",
+  "sintesi": "Garantisce servizi ferroviari efficienti e pulizia dei parchi.",
+  "titolo": "Servizi di trasporto pubblico e benessere ambientale",
+  "basato_su": 10,
+  "concetti": [
+   {
+    "concetto": "treni in ritardo",
+    "persone": 10
+   },
+   {
+    "concetto": "sporcizia nei parchi",
+    "persone": 1
+   },
+   {
+    "concetto": "sanità inefficiente",
+    "persone": 1
+   }
+  ],
+  "testo_vigente_fornito": true,
+  "orario": "15:38:32"
+ },
+ "36": {
+  "numero": "36",
+  "articolo": "Art. 36",
+  "titolo_articolo": "Retribuzione, orario e riposo",
+  "nuovo_diritto": false,
+  "intervento": "Aggiungere in fine il seguente comma",
+  "testo": "La Repubblica si impegna a garantire una retribuzione minima sufficiente ad assicurare a tutti un'esistenza libera e dignitosa, stabilita annualmente dalla legge e revisionata almeno una volta ogni quattro anni.",
+  "sintesi": "Aumento del minimo stipendio ogni quattro anni",
+  "titolo": "Aumento minimo stipendio",
+  "basato_su": 3,
+  "concetti": [
+   {
+    "concetto": "stipendi bassi",
+    "persone": 2
+   },
+   {
+    "concetto": "treni in ritardo",
+    "persone": 1
+   },
+   {
+    "concetto": "treni in orario",
+    "persone": 1
+   }
+  ],
+  "testo_vigente_fornito": true,
+  "orario": "16:05:32"
+ },
+ "15": {
+  "numero": "15",
+  "articolo": "Art. 15",
+  "titolo_articolo": "Segretezza della corrispondenza",
+  "nuovo_diritto": false,
+  "intervento": "Aggiungere in fine il seguente comma:",
+  "testo": "La loro limitazione può avvenire soltanto per atto motivato dell'autorità giudiziaria con le garanzie stabilite dalla legge e non superare il tempo di 15 minuti.",
+  "sintesi": "Limita a 15 minuti la durata massima della limitazione della segretezza della corrispondenza.",
+  "titolo": "Durata massima della limitazione",
+  "basato_su": 1,
+  "concetti": [
+   {
+    "concetto": "tempo incerto",
+    "persone": 1
+   }
+  ],
+  "testo_vigente_fornito": true,
+  "orario": "16:08:20"
+ },
+ "50-bis": {
+  "numero": "50-bis",
+  "articolo": "Art. 50-bis",
+  "titolo_articolo": "Diritto alla libertà dalle ingiustizie istituzionali",
+  "nuovo_diritto": true,
+  "intervento": "Dopo l'articolo 50 è inserito il seguente articolo 50-bis:",
+  "testo": "La Repubblica garantisce il diritto di ogni cittadino a non essere oggetto di azioni o comportamenti considerati ingiusti da istituti pubblici o privati di rilevanza nazionale, sottoposti a controllo amministrativo e giudiziario. Si esclude la libertà di azione per istituti criticati da giudizi o decisioni amministrative definitive.",
+  "sintesi": "Diritto alla libertà dalle ingiustizie istituzionali",
+  "titolo": "Libertà dalla critica istituzionale",
+  "basato_su": 1,
+  "concetti": [
+   {
+    "concetto": "istituto criticato",
+    "persone": 1
+   }
+  ],
+  "testo_vigente_fornito": false,
+  "orario": "17:16:52"
+ }
+}
