@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from opinia_core import indirizzo_loopback, scegli_vincitore
 
@@ -22,14 +23,20 @@ class TurnoTest(unittest.TestCase):
             "16": {"n": 3, "ultimo": 4},
             "32": {"n": 2, "ultimo": 8},
         }
-        self.assertEqual(scegli_vincitore(conteggi), "16")
+        with patch("opinia_core.random.choice") as sorteggia:
+            self.assertEqual(scegli_vincitore(conteggi), "16")
+            sorteggia.assert_not_called()
 
-    def test_a_parita_vince_opinione_piu_recente(self):
+    def test_sorteggio_solo_fra_gli_articoli_con_il_massimo(self):
         conteggi = {
             "16": {"n": 2, "ultimo": 4},
             "32": {"n": 2, "ultimo": 8},
+            "47": {"n": 1, "ultimo": 9},
         }
-        self.assertEqual(scegli_vincitore(conteggi), "32")
+        for codice in ("16", "32"):
+            with self.subTest(codice=codice), patch("opinia_core.random.choice", return_value=codice) as sorteggia:
+                self.assertEqual(scegli_vincitore(conteggi), codice)
+                sorteggia.assert_called_once_with(["16", "32"])
 
 
 if __name__ == "__main__":

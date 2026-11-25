@@ -233,8 +233,11 @@ def carica_archivio():
               "riassegnale con riassegna_articoli.py")
 
 def archivia_contributo(dati):
-    """Assegna l'id, archivia in memoria e su file. Il lock evita id doppi con invii simultanei."""
-    with archivio_lock:
+    """Assegna l'id e archivia in memoria e su file."""
+    with turno_lock, archivio_lock:
+        if not turno:
+            nuovo_turno()
+        chiudi_turno_scaduto(time.time())
         contributo = {"id": len(contributi_archiviati) + 1}
         contributo.update(dati)
         contributi_archiviati.append(contributo)
@@ -276,7 +279,7 @@ def azzera_archivio():
 # Lo stato sta in turno.json accanto all'archivio: riavviare il server non azzera il countdown.
 # ------------------------------------------------------------------------------
 DURATA_TURNO_SECONDI = 15 * 60
-turno_lock = threading.Lock()
+turno_lock = threading.RLock()
 turno = {}
 
 def file_turno():
@@ -320,21 +323,20 @@ def opinioni_del_turno():
     return [c for c in contributi_archiviati if c["id"] >= primo and (ultimo is None or c["id"] <= ultimo)]
 
 def conteggi_turno():
-    """{codice: {"n": tasselli, "ultimo": id dell'ultima opinione, "titolo": ...}} per il turno in corso."""
+    """Restituisce il numero di tasselli e il titolo per ciascun articolo del turno."""
     conti = {}
     for c in opinioni_del_turno():
         codice = codice_articolo(c["articolo"])
-        voce = conti.setdefault(codice, {"n": 0, "ultimo": 0, "titolo": c.get("titolo_articolo", "")})
+        voce = conti.setdefault(codice, {"n": 0, "titolo": c.get("titolo_articolo", "")})
         voce["n"] += 1
-        voce["ultimo"] = max(voce["ultimo"], c["id"])
     return conti
 
 def concludi_turno(motivo):
-    """Chiude il turno e sceglie l'articolo con più tasselli (a parità, quello con l'opinione più recente).
+    """Chiude il turno e sceglie l'articolo con più tasselli, sorteggiando fra i primi a pari merito.
     Il provvedimento per quell'articolo viene scritto subito, in un filo a parte."""
-    if not turno:
-        nuovo_turno()
     with turno_lock:
+        if not turno:
+            nuovo_turno()
         if turno.get("stato") != "aperto":
             return
         turno["stato"] = "concluso"
@@ -353,16 +355,13 @@ def concludi_turno(motivo):
 
 def alterna_pausa_turno():
     """Congela o riprende il countdown conservando il tempo residuo."""
-    if not turno:
-        nuovo_turno()
-    if (turno.get("stato") == "aperto" and not turno.get("in_pausa")
-            and time.time() >= turno["inizio"] + turno["durata"]):
-        concludi_turno("tempo")
-        return
     with turno_lock:
+        if not turno:
+            nuovo_turno()
+        adesso = time.time()
+        chiudi_turno_scaduto(adesso)
         if turno.get("stato") != "aperto":
             return
-        adesso = time.time()
         if turno.get("in_pausa"):
             resta = max(0.0, float(turno.get("resta_pausa") or 0))
             turno["inizio"] = adesso - (turno["durata"] - resta)
@@ -379,23 +378,29 @@ def _prova_provvedimento(codice):
     except Exception as e:
         print(f"Provvedimento del turno non scritto ({e}): verrà ritentato quando l'interfaccia lo chiede")
 
-def stato_turno():
-    if not turno:
-        nuovo_turno()
-    in_pausa = bool(turno.get("in_pausa")) and turno.get("stato") == "aperto"
-    if turno.get("stato") == "aperto" and not in_pausa and time.time() >= turno["inizio"] + turno["durata"]:
+def chiudi_turno_scaduto(adesso):
+    """Fissa i conteggi alla scadenza, anche quando il prossimo evento è una nuova opinione."""
+    if (turno.get("stato") == "aperto" and not turno.get("in_pausa")
+            and adesso >= turno["inizio"] + turno["durata"]):
         concludi_turno("tempo")
-    adesso = time.time()
-    if in_pausa:
-        resta = max(0.0, float(turno.get("resta_pausa") or 0))
-    else:
-        resta = max(0.0, turno["inizio"] + turno["durata"] - adesso) if turno.get("stato") == "aperto" else 0.0
-    conti = conteggi_turno()
-    return {"numero": turno.get("numero"), "stato": turno.get("stato"), "adesso": adesso, "resta": round(resta, 2),
-            "durata": turno.get("durata"), "in_pausa": in_pausa,
-            "vincitore": turno.get("vincitore"), "motivo": turno.get("motivo"),
-            "opinioni": sum(v["n"] for v in conti.values()),
-            "articoli": [{"codice": k, "n": v["n"], "titolo": v["titolo"]} for k, v in conti.items()]}
+
+def stato_turno():
+    with turno_lock:
+        if not turno:
+            nuovo_turno()
+        adesso = time.time()
+        chiudi_turno_scaduto(adesso)
+        in_pausa = bool(turno.get("in_pausa")) and turno.get("stato") == "aperto"
+        if in_pausa:
+            resta = max(0.0, float(turno.get("resta_pausa") or 0))
+        else:
+            resta = max(0.0, turno["inizio"] + turno["durata"] - adesso) if turno.get("stato") == "aperto" else 0.0
+        conti = conteggi_turno()
+        return {"numero": turno.get("numero"), "stato": turno.get("stato"), "adesso": adesso, "resta": round(resta, 2),
+                "durata": turno.get("durata"), "in_pausa": in_pausa,
+                "vincitore": turno.get("vincitore"), "motivo": turno.get("motivo"),
+                "opinioni": sum(v["n"] for v in conti.values()),
+                "articoli": [{"codice": k, "n": v["n"], "titolo": v["titolo"]} for k, v in conti.items()]}
 
 carica_archivio()
 
@@ -973,6 +978,76 @@ def intervento_verificato(intervento, testo_vigente):
     print(f"Intervento corretto (citava testo o commi inesistenti): {intervento}")
     return "Aggiungere in fine il seguente comma:"
 
+def confronto_provvedimento(testo_vigente, intervento):
+    """Individua il testo prima e dopo la modifica, conservando tutti i commi."""
+    commi = [r.strip() for r in testo_vigente.splitlines() if r.strip()]
+    if not commi:
+        return None
+    vigente = {"prima": "\n\n".join(commi)}
+
+    def attorno_al_punto(indice, inizio, fine):
+        riga = commi[indice]
+        return {
+            **vigente,
+            "prefisso": "\n\n".join([*commi[:indice], riga[:inizio]]),
+            "suffisso": "\n\n".join([riga[fine:], *commi[indice + 1:]]),
+        }
+
+    virgolette = r'[«"“]([^»"”]+)[»"”]'
+    istruzioni = re.sub(virgolette, "", intervento).lower()
+    azione = re.search(r"\b(?:aggiun\w*|inser\w*|introd\w*|sostitu\w*)\b", istruzioni)
+    if not azione:
+        return vigente
+    sostituzione = azione[0].startswith("sostitu")
+
+    ordinali = "|".join(ORDINALI_COMMA)
+    citazioni = re.findall(virgolette, intervento)
+    if citazioni:
+        introduzione = r'\ble\s+parole\s*[«"“]' if sostituzione else r'\bdopo\s+le\s+parole\s*[«"“]'
+        if len(citazioni) != 1 or not re.search(introduzione, intervento, re.IGNORECASE):
+            return vigente
+        comma = re.search(r"\b(" + ordinali + r")\s+comma\b", intervento, re.IGNORECASE)
+        candidati = range(len(commi))
+        if comma:
+            indice = ORDINALI_COMMA[comma[1].lower()] - 1
+            candidati = range(indice, min(indice + 1, len(commi)))
+        parole = citazioni[0].replace("’", "'").split()
+        if not parole:
+            return vigente
+        citazione = re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, parole)) + r"(?!\w)", re.IGNORECASE)
+        punti = [(i, m) for i in candidati for m in citazione.finditer(commi[i].replace("’", "'"))]
+        if len(punti) == 1:
+            indice, punto = punti[0]
+            inizio, fine = punto.span()
+            if sostituzione:
+                return {**attorno_al_punto(indice, inizio, fine), "rimosso": commi[indice][inizio:fine]}
+            return attorno_al_punto(indice, fine, fine)
+        return vigente
+
+    if sostituzione:
+        comma = re.search(r"\bsostituire\s+(?:il\s+)?(" + ordinali + r")\s+comma\b", istruzioni)
+        if not comma:
+            comma = re.search(r"\bil\s+(" + ordinali + r")\s+comma\s+(?:è|viene)\s+sostituito\b", istruzioni)
+        indice = ORDINALI_COMMA[comma[1]] - 1 if comma else len(commi)
+        if indice < len(commi):
+            return {**attorno_al_punto(indice, 0, len(commi[indice])), "rimosso": commi[indice]}
+        return vigente
+
+    dopo_comma = re.search(r"\bdopo\s+(?:il\s+)?(" + ordinali + r")\s+comma\b", intervento, re.IGNORECASE)
+    if dopo_comma:
+        indice = ORDINALI_COMMA[dopo_comma[1].lower()] - 1
+    elif re.search(r"\b(?:in fine|in coda|alla fine dell['’]articolo)\b", intervento, re.IGNORECASE):
+        indice = len(commi) - 1
+    else:
+        return vigente
+    if indice >= len(commi):
+        return vigente
+    return {
+        **vigente,
+        "prefisso": "\n\n".join([*commi[:indice + 1], ""]),
+        "suffisso": "\n\n".join(["", *commi[indice + 1:]]),
+    }
+
 
 def genera_provvedimento(codice):
     """Restituisce la modifica per l'articolo (o il testo del nuovo articolo, per un '32-bis').
@@ -985,7 +1060,6 @@ def genera_provvedimento(codice):
         opinioni = [c for c in contributi_archiviati if codice_articolo(c["articolo"]) == codice]
         if not opinioni or (not nuovo and int(codice) not in ARTICOLI):
             return None
-        articolo = opinioni[0]["articolo"]
         precedente = provvedimenti.get(codice)
         # una stesura scritta quando il testo vigente mancava va riscritta ora che c'è
         senza_testo = bool(precedente) and not nuovo and not precedente.get("testo_vigente_fornito") \
@@ -995,68 +1069,75 @@ def genera_provvedimento(codice):
         if precedente and precedente["basato_su"] == len(opinioni):
             return precedente
 
-        diffusi = sorted(diffusione_concetti(opinioni).values(), reverse=True)[:8]
-        if nuovo:
-            titolo = opinioni[0]["titolo_articolo"]
-            affine = opinioni[0].get("affine") or int(re.match(r"\d+", codice).group(0))
-            righe = [f"NUOVO DIRITTO PROPOSTO: {titolo}"]
-            if affine in ARTICOLI:
-                righe.append(f"Sarà inserito dopo l'articolo {affine} ({ARTICOLI[affine]['titolo']}).")
-            istruzioni, campi = ISTRUZIONI_NUOVO_ARTICOLO, ("testo", "sintesi")
-        else:
-            voce = ARTICOLI[int(codice)]
-            titolo = voce["titolo"]
-            righe = [f"ARTICOLO {codice} - {titolo}"]
-            if voce.get("testo"):
-                commi = [r.strip() for r in voce["testo"].split("\n") if r.strip()]
-                righe.append("TESTO VIGENTE:\n" + "\n".join(f"Comma {i}: {c}" for i, c in enumerate(commi, 1)))
-            else:
-                righe.append("TESTO VIGENTE: non fornito.")
-            istruzioni, campi = ISTRUZIONI_PROVVEDIMENTO, ("intervento", "testo", "sintesi")
-        righe.append(f"OPINIONI DEI CITTADINI ({len(opinioni)} in totale, qui le più recenti):")
-        righe += [f"- {c['testo'][:300]}" for c in opinioni[-OPINIONI_PER_PROVVEDIMENTO:]]
-        if diffusi:
-            righe.append("CONCETTI PIÙ RICORRENTI: " + ", ".join(f"{forma} ({n})" for n, forma in diffusi))
-        if precedente:
-            righe.append(f"STESURA PRECEDENTE (da aggiornare alla luce delle nuove opinioni): {precedente['testo']}")
-
-        def valida(risultato):
-            if not isinstance(risultato, dict):
-                raise ValueError("risposta non strutturata")
-            valori = {k: risultato.get(k) for k in campi}
-            if not all(isinstance(v, str) and v.strip() for v in valori.values()):
-                raise ValueError("modifica incompleta")
-            if len(valori["testo"].split()) > 80:
-                raise ValueError("modifica troppo lunga")
-            esito = {k: v.strip() for k, v in valori.items()}
-            # il titolo breve è facoltativo: se manca o è troppo lungo si usa la sintesi
-            titolo_misura = risultato.get("titolo")
-            if isinstance(titolo_misura, str) and 0 < len(titolo_misura.split()) <= 18:
-                esito["titolo"] = titolo_misura.strip().rstrip(".")
-            return esito
-
-        print(f"\n--- Stesura {'del nuovo articolo' if nuovo else 'della modifica'} per {articolo} da {len(opinioni)} opinioni ---")
-        esito = chiedi_al_modello(istruzioni, "\n".join(righe), valida, 0.5)
-        if not nuovo:
-            esito["intervento"] = intervento_verificato(esito["intervento"], ARTICOLI[int(codice)].get("testo") or "")
-        intervento = esito.get("intervento") or f"Dopo l'articolo {affine} è inserito il seguente articolo {codice}:"
-        provvedimento = {
-            "numero": codice,
-            "articolo": articolo,
-            "titolo_articolo": titolo,
-            "nuovo_diritto": nuovo,
-            "intervento": intervento,
-            "testo": esito["testo"],
-            "sintesi": esito["sintesi"],
-            "titolo": esito.get("titolo") or esito["sintesi"],
-            "basato_su": len(opinioni),
-            "concetti": [{"concetto": forma, "persone": n} for n, forma in diffusi],
-            "testo_vigente_fornito": (not nuovo) and bool(ARTICOLI[int(codice)].get("testo")),
-            "orario": datetime.now().strftime("%H:%M:%S")
-        }
+        provvedimento = stendi_provvedimento(codice, opinioni, precedente)
         provvedimenti[codice] = provvedimento
         salva_provvedimenti()
         return provvedimento
+
+
+def stendi_provvedimento(codice, opinioni, precedente=None):
+    nuovo = not codice.isdigit()
+    articolo = opinioni[0]["articolo"]
+    diffusi = sorted(diffusione_concetti(opinioni).values(), reverse=True)[:8]
+    if nuovo:
+        titolo = opinioni[0]["titolo_articolo"]
+        affine = opinioni[0].get("affine") or int(re.match(r"\d+", codice).group(0))
+        righe = [f"NUOVO DIRITTO PROPOSTO: {titolo}"]
+        if affine in ARTICOLI:
+            righe.append(f"Sarà inserito dopo l'articolo {affine} ({ARTICOLI[affine]['titolo']}).")
+        istruzioni, campi = ISTRUZIONI_NUOVO_ARTICOLO, ("testo", "sintesi")
+    else:
+        voce = ARTICOLI[int(codice)]
+        titolo = voce["titolo"]
+        righe = [f"ARTICOLO {codice} - {titolo}"]
+        if voce.get("testo"):
+            commi = [r.strip() for r in voce["testo"].split("\n") if r.strip()]
+            righe.append("TESTO VIGENTE:\n" + "\n".join(f"Comma {i}: {c}" for i, c in enumerate(commi, 1)))
+        else:
+            righe.append("TESTO VIGENTE: non fornito.")
+        istruzioni, campi = ISTRUZIONI_PROVVEDIMENTO, ("intervento", "testo", "sintesi")
+    righe.append(f"OPINIONI DEI CITTADINI ({len(opinioni)} in totale, qui le più recenti):")
+    righe += [f"- {c['testo'][:300]}" for c in opinioni[-OPINIONI_PER_PROVVEDIMENTO:]]
+    if diffusi:
+        righe.append("CONCETTI PIÙ RICORRENTI: " + ", ".join(f"{forma} ({n})" for n, forma in diffusi))
+    if precedente:
+        righe.append(f"STESURA PRECEDENTE (da aggiornare alla luce delle nuove opinioni): {precedente['testo']}")
+
+    def valida(risultato):
+        if not isinstance(risultato, dict):
+            raise ValueError("risposta non strutturata")
+        valori = {k: risultato.get(k) for k in campi}
+        if not all(isinstance(v, str) and v.strip() for v in valori.values()):
+            raise ValueError("modifica incompleta")
+        if len(valori["testo"].split()) > 80:
+            raise ValueError("modifica troppo lunga")
+        esito = {k: v.strip() for k, v in valori.items()}
+        # il titolo breve è facoltativo: se manca o è troppo lungo si usa la sintesi
+        titolo_misura = risultato.get("titolo")
+        if isinstance(titolo_misura, str) and 0 < len(titolo_misura.split()) <= 18:
+            esito["titolo"] = titolo_misura.strip().rstrip(".")
+        return esito
+
+    print(f"\n--- Stesura {'del nuovo articolo' if nuovo else 'della modifica'} per {articolo} da {len(opinioni)} opinioni ---")
+    esito = chiedi_al_modello(istruzioni, "\n".join(righe), valida, 0.5)
+    if not nuovo:
+        esito["intervento"] = intervento_verificato(esito["intervento"], ARTICOLI[int(codice)].get("testo") or "")
+    intervento = esito.get("intervento") or f"Dopo l'articolo {affine} è inserito il seguente articolo {codice}:"
+    provvedimento = {
+        "numero": codice,
+        "articolo": articolo,
+        "titolo_articolo": titolo,
+        "nuovo_diritto": nuovo,
+        "intervento": intervento,
+        "testo": esito["testo"],
+        "sintesi": esito["sintesi"],
+        "titolo": esito.get("titolo") or esito["sintesi"],
+        "basato_su": len(opinioni),
+        "concetti": [{"concetto": forma, "persone": n} for n, forma in diffusi],
+        "testo_vigente_fornito": (not nuovo) and bool(ARTICOLI[int(codice)].get("testo")),
+        "orario": datetime.now().strftime("%H:%M:%S")
+    }
+    return provvedimento
 
 
 def invia_a_touchdesigner(dati):
@@ -1237,6 +1318,20 @@ def get_turno():
     """Il turno in corso: tempo che resta, tasselli per articolo, vincitore quando è concluso."""
     return jsonify(stato_turno())
 
+@app.route("/turno/<int:numero>/opinioni/<codice>")
+def get_opinioni_turno(numero, codice):
+    """Restituisce i testi che compongono uno spicchio del turno appena concluso."""
+    codice = codice.lower()
+    with turno_lock:
+        if turno.get("numero") != numero or turno.get("stato") != "concluso":
+            return risposta_errore("Turno concluso non disponibile.", 404)
+        opinioni = [c for c in opinioni_del_turno() if codice_articolo(c["articolo"]) == codice]
+    testi = [c["testo"] for c in opinioni]
+    if request.args.get("anteprima") == "1":
+        riferimento = riferimento_opinioni_prova(codice, opinioni)
+        return jsonify(opinioni=testi, frasi_prova=frasi_opinioni_prova(riferimento) if riferimento else [])
+    return jsonify(testi)
+
 @app.route("/turno/avanti", methods=["POST"])
 @solo_locale
 def turno_avanti():
@@ -1269,6 +1364,14 @@ def get_provvedimenti():
     """Le modifiche già scritte, per numero di articolo."""
     return jsonify(dict(provvedimenti))
 
+def risposta_provvedimento(codice, esito):
+    if codice.isdigit():
+        testo_vigente = ARTICOLI[int(codice)].get("testo") or ""
+        confronto = confronto_provvedimento(testo_vigente, esito.get("intervento") or "")
+        if confronto:
+            return jsonify({**esito, "confronto": confronto})
+    return jsonify(esito)
+
 @app.route("/provvedimento/<codice>", methods=["POST"])
 def provvedimento(codice):
     """Scrive (o restituisce, se è ancora attuale) la modifica che nascerebbe dalle opinioni raccolte su un articolo."""
@@ -1280,7 +1383,50 @@ def provvedimento(codice):
         return risposta_errore("La stesura non è disponibile in questo momento. Riprova tra poco.", 503)
     if esito is None:
         return risposta_errore("Nessuna opinione raccolta su questo articolo.", 404)
-    return jsonify(esito)
+    return risposta_provvedimento(codice, esito)
+
+def riferimento_opinioni_prova(codice, opinioni):
+    if opinioni:
+        return opinioni[0]
+    articolo = ARTICOLI.get(int(codice)) if re.fullmatch(r"\d{1,3}", codice) else None
+    if articolo:
+        return {"articolo": f"Art. {codice}", "titolo_articolo": articolo["titolo"]}
+    return None
+
+def frasi_opinioni_prova(riferimento):
+    tema = riferimento.get("titolo_articolo") or riferimento["articolo"]
+    return (
+        f"Per «{tema}» vorrei che fossero fissati tempi certi per rispondere alle richieste dei cittadini.",
+        f"Per «{tema}» vorrei informazioni accessibili su come esercitare i diritti e su chi è responsabile.",
+        f"Per «{tema}» vorrei che le amministrazioni pubblicassero i risultati delle misure adottate ogni anno.",
+    )
+
+@app.route("/turno/<int:numero>/provvedimento-prova/<codice>", methods=["POST"])
+@solo_locale
+def provvedimento_prova(numero, codice):
+    """Genera una proposta per l'anteprima usando opinioni di prova, senza archiviarla."""
+    codice = codice.lower()
+    if not re.fullmatch(r"\d{1,3}(-[a-z]+)?", codice) or (codice.isdigit() and int(codice) not in ARTICOLI):
+        return risposta_errore("Articolo non valido.", 404)
+    dati = request.get_json(silent=True)
+    n = dati.get("opinioni_prova") if isinstance(dati, dict) else None
+    if type(n) is not int or n < 0:
+        return risposta_errore("Numero di opinioni di prova non valido.", 400)
+    with turno_lock:
+        if turno.get("numero") != numero or turno.get("stato") != "concluso":
+            return risposta_errore("Turno concluso non disponibile.", 404)
+        opinioni = [c for c in opinioni_del_turno() if codice_articolo(c["articolo"]) == codice]
+    if not opinioni and (not n or not codice.isdigit()):
+        return risposta_errore("Nessuna opinione raccolta su questo articolo.", 404)
+    riferimento = riferimento_opinioni_prova(codice, opinioni)
+    frasi = frasi_opinioni_prova(riferimento)
+    campione = [dict(riferimento, testo=frasi[i % len(frasi)], concetti=[], etichette=[])
+                for i in range(min(n, OPINIONI_PER_PROVVEDIMENTO))]
+    try:
+        esito = stendi_provvedimento(codice, opinioni + campione)
+    except AnalisiFallita:
+        return risposta_errore("La stesura di prova non è disponibile in questo momento. Riprova tra poco.", 503)
+    return risposta_provvedimento(codice, esito)
 
 @app.route("/azzera", methods=["POST"])
 @solo_locale

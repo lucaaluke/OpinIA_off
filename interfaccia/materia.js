@@ -767,7 +767,7 @@
         anello.style.setProperty('--py', (50 + 50 * Math.sin(a)).toFixed(2) + '%');
     }
 
-    function puoParlare() { return !turnoStato || turnoStato.stato === 'aperto'; }
+    function puoParlare() { return !ffInCorso && (!turnoStato || turnoStato.stato === 'aperto'); }
     function premiCerchio() {
         if ((fase === 'inizio' || fase === 'avviso') && puoParlare()) avviaAscolto();
         else if (fase === 'ascolto') fermaAscolto();
@@ -1001,12 +1001,12 @@
 
     // ---------------------------------------------------------------- la classifica circolare a spicchi
     // uno spicchio per ogni articolo discusso nel turno di 15 minuti, in ordine di classifica dall'alto in senso orario;
-    // Ogni opinione aggiunge una banda dello stesso spessore radiale. Al centro resta il timer.
+    // Ogni opinione aggiunge una fascia concentrica di uguale spessore, dal centro verso l'esterno.
     const SVGNS = 'http://www.w3.org/2000/svg';
     const SP = { r0: 23, r1: 100, etichetta: 70 };
     let spicchi = null, ultimoCodice = '';
     const opinioniProva = new Map();
-    let numeroTurnoProva = null;
+    let numeroTurnoProva = null, sorteggioProva = null;
     function polare(r, a) { return [r * Math.sin(a), -r * Math.cos(a)]; }
     function pathSettore(ra, rb, a0, a1, spazio = 0, angolo = 0) {
         const apertura = a1 - a0;
@@ -1041,39 +1041,44 @@
         if (padre) padre.appendChild(e);
         return e;
     }
-    // opz.mio: codice dell'articolo da evidenziare; opz.senzaNuova: il suo spicchio parte con un tassello in meno
-    // (quello dell'opinione appena data, che entrerà con l'animazione); opz.vince: codice del vincitore del turno
-    function preparaSpicchi(opz) {
-        opz = opz || {};
-        const svg = $('tondoGrafico');
-        svg.replaceChildren();
-        svg.classList.remove('mira');
+    function conteggiGrafico(mio) {
         if (numeroTurnoProva !== turnoStato?.numero) {
             opinioniProva.clear();
+            sorteggioProva = null;
             numeroTurnoProva = turnoStato?.numero;
             $('statoOpinioniProva').textContent = '';
         }
         const conteggi = new Map((turnoStato?.articoli || []).map((a) => [String(a.codice), a.n]));
-        if (opz.mio && !conteggi.has(opz.mio)) conteggi.set(opz.mio, 1);
+        if (mio && !conteggi.has(mio)) conteggi.set(mio, 1);
         for (const [codice, n] of opinioniProva) conteggi.set(codice, (conteggi.get(codice) || 0) + n);
+        return conteggi;
+    }
+    // opz.mio: codice dell'articolo da evidenziare; opz.senzaNuova: il suo spicchio parte con un tassello in meno
+    // (quello dell'opinione appena data, che entrerà con l'animazione); opz.vince: codice del vincitore del turno
+    function preparaSpicchi(opz = {}, conteggi = conteggiGrafico(opz.mio)) {
+        const svg = $('tondoGrafico');
+        svg.replaceChildren();
+        svg.classList.remove('mira');
         const voci = Array.from(conteggi, ([codice, n]) => ({ codice, n, mio: codice === opz.mio, vince: codice === opz.vince }));
         voci.sort((a, b) => b.n - a.n || parseInt(a.codice, 10) - parseInt(b.codice, 10));
+        const n = voci.length;
+        const apertura = 2 * Math.PI / Math.max(1, n);
         const massimo = Math.max(1, ...voci.map((v) => v.n));
         const spessore = (SP.r1 - SP.r0) / Math.max(13, massimo);
         const raggioBanda = (k) => Math.min(SP.r1, SP.r0 + k * spessore);
         spicchi = { voci, raggioBanda };
         svg.style.setProperty('--tratto-banda', Math.min(.45, spessore * .15));
         const defs = svgEl('defs', {}, svg);
-        function gradiente(id, inizio, fine) {
-            const g = svgEl('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: -65, y1: -65, x2: 65, y2: 65 }, defs);
-            svgEl('stop', { offset: 0, 'stop-color': inizio }, g);
-            svgEl('stop', { offset: 1, 'stop-color': fine }, g);
+        function gradiente(id, luce, mezzotono, ombra) {
+            const g = svgEl('radialGradient', { id, gradientUnits: 'userSpaceOnUse', cx: -43, cy: -51, r: 166 }, defs);
+            svgEl('stop', { offset: 0, 'stop-color': luce }, g);
+            svgEl('stop', { offset: .54, 'stop-color': mezzotono }, g);
+            svgEl('stop', { offset: 1, 'stop-color': ombra }, g);
         }
-        gradiente('sp-toni-traccia', '#f0ebf3', '#e2dfef');
-        gradiente('sp-toni-bande', '#edc8e7', '#a6a3eb');
+        gradiente('sp-toni-traccia', '#faf7fc', '#eeebf5', '#d9d3eb');
+        gradiente('sp-toni-bande', '#f5d4ec', '#cab9ec', '#a19ce4');
+        gradiente('sp-toni-accoglienza', '#fff0f6', '#f9d5eb', '#eeb2dd');
         if (!voci.length) svgEl('path', { class: 'sp-traccia', d: pathSettore(SP.r0, SP.r1, 0, 2 * Math.PI), 'fill-rule': 'evenodd' }, svg);
-        const n = voci.length;
-        const apertura = 2 * Math.PI / Math.max(1, n);
         const spazio = n > 1 ? Math.min(.75, SP.r0 * Math.sin(apertura / 2) * .25) : 0;
         const scalaEtichetta = Math.min(1, 2 * Math.PI * SP.etichetta / Math.max(1, n) / 24);
         voci.forEach((v, i) => {
@@ -1084,6 +1089,7 @@
             v.g = svgEl('g', { class: 'spicchio' + (v.vince ? ' vince' : '') }, svg);
             const d = pathSettore(SP.r0, SP.r1, v.a0, v.a1, spazio, 9);
             svgEl('path', { class: 'sp-traccia', d, 'fill-rule': 'evenodd' }, v.g);
+            svgEl('path', { class: 'sp-accoglienza', d, 'fill-rule': 'evenodd' }, v.g);
             const bordo = svgEl('clipPath', { id: 'sp-bordo-' + i }, defs);
             svgEl('path', { d, 'clip-rule': 'evenodd' }, bordo);
             const interno = svgEl('g', { 'clip-path': 'url(#sp-bordo-' + i + ')' }, v.g);
@@ -1099,6 +1105,13 @@
             v.conteggio.textContent = v.opinioni;
             svgEl('text', { class: 'sp-articolo', y: 6 }, v.etichetta).textContent = 'Art. ' + v.codice;
         });
+        const vincitore = voci.find((v) => v.vince);
+        if (vincitore) {
+            svg.appendChild(vincitore.g);
+            vincitore.g.classList.toggle('si-allarga', !!opz.anima);
+        }
+        svg.classList.toggle('con-vincitore', !!vincitore);
+        svg.classList.toggle('anima-selezione', !!vincitore && !!opz.anima);
         const c = svgEl('g', { class: 'sp-centro' }, svg);
         spicchi.tempo = svgEl('text', { class: 'tempo', x: 0, y: -1.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, c);
         spicchi.sotto = svgEl('text', { class: 'sotto', x: 0, y: 8.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, c);
@@ -1116,51 +1129,90 @@
             }, v.bande);
         }
     }
-    // le parole chiave entrano direttamente nello spicchio del loro articolo, poi la fetta cresce
+    async function inviaPuntoOpinione(parola, area, x, y, ritardo) {
+        const r = parola.getBoundingClientRect();
+        const sx = r.left + r.width / 2 - area.left, sy = r.top + r.height / 2 - area.top;
+        const punto = document.createElement('span');
+        punto.className = 'pezzo-punto';
+        punto.setAttribute('aria-hidden', 'true');
+        punto.style.left = sx + 'px';
+        punto.style.top = sy + 'px';
+        $('tondoPezzi').appendChild(punto);
+        parola.animate([
+            { transform: 'scale(1)', opacity: 1 },
+            { transform: 'scale(.48)', opacity: 0 }
+        ], { duration: 350, delay: ritardo, easing: 'ease-in-out', fill: 'forwards' });
+        const fermo = 'translate(-50%, -50%)';
+        const arrivo = fermo + ' translate(' + (x - sx) + 'px, ' + (y - sy) + 'px)';
+        const volo = punto.animate([
+            { opacity: 0, transform: fermo + ' scale(.3)', offset: .16 },
+            { opacity: 1, transform: fermo + ' scale(1)', offset: .32 },
+            { opacity: 1, transform: fermo + ' scale(1)', offset: .47, easing: 'cubic-bezier(.36,.05,.4,1)' },
+            { opacity: 1, transform: arrivo + ' scale(.56)' }
+        ], { duration: 1160, delay: ritardo, fill: 'both' });
+        try {
+            await volo.finished;
+        } catch {
+            punto.remove();
+            return;
+        }
+        const dissolvenza = punto.animate([
+            { opacity: 1, transform: arrivo + ' scale(.56)' },
+            { opacity: 0, transform: arrivo + ' scale(.18)', offset: 1 }
+        ], { duration: 260, easing: 'ease-out', fill: 'both' });
+        volo.cancel();
+        dissolvenza.finished.then(() => punto.remove(), () => punto.remove());
+    }
+    // Ogni parola diventa un punto. L'arrivo di tutti i punti aggiunge una sola opinione.
     async function alimentaSpicchi(pezzi, vivo) {
         const v = spicchi && spicchi.voci.find((x) => x.mio);
         const svg = $('tondoGrafico');
-        const D = $('tondoDisco').getBoundingClientRect().width, u = svg.clientWidth / 200;
-        if (v) { svg.classList.add('mira'); v.g.classList.add('bersaglio'); }
-        await pausa(riduci ? 0 : 500);
-        // Il punto d'incontro segue la bisettrice e resta dentro il cerchio.
-        const rp = v ? Math.min(SP.r1 - 8, spicchi.raggioBanda(v.mostrate + 1) + 12) : 0, a = v ? v.am : 0;
-        const px = D / 2 + Math.sin(a) * rp * u, py = D / 2 - Math.cos(a) * rp * u;
-        pezzi.forEach((o, i) => {
-            const fx = px - o.w / 2 - o.x, fy = py - o.h / 2 - o.y;
-            o.el.animate([{ transform: 'translate(' + o.tx + 'px,' + o.ty + 'px) scale(1)', opacity: 1 },
-                          { transform: 'translate(' + fx + 'px,' + fy + 'px) scale(.45)', opacity: 1, offset: .8 },
-                          { transform: 'translate(' + fx + 'px,' + fy + 'px) scale(.1)', opacity: 0 }],
-                { duration: riduci ? 0 : 1300, delay: riduci ? 0 : i * 140, easing: 'cubic-bezier(.55,0,.4,1)', fill: 'forwards' });
-        });
-        await pausa(riduci ? 0 : 1100 + pezzi.length * 140);
-        if (!vivo()) return;
-        // appena le parole raggiungono l'articolo, la sua fetta cresce
-        if (v) {
-            v.opinioni = Math.min(v.n, v.opinioni + 1);
-            disegnaBande(v, true);
-            v.conteggio.textContent = v.opinioni;
-            v.etichetta.classList.add('piu');
+        if (!v) return;
+        svg.classList.add('mira');
+        v.g.classList.add('bersaglio');
+        if (!riduci && pezzi.length) {
+            await pausa(380);
+            if (!vivo()) return;
+            const area = $('tondoDisco').getBoundingClientRect();
+            const raggio = (spicchi.raggioBanda(v.mostrate) + spicchi.raggioBanda(v.mostrate + 1)) / 2;
+            const [dx, dy] = polare(raggio * area.width / 200, v.am);
+            await Promise.all(pezzi.map((parola, i) => inviaPuntoOpinione(parola, area, area.width / 2 + dx, area.height / 2 + dy, i * 120)));
+        } else {
+            pezzi.forEach((parola) => parola.remove());
         }
-        await pausa(riduci ? 0 : 1500);
         if (!vivo()) return;
-        if (v) v.g.classList.remove('bersaglio');
+        v.opinioni = Math.min(v.n, v.opinioni + 1);
+        v.g.classList.add('arrivato');
+        disegnaBande(v, true);
+        v.conteggio.textContent = v.opinioni;
+        v.etichetta.classList.add('piu');
+        await pausa(riduci ? 0 : 900);
+        if (!vivo()) return;
+        v.g.classList.remove('bersaglio');
         svg.classList.remove('mira');
     }
 
     // ---------------------------------------------------------------- il turno di 15 minuti
     let turnoStato = null, turnoLetto = 0, ffInCorso = false, avantiFino = 0;
+    function applicaTurno(dati) {
+        if (!Number.isInteger(dati?.numero) || !['aperto', 'concluso'].includes(dati.stato)) {
+            throw new Error('Stato del turno non valido');
+        }
+        const prima = turnoStato;
+        if (prima && (dati.numero < prima.numero
+                || (dati.numero === prima.numero && prima.stato === 'concluso' && dati.stato === 'aperto'))) return;
+        turnoStato = dati;
+        turnoLetto = performance.now();
+        const cambiati = !prima || prima.numero !== dati.numero || prima.stato !== dati.stato || prima.in_pausa !== dati.in_pausa
+            || prima.vincitore !== dati.vincitore
+            || JSON.stringify(prima.articoli) !== JSON.stringify(dati.articoli);
+        if (cambiati && fase === 'inizio') mostraRiposo();
+        aggiornaPulsanteTurno();
+    }
     async function leggiTurno() {
         try {
             const res = await fetch('/turno', { cache: 'no-store' });
-            const dati = await res.json();
-            const prima = turnoStato;
-            turnoStato = dati;
-            turnoLetto = performance.now();
-            const cambiati = !prima || prima.numero !== dati.numero || prima.stato !== dati.stato || prima.in_pausa !== dati.in_pausa
-                || JSON.stringify(prima.articoli) !== JSON.stringify(dati.articoli);
-            if (cambiati && fase === 'inizio') mostraRiposo();
-            aggiornaPulsanteTurno();
+            if (res.ok) applicaTurno(await res.json());
         } catch (e) {}
     }
     function secondiRestanti() {
@@ -1175,13 +1227,19 @@
         const deciso = turnoStato && turnoStato.stato === 'concluso';
         const testo = tempoRestante(deciso ? 0 : secondiRestanti());
         if (spicchi.tempo.textContent !== testo) spicchi.tempo.textContent = testo;
-        const sotto = deciso ? 'PROVVEDIMENTO ATTIVATO' : (turnoStato && turnoStato.in_pausa ? 'TIMER IN PAUSA' : 'AL PROVVEDIMENTO');
+        const sotto = deciso ? (opinioniProva.size ? 'ESITO DI PROVA' : (turnoStato.vincitore ? 'PROVVEDIMENTO IN CORSO' : 'TURNO CONCLUSO'))
+            : (turnoStato && turnoStato.in_pausa ? 'TIMER IN PAUSA' : 'AL PROVVEDIMENTO');
         if (spicchi.sotto.textContent !== sotto) { spicchi.sotto.textContent = sotto; spicchi.sotto.classList.toggle('attivo', deciso); }
     }
     // la schermata di riposo (e finale): il grafico del turno, oppure il provvedimento se il turno è concluso
     function mostraRiposo() {
         if (turnoStato && turnoStato.stato === 'concluso') mostraDecisione();
-        else { $('tondo').classList.remove('deciso'); preparaSpicchi({ mio: ultimoCodice }); }
+        else {
+            decisioneMostrata = '';
+            fermaVociFluttuanti();
+            $('tondo').classList.remove('deciso', 'esito-visibile');
+            preparaSpicchi({ mio: ultimoCodice });
+        }
     }
     function aggiungiOpinioneProva() {
         if (fase !== 'inizio' || $('btnAddOpinion').disabled) return;
@@ -1195,35 +1253,282 @@
         const totale = Array.from(opinioniProva.values()).reduce((somma, n) => somma + n, 0);
         $('statoOpinioniProva').textContent = 'Anteprima · ' + totale + (totale === 1 ? ' opinione di prova' : ' opinioni di prova');
     }
-    let decisioneMostrata = '';
-    async function mostraDecisione() {
-        const t = turnoStato, vince = t && t.vincitore ? String(t.vincitore) : '';
-        $('tondo').classList.add('deciso');
-        preparaSpicchi({ vince: vince });
-        const chiave = t.numero + '|' + vince;
+    function scegliVincitoreProva(conteggi) {
+        const massimo = Math.max(...conteggi.values());
+        const primi = Array.from(conteggi).filter(([, n]) => n === massimo).map(([codice]) => codice).sort();
+        if (primi.length === 1) {
+            sorteggioProva = null;
+            return primi[0];
+        }
+        const chiave = primi.join(',');
+        if (sorteggioProva?.chiave !== chiave) {
+            sorteggioProva = { chiave, codice: primi[Math.floor(Math.random() * primi.length)] };
+        }
+        return sorteggioProva.codice;
+    }
+    let decisioneMostrata = '', flussoOpinioni = null;
+    function mostraTestoFinale(proposta) {
+        const confronto = proposta.confronto;
+        const aggiunta = document.createElement('strong');
+        aggiunta.textContent = proposta.testo.trim();
+        const prima = confronto?.prefisso ?? (confronto?.prima ? confronto.prima + '\n\n' : '');
+        const dopo = confronto?.suffisso || '';
+        const spazioPrima = !confronto?.rimosso && prima && !/\s$/.test(prima) && !/^[.,;:!?]/.test(aggiunta.textContent) ? ' ' : '';
+        const spazioDopo = !confronto?.rimosso && dopo && !/^[\s.,;:!?]/.test(dopo) ? ' ' : '';
+        $('decTestoFinale').replaceChildren(prima + spazioPrima, aggiunta, spazioDopo + dopo);
+    }
+    async function caricaOpinioniDecisione(chiave, numero, codice, nProva) {
+        const stato = $('decVociStato'), lista = $('decOpinioni');
+        lista.hidden = true;
+        lista.replaceChildren();
+        stato.textContent = 'Caricamento delle opinioni…';
+        let testi, frasiProva;
+        try {
+            const percorso = '/turno/' + numero + '/opinioni/' + encodeURIComponent(codice);
+            const res = await fetch(percorso + (nProva ? '?anteprima=1' : ''), { cache: 'no-store' });
+            if (!res.ok) throw new Error('Opinioni non disponibili');
+            const dati = await res.json();
+            testi = nProva ? dati.opinioni : dati;
+            frasiProva = dati.frasi_prova || [];
+            if (!Array.isArray(testi)) throw new Error('Opinioni non disponibili');
+        } catch {
+            if (decisioneMostrata === chiave) stato.textContent = 'Opinioni non disponibili.';
+            return;
+        }
+        if (decisioneMostrata !== chiave) return;
+        function aggiungiTrascrizione(testo, prova = false) {
+            const riga = document.createElement('li');
+            riga.classList.toggle('dec-opinione-estesa', testo.length > 220);
+            if (prova) {
+                const etichetta = document.createElement('span');
+                etichetta.className = 'dec-opinione-prova';
+                etichetta.textContent = 'Opinione di prova';
+                riga.appendChild(etichetta);
+            }
+            const citazione = document.createElement('blockquote');
+            citazione.textContent = testo;
+            riga.appendChild(citazione);
+            lista.appendChild(riga);
+        }
+        for (const testo of testi) aggiungiTrascrizione(testo);
+        if (frasiProva.length) {
+            for (let i = 0; i < nProva; i++) aggiungiTrascrizione(frasiProva[i % frasiProva.length], true);
+        }
+        lista.hidden = !lista.childElementCount;
+        lista.scrollTop = 0;
+        stato.textContent = lista.hidden ? 'Nessuna opinione da mostrare.' : '';
+        avviaVociFluttuanti(chiave);
+    }
+    function fermaVociFluttuanti(svuota = true) {
+        flussoOpinioni = null;
+        if (svuota) {
+            const scena = $('decVociFluttuanti');
+            scena.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+            scena.replaceChildren();
+        }
+    }
+    function inserisciBrano(carta, caratteri, altezza) {
+        const citazione = carta.querySelector('blockquote');
+        let minimo = 1, massimo = caratteri.length;
+        while (minimo < massimo) {
+            const mezzo = Math.ceil((minimo + massimo) / 2);
+            citazione.textContent = caratteri.slice(0, mezzo).join('');
+            if (carta.offsetHeight <= altezza) minimo = mezzo;
+            else massimo = mezzo - 1;
+        }
+        let fine = minimo;
+        if (fine < caratteri.length && !/\s/.test(caratteri[fine])) {
+            while (fine > 0 && !/\s/.test(caratteri[fine - 1])) fine--;
+            if (fine === 0) fine = minimo;
+        }
+        citazione.textContent = caratteri.slice(0, fine).join('').trimEnd();
+        return caratteri.slice(fine).join('').trimStart();
+    }
+    function avviaVociFluttuanti(chiave) {
+        const scena = $('decVociFluttuanti'), lista = $('decOpinioni');
+        if (flussoOpinioni || decisioneMostrata !== chiave || !$('tondoDecisione').classList.contains('in-stesura')) return;
+        const voci = Array.from(lista.children, (voce) => {
+            const testo = voce.querySelector('blockquote').textContent;
+            return { voce, testo, resto: testo };
+        }).filter((v) => v.testo.trim());
+        if (!voci.length) return;
+        const flusso = { chiave };
+        flussoOpinioni = flusso;
+        const altezza = scena.clientHeight;
+        const spazioCentro = $('decStato').offsetHeight / 2 + 10;
+        const fasciaAlta = [$('decArticolo').offsetHeight + 5, altezza / 2 - spazioCentro];
+        const fasciaBassa = [altezza / 2 + spazioCentro, altezza - 4];
+        const spazioSopra = fasciaAlta[1] - fasciaAlta[0] >= 42;
+        let prossima = 0;
+
+        function emetti(corsia, passaggio) {
+            if (flussoOpinioni !== flusso) return;
+            const v = voci[prossima++ % voci.length];
+            const carta = document.createElement('div');
+            carta.className = 'dec-voce-fluttuante';
+            carta.append(...Array.from(v.voce.children, (elemento) => elemento.cloneNode(true)));
+            const sopra = spazioSopra && (voci.length === 1 ? passaggio % 2 === 0 : corsia === 0);
+            const [inizio, fine] = sopra ? fasciaAlta : fasciaBassa;
+            const x = [36, 64, 48][(passaggio + corsia) % 3];
+            Object.assign(carta.style, { left: x + '%', top: (inizio + fine) / 2 + 'px', opacity: riduci ? '1' : '0' });
+            scena.appendChild(carta);
+            v.resto = inserisciBrano(carta, Array.from(v.resto), Math.max(35, fine - inizio - 14)) || v.testo;
+            if (riduci) return;
+            const dx = x < 50 ? 13 : -13, dy = sopra ? 9 : -9;
+            const movimento = (x, y, scala) => 'translate(-50%, -50%) translate(' + x + 'px, ' + y + 'px) scale(' + scala + ')';
+            const animazione = carta.animate([
+                { opacity: 0, transform: movimento(-dx, -dy, .985), easing: 'ease-out' },
+                { opacity: 1, offset: .2 },
+                { opacity: 1, offset: .76, easing: 'ease-in' },
+                { opacity: 0, transform: movimento(dx, dy, 1.015) }
+            ], { duration: 4600 + corsia * 450, fill: 'both' });
+            animazione.finished.then(() => {
+                carta.remove();
+                setTimeout(() => emetti(corsia, passaggio + 1), 180);
+            }, () => {});
+        }
+
+        emetti(0, 0);
+        if (!riduci && spazioSopra && voci.length > 1) setTimeout(() => emetti(1, 0), 1150);
+    }
+    async function riunisciOpinioni() {
+        const scena = $('decVociFluttuanti');
+        fermaVociFluttuanti(false);
+        const centro = $('tondoDisco').getBoundingClientRect();
+        const movimenti = Array.from(scena.children, (carta) => {
+            const css = getComputedStyle(carta);
+            const opacita = Number(css.opacity), posizione = css.transform;
+            const box = carta.getBoundingClientRect();
+            carta.getAnimations().forEach((a) => a.cancel());
+            if (opacita < .12) {
+                carta.remove();
+                return Promise.resolve();
+            }
+            const dx = centro.left + centro.width / 2 - box.left - box.width / 2;
+            const dy = centro.top + centro.height / 2 - box.top - box.height / 2;
+            return carta.animate([
+                { opacity: opacita, transform: posizione },
+                { opacity: opacita * .84, offset: .38, easing: 'ease-out' },
+                { opacity: 0, transform: 'translate(' + dx + 'px, ' + dy + 'px) ' + posizione + ' scale(.24)' }
+            ], { duration: 820, easing: 'cubic-bezier(.35,.07,.42,1)', fill: 'both' }).finished.finally(() => carta.remove());
+        });
+        await Promise.allSettled(movimenti);
+    }
+    async function mostraProvvedimentoPronto(proposta, chiave, prova, inizio) {
+        if (decisioneMostrata !== chiave) return;
+        if (!riduci) {
+            // Lascia vedere la stesura anche quando la proposta è già in cache.
+            await pausa(Math.max(0, 1600 - (performance.now() - inizio)));
+            if (decisioneMostrata !== chiave) return;
+            await riunisciOpinioni();
+        }
+        if (decisioneMostrata !== chiave) return;
+        fermaVociFluttuanti();
+        $('tondoDecisione').classList.remove('in-stesura');
+        $('decTitolo').textContent = proposta.titolo || proposta.sintesi || '';
+        $('decNota').textContent = prova ? 'PROPOSTA GENERATA PER L’ANTEPRIMA CON OPINIONI DI PROVA.'
+            : 'PROPOSTA SCRITTA DA UN MODELLO LINGUISTICO A PARTIRE DALLE OPINIONI.';
+        mostraTestoFinale(proposta);
+        $('decStato').textContent = prova ? 'Esito di prova' : '';
+        $('btnVediProvvedimento').hidden = false;
+    }
+    async function caricaProvvedimentoDecisione(codice, chiave, numero, prova) {
+        const stato = $('decStato');
+        const inizio = performance.now();
+        $('tondoDecisione').classList.add('in-stesura');
+        $('btnRiprovaProvvedimento').hidden = true;
+        const titolo = document.createElement('strong');
+        titolo.className = 'dec-articolo dec-articolo-in-corso';
+        titolo.textContent = $('decArticolo').textContent;
+        stato.replaceChildren(titolo, ' Provvedimento in corso…');
+        avviaVociFluttuanti(chiave);
+        try {
+            const articolo = encodeURIComponent(codice);
+            const percorso = prova ? '/turno/' + numero + '/provvedimento-prova/' + articolo : '/provvedimento/' + articolo;
+            const opzioni = { method: 'POST' };
+            if (prova) {
+                opzioni.headers = { 'Content-Type': 'application/json' };
+                opzioni.body = JSON.stringify({ opinioni_prova: opinioniProva.get(codice) || 0 });
+            }
+            const res = await fetch(percorso, opzioni);
+            const p = await res.json();
+            if (!res.ok || !p?.testo) throw new Error('Provvedimento non disponibile');
+            await mostraProvvedimentoPronto(p, chiave, prova, inizio);
+        } catch {
+            if (decisioneMostrata !== chiave) return;
+            fermaVociFluttuanti();
+            $('tondoDecisione').classList.remove('in-stesura');
+            stato.textContent = 'Provvedimento non disponibile.';
+            $('btnRiprovaProvvedimento').hidden = false;
+        }
+    }
+    function mostraDecisione() {
+        const t = turnoStato;
+        const tondo = $('tondo');
+        const conteggi = conteggiGrafico();
+        const prova = opinioniProva.size > 0;
+        const vince = prova ? scegliVincitoreProva(conteggi) : String(t.vincitore || '');
+        tondo.classList.add('deciso');
+        const chiaveGrafico = JSON.stringify([t.numero, vince, Array.from(conteggi)]);
+        const anima = !!vince && (spicchi?.voci.find((v) => v.vince)?.codice !== vince);
+        if (spicchi?.chiaveDecisione !== chiaveGrafico) {
+            preparaSpicchi({ vince, anima }, conteggi);
+            spicchi.chiaveDecisione = chiaveGrafico;
+        }
+        const chiave = prova ? t.numero + '|prova|' + vince + '|' + (opinioniProva.get(vince) || 0) : t.numero + '|' + vince;
         if (decisioneMostrata === chiave) return;
         decisioneMostrata = chiave;
         const voce = (t.articoli || []).find((a) => String(a.codice) === vince);
         const titolo = (articoli[vince] && articoli[vince].titolo) || (voce && voce.titolo) || '';
-        $('decArticolo').textContent = vince ? 'art. ' + vince + ' – ' + titolo.toUpperCase() : 'NESSUNA OPINIONE IN QUESTO TURNO';
-        $('decTitolo').textContent = '';
-        $('decTesto').textContent = vince ? 'Sto scrivendo la modifica a partire dalle opinioni…' : '';
-        $('decTesto').classList.add('attesa');
-        if (!vince) return;
-        try {
-            const res = await fetch('/provvedimento/' + encodeURIComponent(vince), { method: 'POST' });
-            const p = await res.json();
-            if (decisioneMostrata !== chiave) return;
-            if (res.ok && p && p.testo) {
-                $('decTitolo').textContent = p.titolo || p.sintesi || '';
-                $('decTesto').textContent = (p.intervento ? p.intervento + ' ' : '') + '«' + p.testo + '»';
-                $('decTesto').classList.remove('attesa');
-            } else {
-                $('decTesto').textContent = 'La modifica non è disponibile in questo momento.';
-            }
-        } catch (e) {
-            if (decisioneMostrata === chiave) $('decTesto').textContent = 'La modifica non è disponibile in questo momento.';
+        const articolo = vince ? 'Art. ' + vince + (titolo ? ' · ' + titolo : '') : '';
+        $('decArticolo').textContent = articolo;
+        $('decArticoloProposta').textContent = articolo;
+        $('decAttesa').hidden = false;
+        $('decAttesa').inert = false;
+        $('decRisultato').hidden = true;
+        $('decRisultato').inert = true;
+        $('decVoci').hidden = !vince;
+        $('tondoDecisione').classList.remove('in-stesura', 'mostra-trascrizioni');
+        fermaVociFluttuanti();
+        $('btnVediProvvedimento').hidden = true;
+        $('btnRiprovaProvvedimento').hidden = true;
+        $('decStato').textContent = prova ? 'Esito di prova'
+            : (vince ? 'Provvedimento in corso…' : 'Nessuna opinione in questo turno');
+        if (anima && !riduci) {
+            tondo.classList.remove('esito-visibile');
+            setTimeout(() => {
+                if (decisioneMostrata === chiave) tondo.classList.add('esito-visibile');
+            }, 620);
+        } else {
+            tondo.classList.add('esito-visibile');
         }
+        if (!vince) return;
+        caricaOpinioniDecisione(chiave, t.numero, vince, opinioniProva.get(vince) || 0);
+        caricaProvvedimentoDecisione(vince, chiave, t.numero, prova);
+    }
+    async function cambiaVistaProvvedimento(provvedimento) {
+        const entrante = $(provvedimento ? 'decRisultato' : 'decAttesa');
+        const uscente = $(provvedimento ? 'decAttesa' : 'decRisultato');
+        if (!entrante.hidden || uscente.inert) return;
+        const chiave = decisioneMostrata;
+        if (!provvedimento) $('tondoDecisione').classList.add('mostra-trascrizioni');
+        entrante.hidden = false;
+        entrante.inert = false;
+        uscente.inert = true;
+        if (provvedimento) $('decRisultatoTesto').scrollTop = 0;
+        $(provvedimento ? 'btnOpinioniTurno' : 'btnVediProvvedimento').focus({ preventScroll: true });
+        if (riduci) {
+            uscente.hidden = true;
+            return;
+        }
+        const uscita = uscente.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-4px)' }],
+            { duration: 230, easing: 'ease-in', fill: 'forwards' });
+        const ingresso = entrante.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }],
+            { duration: 430, delay: 90, easing: 'cubic-bezier(.24,.65,.35,1)', fill: 'both' });
+        await Promise.allSettled([uscita.finished, ingresso.finished]);
+        if (decisioneMostrata === chiave) uscente.hidden = true;
+        uscita.cancel();
+        ingresso.cancel();
     }
     function aggiornaPulsanteTurno() {
         const b = $('btnTurno'), concluso = turnoStato && turnoStato.stato === 'concluso';
@@ -1233,6 +1538,7 @@
         const pausa = $('btnPausa');
         pausa.textContent = turnoStato && turnoStato.in_pausa ? 'RIPRENDI' : 'PAUSA';
         pausa.disabled = !turnoStato || concluso || ffInCorso;
+        $('indicazioneRegistrazione').hidden = !puoParlare();
         $('btnAddOpinion').disabled = !turnoStato || ffInCorso || !(Object.keys(articoli).length || turnoStato.articoli?.length);
         document.body.classList.toggle('turno-in-pausa', !!(turnoStato && turnoStato.in_pausa));
     }
@@ -1269,11 +1575,17 @@
         ffInCorso = true; aggiornaPulsanteTurno();
         avantiFino = performance.now() + (riduci ? 0 : 1400);
         await pausa(riduci ? 0 : 1500);
-        try { await fetch('/turno/avanti', { method: 'POST' }); } catch (e) {}
-        avantiFino = 0;
-        await leggiTurno();
-        ffInCorso = false; aggiornaPulsanteTurno();
-        if (fase === 'inizio') mostraRiposo();
+        try {
+            const res = await fetch('/turno/avanti', { method: 'POST' });
+            if (!res.ok) throw new Error('Fast Forward non disponibile');
+            applicaTurno(await res.json());
+        } catch {
+            await leggiTurno();
+        } finally {
+            avantiFino = 0;
+            ffInCorso = false;
+            aggiornaPulsanteTurno();
+        }
     }
 
     // il resto della frase svanisce; le parole chiave restano nella loro posizione e poi volano direttamente all'articolo
@@ -1291,7 +1603,7 @@
             el.style.left = (r.left - rd.left) + 'px';
             el.style.top = (r.top - rd.top) + 'px';
             strato.appendChild(el);
-            return { el: el, x: r.left - rd.left, y: r.top - rd.top, w: r.width, h: r.height, tx: 0, ty: 0 };
+            return el;
         });
         $('tondo').classList.add('diviso');
         await pausa(riduci ? 0 : 250);
@@ -1489,6 +1801,14 @@
     $('btnRiregistra').addEventListener('click', riregistra);
     $('btnPausa').addEventListener('click', alternaPausa);
     $('btnAddOpinion').addEventListener('click', aggiungiOpinioneProva);
+    $('btnVediProvvedimento').addEventListener('click', () => cambiaVistaProvvedimento(true));
+    $('btnOpinioniTurno').addEventListener('click', () => cambiaVistaProvvedimento(false));
+    $('btnRiprovaProvvedimento').addEventListener('click', () => {
+        const vincitore = spicchi?.voci.find((v) => v.vince);
+        if (turnoStato?.stato === 'concluso' && vincitore) {
+            caricaProvvedimentoDecisione(vincitore.codice, decisioneMostrata, turnoStato.numero, opinioniProva.size > 0);
+        }
+    });
     $('btnTorna').addEventListener('click', tornaPanoramica);
     $('btnParlaAncora').addEventListener('click', () => { tornaInizio(); avviaAscolto(); });
     $('btnEsplora').addEventListener('click', (e) => { e.currentTarget.blur(); if (fase === 'inizio') impostaFase('panoramica'); });
@@ -1557,6 +1877,11 @@
 
     window.addEventListener('resize', () => {
         if (renderer) renderer.ridimensiona();
+        if (flussoOpinioni) {
+            const { chiave } = flussoOpinioni;
+            fermaVociFluttuanti();
+            avviaVociFluttuanti(chiave);
+        }
         layoutSporco = true;
     });
 

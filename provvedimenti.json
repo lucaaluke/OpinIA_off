@@ -4,15 +4,15 @@
   "articolo": "Art. 16",
   "titolo_articolo": "Libertà di circolazione e soggiorno",
   "nuovo_diritto": false,
-  "intervento": "Aggiungere in fine il seguente comma:",
-  "testo": "La Repubblica garantisce a tutti i suoi cittadini un servizio ferroviario efficiente, con un livello di servizi che non comporti ritardi sostanziali, e i requisiti di pulizia e benessere ambientale dei parchi urbani, garantiti dallo Stato.",
-  "sintesi": "Garantisce servizi ferroviari efficienti e pulizia dei parchi.",
-  "titolo": "Servizi di trasporto pubblico e benessere ambientale",
-  "basato_su": 10,
+  "intervento": "Aggiungere in fine il seguente comma",
+  "testo": "La Repubblica garantisce un servizio ferroviario efficiente, con un livello di servizi che non comporti ritardi sostanziali, e i requisiti di pulizia e benessere ambientale dei parchi urbani, garantiti dallo Stato, salvo le limitazioni che la legge stabilisce in via generale per motivi di sanità o di sicurezza.",
+  "sintesi": "Garantisce servizi ferroviari senza ritardi e pulizia dei parchi.",
+  "titolo": "Servizi ferroviari e benessere ambientale",
+  "basato_su": 12,
   "concetti": [
    {
     "concetto": "treni in ritardo",
-    "persone": 10
+    "persone": 12
    },
    {
     "concetto": "sporcizia nei parchi",
@@ -24,22 +24,22 @@
    }
   ],
   "testo_vigente_fornito": true,
-  "orario": "15:38:32"
+  "orario": "18:03:05"
  },
  "36": {
   "numero": "36",
   "articolo": "Art. 36",
   "titolo_articolo": "Retribuzione, orario e riposo",
   "nuovo_diritto": false,
-  "intervento": "Aggiungere in fine il seguente comma",
-  "testo": "La Repubblica si impegna a garantire una retribuzione minima sufficiente ad assicurare a tutti un'esistenza libera e dignitosa, stabilita annualmente dalla legge e revisionata almeno una volta ogni quattro anni.",
-  "sintesi": "Aumento del minimo stipendio ogni quattro anni",
-  "titolo": "Aumento minimo stipendio",
-  "basato_su": 3,
+  "intervento": "Aggiungere in fine il seguente comma:",
+  "testo": "La retribuzione minima stabilita dalla legge non può essere inferiore al tasso di indennità minima stabilito dall'Unione Europea e viene revisionata almeno una volta ogni quattro anni.",
+  "sintesi": "Il minimo stipendio non può scendere sotto il tasso UE e viene regolarmente riveduto.",
+  "titolo": "Riveduta retribuzione minima",
+  "basato_su": 9,
   "concetti": [
    {
     "concetto": "stipendi bassi",
-    "persone": 2
+    "persone": 7
    },
    {
     "concetto": "treni in ritardo",
@@ -48,10 +48,18 @@
    {
     "concetto": "treni in orario",
     "persone": 1
+   },
+   {
+    "concetto": "prezzi elevati",
+    "persone": 1
+   },
+   {
+    "concetto": "lita cara",
+    "persone": 1
    }
   ],
   "testo_vigente_fornito": true,
-  "orario": "16:05:32"
+  "orario": "17:16:54"
  },
  "15": {
   "numero": "15",
@@ -90,5 +98,24 @@
   ],
   "testo_vigente_fornito": false,
   "orario": "17:16:52"
+ },
+ "53": {
+  "numero": "53",
+  "articolo": "Art. 53",
+  "titolo_articolo": "Capacità contributiva e progressività fiscale",
+  "nuovo_diritto": false,
+  "intervento": "Aggiungere in fine il seguente comma:",
+  "testo": "La Repubblica garantisce che la capacità contributiva sia sempre in ragione delle possibilità economiche del contribuente e che il sistema tributario non sia disproporzionato rispetto ai costi della spesa pubblica.",
+  "sintesi": "Garanzia che la capacità contributiva sia proporzionata ai costi della spesa pubblica.",
+  "titolo": "Garanzia proporzionalità contributiva e spesa pubblica",
+  "basato_su": 1,
+  "concetti": [
+   {
+    "concetto": "costi spesa altissimi",
+    "persone": 1
+   }
+  ],
+  "testo_vigente_fornito": true,
+  "orario": "17:48:25"
  }
 }

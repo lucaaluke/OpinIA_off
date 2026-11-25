@@ -1,13 +1,13 @@
 {
- "numero": 11,
- "inizio": 1795617366.301549,
+ "numero": 25,
+ "inizio": 1795626214.7856388,
  "durata": 900,
- "primo_id": 21,
- "ultimo_id": 21,
- "stato": "concluso",
+ "primo_id": 31,
+ "ultimo_id": null,
+ "stato": "aperto",
  "in_pausa": false,
  "resta_pausa": null,
- "vincitore": "16",
- "concluso_alle": 1795617506.979805,
- "motivo": "avanti veloce"
+ "vincitore": null,
+ "concluso_alle": null,
+ "motivo": null
 }

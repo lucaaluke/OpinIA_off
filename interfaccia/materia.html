@@ -45,13 +45,31 @@
                 <button class="azione" id="btnRiregistra" type="button">RIPROVA</button>
                 <button class="azione primaria" id="btnRiprova" type="button">RIPROVA</button>
             </div>
-        </div>
-        <div class="tondo-decisione" id="tondoDecisione" aria-live="polite">
-            <p class="dec-attivato">PROVVEDIMENTO ATTIVATO</p>
-            <p class="dec-articolo" id="decArticolo"></p>
-            <p class="dec-titolo" id="decTitolo"></p>
-            <p class="dec-testo" id="decTesto"></p>
-            <p class="dec-nota">SCRITTO DA UN MODELLO LINGUISTICO A PARTIRE DALLE OPINIONI: NON È UN TESTO UFFICIALE.</p>
+            <div class="tondo-decisione" id="tondoDecisione">
+                <div class="dec-attesa" id="decAttesa">
+                    <p class="dec-articolo" id="decArticolo"></p>
+                    <div class="dec-centro">
+                        <p class="dec-stato" id="decStato" role="status"></p>
+                        <button class="dec-pulsante" id="btnVediProvvedimento" type="button" hidden>Vedi provvedimento</button>
+                        <button class="dec-pulsante" id="btnRiprovaProvvedimento" type="button" hidden>Riprova</button>
+                    </div>
+                    <section class="dec-voci" id="decVoci" aria-labelledby="decVociTitolo" hidden>
+                        <h2 id="decVociTitolo">Opinioni del turno</h2>
+                        <p id="decVociStato" role="status"></p>
+                        <ul class="dec-opinioni" id="decOpinioni" aria-labelledby="decVociTitolo" tabindex="0" hidden></ul>
+                    </section>
+                </div>
+                <div class="dec-voci-fluttuanti" id="decVociFluttuanti" aria-hidden="true"></div>
+                <div class="dec-risultato" id="decRisultato" hidden>
+                    <button class="dec-pulsante" id="btnOpinioniTurno" type="button">Torna alle opinioni</button>
+                    <div class="dec-risultato-testo" id="decRisultatoTesto" tabindex="0" aria-label="Provvedimento">
+                        <p class="dec-articolo" id="decArticoloProposta"></p>
+                        <h2 class="dec-titolo" id="decTitolo"></h2>
+                        <p class="dec-testo-finale" id="decTestoFinale"></p>
+                        <p class="dec-nota" id="decNota"></p>
+                    </div>
+                </div>
+            </div>
         </div>
     </section>
 
@@ -141,6 +159,7 @@
     <button class="turno-pulsante" id="btnTurno" type="button">FAST FORWARD ▸▸</button>
     <div class="turno-prova">
         <p class="turno-prova-stato" id="statoOpinioniProva" role="status"></p>
+        <p class="turno-indicazione" id="indicazioneRegistrazione">Clicca per registrare</p>
         <button id="btnAddOpinion" type="button" title="Aggiunge un’opinione di prova al grafico" disabled>Add opinion</button>
     </div>
 

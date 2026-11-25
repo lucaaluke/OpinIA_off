@@ -37,5 +37,5 @@ Il server ascolta solo su `localhost`. I comandi amministrativi restano accessib
 
 ## Crediti
 
-- I caratteri IBM Plex sono inclusi localmente secondo la SIL Open Font License 1.1, riportata in `interfaccia/fonts/LICENSE.txt`.
+- L’interfaccia usa Neue Haas Grotesk Display Pro dal sistema. In locale può usare la versione Display Trial installata sul Mac, oppure Helvetica Neue sui dispositivi senza Neue Haas.
 - Il testo della Costituzione viene da [Normattiva](https://www.normattiva.it).

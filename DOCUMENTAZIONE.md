@@ -62,15 +62,15 @@ Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a 
 
 | Fase | Cosa si vede nel tondo | Come si esce |
 |---|---|---|
-| **Riposo (il grafico)** | La classifica a spicchi del turno, con al centro il **countdown** (da 15:00) e sotto "AL PROVVEDIMENTO"; in basso "TOCCA IL CERCHIO PER PARLARE". Lo spicchio dell'ultima opinione è blu. Con il turno appena iniziato: "ANCORA NESSUNA OPINIONE IN QUESTO TURNO". In basso a destra, fuori dal cerchio, il pulsante **FAST FORWARD ▸▸**. | Clic nel tondo o Spazio (o il pulsante fisico): ascolto. FAST FORWARD: fine del turno. |
+| **Riposo (il grafico)** | La classifica a spicchi del turno mostra il **conto alla rovescia** al centro e l'indicazione **Clicca per registrare** sopra **Add opinion**. In basso a destra c'è **FAST FORWARD ▸▸**. | Un clic nel tondo o Spazio avviano l'ascolto. FAST FORWARD chiude il turno. |
 | **Ascolto** | Il grafico svanisce e sale un conto alla rovescia grigio da **1:00**. Sul bordo compare un'aura blu-lavanda-rosa che pulsa con il volume della voce. La frase si scrive **lettera per lettera** mentre si parla (anteprima del browser). In basso, piccolo: "TI ASCOLTO · TOCCA IL CERCHIO PER FINIRE". | Clic nel tondo o Spazio: fine. A zero si ferma da sola. Esc: annulla. |
 | **Trascrizione** | Appena la persona finisce di parlare, l'aura si spegne e sul bordo compare l'**anello sfumato**, che gira e si ferma. Il tempo si ferma, in basso "TRASCRIVO". Quando arriva il testo di Whisper, le lettere diverse dall'anteprima compaiono a loro volta. | Automatica. |
 | **Conferma** | Il testo di Whisper, "HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE" e i pulsanti CONFERMA E INVIA (pieno, blu) e RIREGISTRA (bordo sfumato). Il testo non si può correggere a mano. | Conferma: analisi. Riregistra: nuovo ascolto. |
 | **Avviso** | Silenzio o errore: il messaggio al posto della frase e il pulsante RIPROVA. | Clic nel tondo o RIPROVA: nuovo ascolto. Dopo 7 s: riposo. |
 | **Analisi** | La frase resta, in basso "STO INTERPRETANDO LA TUA OPINIONE…". | Automatica. |
 | **Concetti** | Sotto ogni concetto si disegna un **tratto rosa sfumato**, uno ogni mezzo secondo. Poi il resto della frase svanisce e le parole chiave vanno a disporsi **vicino al bordo** (una in alto; due in alto e in basso; tre in alto e ai due lati in basso), sempre dentro il cerchio e, se troppo lunghe, rimpicciolite. | Automatica. |
-| **Il tassello** | Al centro compare piccolo il grafico del turno. Lo spicchio dell'articolo si accende con un contorno blu tratteggiato e gli altri si attenuano. Le parole chiave convergono tutte su quello spicchio e si fondono in **un solo tassello** rosa, che entra nella fetta: lo spicchio cresce e la sua etichetta passa per esempio da "art. 32 · 2" a "art. 32 · 3". Poi il grafico si ingrandisce e diventa di nuovo la schermata di riposo. | Automatica. |
-| **Provvedimento** | Allo scadere dei 15 minuti, o con FAST FORWARD (il countdown corre a zero in un secondo e mezzo), il grafico sale e si rimpicciolisce, lo spicchio vincitore resta acceso e gli altri si attenuano; al centro "0:00 · PROVVEDIMENTO ATTIVATO". Sotto: "PROVVEDIMENTO ATTIVATO", l'articolo, il titolo della modifica e il suo testo, e la nota che è scritta da un modello linguistico. In basso a destra il pulsante diventa **NUOVO TURNO**. | Il turno resta fermo, e non si può parlare, finché chi gestisce non preme NUOVO TURNO (o il tasto **N**). |
+| **Il tassello** | Il grafico mette in risalto con una sfumatura rosa lo spicchio dell'articolo. Ogni parola chiave diventa un pallino rosa diretto allo spicchio. Mentre l'ultima sfera si dissolve, si forma **una fascia concentrica** per l'intera opinione. Le fasce riempiono lo spicchio dal centro verso il bordo esterno. | Automatica. |
+| **Provvedimento** | Alla scadenza o con FAST FORWARD si allarga lo spicchio vincitore. Durante la stesura, le voci appaiono, fluttuano e svaniscono a turno. Quando la proposta è pronta, convergono verso il centro e compare **Vedi provvedimento**, che apre il testo finale con le modifiche in grassetto. | **Torna alle opinioni** riapre le trascrizioni integrali del turno. **NUOVO TURNO** (o il tasto **N**) fa ripartire il ciclo. |
 
 **Comandi per chi gestisce l'installazione**
 
@@ -139,7 +139,8 @@ Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a 
 
 - **Durata e stato:** il turno dura `DURATA_TURNO_SECONDI = 15 * 60` (in `macchina.py`). Lo stato è salvato in `turno.json`, accanto all'archivio, quindi riavviare il server non azzera il countdown. Il primo turno parte alla prima apertura della pagina.
 - **Cosa conta:** il turno conta solo le opinioni archiviate dopo il suo inizio, un tassello per opinione.
-- **Fine del turno:** il server sceglie l'articolo con più tasselli (a parità, quello con l'opinione più recente) e fa scrivere subito il provvedimento, come al punto 4.3, usando tutte le opinioni raccolte su quell'articolo.
+- **Fine del turno:** il server sceglie l'articolo con più tasselli. Se più articoli condividono il massimo, sorteggia il vincitore fra questi. La stessa regola vale allo scadere del timer e con FAST FORWARD. Il provvedimento usa tutte le opinioni raccolte sull'articolo scelto, come al punto 4.3.
+- **Anteprima con Add opinion:** le opinioni di prova partecipano alla scelta del vincitore nel browser. Alla chiusura del turno, il modello genera una proposta per l'articolo vincitore usando le opinioni del turno e contributi sintetici per quell'articolo. **Vedi provvedimento** apre la proposta di prova senza archiviarla.
 - **Turno concluso:** resta fermo finché non si avvia un nuovo turno. Le opinioni date in quel momento non vengono contate nel turno concluso.
 
 ## 5. Perimetro: articoli 1–54 in 5 gruppi
@@ -186,7 +187,7 @@ Il 21 novembre sono state aggiunte parole chiave in fondo agli articoli che ora 
 
 ## 7. La visualizzazione (`interfaccia/`)
 
-**Palette.** Blu #4E73F5, pervinca #8B89E8, lavanda #DFC2F2 e rosa #FFDDE2 su crema #F4F2EC, con il testo in blu notte #19214A. Il carattere è IBM Plex Sans/Mono.
+**Palette.** Blu #4E73F5, pervinca #8B89E8, lavanda #DFC2F2 e rosa #FFDDE2 su crema #F4F2EC, con il testo in blu notte #19214A. Il carattere è Neue Haas Grotesk Display Pro.
 
 **Organismi.** Sono disegnati in WebGL in due passaggi:
 
@@ -280,6 +281,8 @@ Le interfacce sperimentali precedenti sono state rimosse dal server: resta una s
 | `POST /analizza` | Testo confermato (JSON `{"testo": …}`) → concetti, articolo, archiviazione. |
 | `GET /dati` | Tutte le opinioni archiviate. |
 | `GET /turno` | Il turno in corso: tempo che resta, tasselli per articolo, stato, vincitore. |
+| `GET /turno/<numero>/opinioni/<codice>` | Testi delle opinioni che compongono lo spicchio indicato nel turno concluso. Con `anteprima=1` restituisce anche le frasi di prova. |
+| `POST /turno/<numero>/provvedimento-prova/<codice>` | Stesura di prova per lo spicchio selezionato, con il numero di opinioni simulate indicato in `opinioni_prova`. |
 | `POST /turno/avanti` | FAST FORWARD: chiude subito il turno e sceglie l'articolo con più tasselli. |
 | `POST /turno/nuovo` | Avvia un nuovo turno di 15 minuti. |
 | `POST /turno/pausa` | Mette in pausa o riprende il timer del turno. |
@@ -372,7 +375,7 @@ Gli errori rimasti riguardano soprattutto i confini tra sanità e assistenza soc
 ## 13. Limiti noti e prossimi passi
 
 - **Microfono.** Va provato nello spazio vero, con il microfono definitivo. Per un microfono poco visibile e fisso il consiglio è una capsula cardioide a incasso, o un microfono piatto da superficie, entro 10–20 cm dalla bocca. A un metro serve uno shotgun puntato su un punto segnato, o un array con riduzione del rumore.
-- **Font.** IBM Plex Sans e Mono sono inclusi localmente in `interfaccia/fonts/`; l'interfaccia mantiene il proprio carattere anche senza internet.
+- **Font.** Il browser cerca Neue Haas Grotesk Display Pro o la versione Display Trial tra i caratteri installati. Senza Neue Haas usa Helvetica Neue o un sans-serif di sistema.
 - **Modalità chiosco.** Avvio automatico di server e Chrome a schermo intero, permesso del microfono già concesso, niente stop dello schermo.
 - **Avviso ai visitatori.** Un cartello o una nota sull'anteprima vocale che passa da Google.
 - **Qualità delle modifiche.** A volte la modifica ripete in parte un comma già esistente: si può aggiungere un controllo.

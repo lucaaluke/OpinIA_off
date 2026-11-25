@@ -1,4 +1,5 @@
 import ipaddress
+import random
 
 
 def indirizzo_loopback(valore):
@@ -9,7 +10,9 @@ def indirizzo_loopback(valore):
 
 
 def scegli_vincitore(conteggi):
-    """Restituisce il codice con più opinioni; a parità vince la più recente."""
+    """Restituisce il codice con più opinioni, sorteggiando solo fra i primi a pari merito."""
     if not conteggi:
         return None
-    return max(conteggi.items(), key=lambda voce: (voce[1]["n"], voce[1]["ultimo"]))[0]
+    massimo = max(voce["n"] for voce in conteggi.values())
+    primi = [codice for codice, voce in conteggi.items() if voce["n"] == massimo]
+    return primi[0] if len(primi) == 1 else random.choice(primi)
