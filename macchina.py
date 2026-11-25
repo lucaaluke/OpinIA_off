@@ -18,7 +18,8 @@ from difflib import SequenceMatcher
 from functools import wraps
 from flask import Flask, request, jsonify
 from faster_whisper import WhisperModel
-from opinia_core import indirizzo_loopback, scegli_vincitore
+from opinia_core import (assegnazioni_contributo, codice_articolo, indirizzo_loopback,
+                         opinioni_per_articolo, scegli_vincitore)
 
 # Fix di compatibilita per Python 3.14 e PyAV (INVARIATO)
 _original_av_open = av.open
@@ -222,12 +223,21 @@ def carica_archivio():
                 if dati.get("nuovo_diritto"):
                     contributo["nuovo_diritto"] = True
                     contributo["affine"] = dati.get("affine")
+                assegnazioni = dati.get("assegnazioni")
+                if isinstance(assegnazioni, list) and all(
+                    isinstance(a, dict) and isinstance(a.get("articolo"), str)
+                    and isinstance(a.get("indici_concetti"), list)
+                    and all(type(i) is int and 0 <= i < len(contributo["concetti"]) for i in a["indici_concetti"])
+                    for a in assegnazioni
+                ):
+                    contributo["assegnazioni"] = assegnazioni
                 contributi_archiviati.append(contributo)
     carica_provvedimenti()
     carica_turno()
     print(f"Archivio ripristinato: {len(contributi_archiviati)} opinioni da {os.path.basename(ARCHIVIO_FILE)}")
-    fuori = [c["id"] for c in contributi_archiviati
-             if int((re.search(r"\d+", str(c["articolo"])) or re.match("0", "0")).group(0)) > ARTICOLO_MASSIMO]
+    fuori = [c["id"] for c in contributi_archiviati if any(
+        int((re.search(r"\d+", str(a["articolo"])) or re.match("0", "0")).group(0)) > ARTICOLO_MASSIMO
+        for a in assegnazioni_contributo(c))]
     if fuori:
         print(f"Avviso: {len(fuori)} opinioni sono su articoli oltre il {ARTICOLO_MASSIMO} (id {fuori}): "
               "riassegnale con riassegna_articoli.py")
@@ -240,13 +250,15 @@ def archivia_contributo(dati):
         chiudi_turno_scaduto(time.time())
         contributo = {"id": len(contributi_archiviati) + 1}
         contributo.update(dati)
+        finalizza_nuovi_diritti(contributo)
         contributi_archiviati.append(contributo)
+        numero_turno = turno["numero"] if turno["stato"] == "aperto" else None
         try:
             with open(ARCHIVIO_FILE, "a", encoding="utf-8") as f:
                 f.write(json.dumps(contributo, ensure_ascii=False) + "\n")
         except OSError as e:
             print(f"Avviso archivio: opinione #{contributo['id']} non salvata su file ({e})")
-    return contributo
+    return {**contributo, "numero_turno": numero_turno}
 
 def azzera_archivio():
     """Svuota l'archivio. Il file non viene cancellato: è messo da parte con data e ora nel nome."""
@@ -326,9 +338,10 @@ def conteggi_turno():
     """Restituisce il numero di tasselli e il titolo per ciascun articolo del turno."""
     conti = {}
     for c in opinioni_del_turno():
-        codice = codice_articolo(c["articolo"])
-        voce = conti.setdefault(codice, {"n": 0, "titolo": c.get("titolo_articolo", "")})
-        voce["n"] += 1
+        for a in assegnazioni_contributo(c):
+            codice = codice_articolo(a["articolo"])
+            voce = conti.setdefault(codice, {"n": 0, "titolo": a.get("titolo_articolo", "")})
+            voce["n"] += 1
     return conti
 
 def concludi_turno(motivo):
@@ -399,7 +412,7 @@ def stato_turno():
         return {"numero": turno.get("numero"), "stato": turno.get("stato"), "adesso": adesso, "resta": round(resta, 2),
                 "durata": turno.get("durata"), "in_pausa": in_pausa,
                 "vincitore": turno.get("vincitore"), "motivo": turno.get("motivo"),
-                "opinioni": sum(v["n"] for v in conti.values()),
+                "opinioni": len(opinioni_del_turno()),
                 "articoli": [{"codice": k, "n": v["n"], "titolo": v["titolo"]} for k, v in conti.items()]}
 
 carica_archivio()
@@ -481,10 +494,10 @@ def valida_concetti(risultato, testo, in_uso=()):
     if not isinstance(risultato, dict):
         raise ValueError("risposta non strutturata")
     if risultato.get("offensivo") is True:
-        return [], [], True
+        return [], [], [], True
     if not isinstance(risultato.get("concetti"), list):
         raise ValueError("risposta non strutturata")
-    tratti, etichette, chiavi = [], [], set()
+    tratti, etichette, materie, chiavi = [], [], [], set()
     for c in risultato["concetti"]:
         if not isinstance(c, dict) or not isinstance(c.get("parole"), str) or not isinstance(c.get("etichetta"), str):
             continue
@@ -519,9 +532,12 @@ def valida_concetti(risultato, testo, in_uso=()):
         chiavi.add(chiave)
         tratti.append(tratto)
         etichette.append(etichetta)
+        materia = c.get("materia")
+        # Se manca il gruppo, il concetto è comunque valutato autonomamente.
+        materie.append(materia if type(materia) is int and 1 <= materia <= MAX_CONCETTI else -len(tratti))
     if not tratti:
         raise ValueError(f"nessun concetto ritrovabile nel testo: {risultato.get('concetti')!r}")
-    return tratti[:MAX_CONCETTI], etichette[:MAX_CONCETTI], False
+    return tratti[:MAX_CONCETTI], etichette[:MAX_CONCETTI], materie[:MAX_CONCETTI], False
 
 def numero_articolo_valido(valore):
     trovato = re.search(r'\d+', str(valore if valore is not None else ""))
@@ -603,7 +619,9 @@ Rispondi SOLO con un oggetto JSON valido:
 {{"articolo": numero, "alternativa": numero}}"""
 
 ISTRUZIONI_CONCETTI = """Ricevi l'opinione di un cittadino, trascritta automaticamente da un vocale (può contenere errori di trascrizione).
-Individua i concetti chiave: i problemi o i temi CONCRETI di cui parla. Di solito sono 2, al massimo 3; uno solo se l'opinione è brevissima.
+Individua fino a 3 concetti chiave: i problemi o le richieste CONCRETE. Se il cittadino parla di temi distinti,
+estrai almeno un tratto per ciascun tema; non unirli nel medesimo tratto. Usa la frase intera per distinguere
+una seconda richiesta autonoma da una semplice conseguenza o da un dettaglio di contesto.
 NON sono concetti chiave: verbi da soli, parole generiche (problema, cosa, gente, persone, Italia, vita, mondo), sentimenti,
 avverbi come "sempre" o "mai".
 Anche le proposte insolite, ironiche o fantasiose hanno concetti chiave (es. "caramelle gratis" -> "caramelle gratuite").
@@ -615,7 +633,7 @@ Raccontare una discriminazione subita o vista, nominare il colore della pelle, l
 di qualcuno, denunciare razzismo o abusi della polizia NON è offensivo: è proprio ciò che la Costituzione tutela.
 (es. "Sono musulmana e quando chiamo per un affitto mi dicono che la casa è già presa" -> "offensivo": false)
 
-Per ogni concetto indica tre cose, sempre in quest'ordine di lavoro:
+Per ogni concetto indica:
 1. "parole": un pezzo dell'opinione, COPIATO CARATTERE PER CARATTERE dal testo del cittadino (da 1 a 6 parole consecutive),
    centrato sul nome della cosa di cui parla. Mai parole che non compaiono nel suo testo.
 2. "etichetta": che cosa dicono QUELLE parole, in 1 o 2 parole minuscole: il NOME CONCRETO della cosa (autobus, mensa, affitti, stipendi...)
@@ -624,16 +642,20 @@ Per ogni concetto indica tre cose, sempre in quest'ordine di lavoro:
 3. "uguale_a": se ti viene dato un elenco di etichette già usate da altri cittadini e una dice ESATTAMENTE la stessa cosa
    (stesso oggetto, stesso problema), copiala qui identica. Altrimenti lascia "". Nel dubbio lascia "":
    un costo, una pensione o un affitto NON sono "stipendi bassi"; il salario minimo non è "stipendi bassi".
+4. "materia": 1, 2 o 3. Usa lo stesso numero quando i passaggi descrivono aspetti dello stesso tema concreto.
+   Ad esempio i ritardi, le cancellazioni e la qualità del servizio riferiti ai treni formano una sola materia.
+   Dai un numero diverso a una richiesta autonoma su un altro tema, come le cure in ospedale o gli stipendi.
+   Anche se il settore è lo stesso, separa richieste autonome come la stabilità del contratto e la paga minima.
+   Sciogli i riferimenti impliciti (ad esempio "le corse" dei treni) leggendo l'intera opinione.
 
-Esempio.
-Opinione: "Il pullman passa ogni ora e così perdo la prima lezione, poi la mensa costa troppo."
+Opinione: "I treni sono sempre in ritardo e cancellano molte corse. In ospedale si aspettano mesi per una visita."
 Risposta: {"offensivo": false, "concetti": [
-  {"parole": "pullman passa ogni ora", "etichetta": "autobus rari", "uguale_a": ""},
-  {"parole": "perdo la prima lezione", "etichetta": "lezioni perse", "uguale_a": ""},
-  {"parole": "mensa costa troppo", "etichetta": "mensa cara", "uguale_a": ""}]}
+  {"parole": "treni sono sempre in ritardo", "etichetta": "ritardi treni", "uguale_a": "", "materia": 1},
+  {"parole": "cancellano molte corse", "etichetta": "corse cancellate", "uguale_a": "", "materia": 1},
+  {"parole": "si aspettano mesi per una visita", "etichetta": "attese sanitarie", "uguale_a": "", "materia": 2}]}
 
 Rispondi SOLO con un oggetto JSON valido:
-{"offensivo": false, "concetti": [{"parole": "...", "etichetta": "...", "uguale_a": ""}]}"""
+{"offensivo": false, "concetti": [{"parole": "...", "etichetta": "...", "uguale_a": "", "materia": 1}]}"""
 
 # ------------------------------------------------------------------------------
 # PRESELEZIONE DEGLI ARTICOLI: Qwen 7B sbaglia spesso se deve scegliere tra tutti gli articoli
@@ -737,6 +759,41 @@ def scegli_articolo(testo, etichette):
     """Solo il numero dell'articolo (usato da valuta.py e riassegna_articoli.py)."""
     return scegli_articoli(testo, etichette)[0]
 
+
+ISTRUZIONI_ASSEGNAZIONI = """Sei un giurista costituzionalista. Ricevi l'opinione intera e i suoi concetti, divisi per materia.
+Valuta ogni materia separatamente, a partire dai suoi passaggi. Usa il resto della frase per capirli,
+senza lasciarti guidare dal tema dominante. Cerca nell'indice l'articolo che tratta direttamente QUELLA
+richiesta. I suggerimenti sono indizi dalle parole di quella materia: puoi scegliere altre voci dell'indice.
+Lo stesso articolo può corrispondere a più materie. Per ritardi, frequenza e cancellazioni di treni o autobus usa il 16.
+Esempi:
+- («treni sempre in ritardo» e «sopprimono le corse»), («visite in ospedale dopo un anno») -> [16,32].
+- «stipendi troppo bassi», «attese per visite in ospedale» -> [36,32]. La sanità non riguarda lo stipendio in questo caso.
+- «le lavoratrici guadagnano meno dei colleghi», «congedi di maternità troppo brevi» -> [37,37].
+Per le istituzioni fuori dall'indice (articoli 1-54) scegli il principio più vicino. Usa 0 solo per una richiesta
+nuova che nessuna voce dell'indice tratta. Non proporre modifiche o alternative.
+Restituisci solo JSON nella forma {"articoli":[numero,numero,...]}, nell'ordine delle materie ricevute, con un numero
+per ciascuna materia. Ripeti il numero quando serve, senza eliminare posizioni."""
+
+
+def scegli_articoli_concetti(testo, concetti, etichette, gruppi):
+    voci = []
+    for numero, indici in enumerate(gruppi, 1):
+        passaggi = [{"parole": concetti[i], "etichetta": etichette[i]} for i in indici]
+        termini = " ".join(concetti[i] + " " + etichette[i] for i in indici)
+        voci.append({"numero": numero, "passaggi": passaggi, "suggerimenti": (articoli_candidati(termini) or [])[:4]})
+    richiesta = (f"ARTICOLI (numero | contenuto | argomenti tipici):\n{INDICE_ARTICOLI}\n\n"
+                 + json.dumps({"opinione": testo, "materie": voci}, ensure_ascii=False))
+
+    def valida(risposta):
+        numeri = risposta.get("articoli") if isinstance(risposta, dict) else None
+        if not isinstance(numeri, list) or len(numeri) != len(gruppi):
+            raise ValueError("serve un articolo per ciascuna materia")
+        if any(type(n) is not int or (n and n not in ARTICOLI) for n in numeri):
+            raise ValueError(f"articoli non validi: {numeri!r}")
+        return numeri
+
+    return chiedi_al_modello(ISTRUZIONI_ASSEGNAZIONI, richiesta, valida, 0.1)
+
 ETICHETTE_SUGGERITE = 40   # le etichette più diffuse, proposte al modello perché le riusi
 
 ISTRUZIONI_OFFESA = """Devi solo decidere se l'opinione di un cittadino INSULTA o ATTACCA persone o gruppi
@@ -756,15 +813,15 @@ def conferma_offensiva(testo):
     except AnalisiFallita:
         return True   # modello non disponibile: resta il primo giudizio
 
-def estrai_concetti(testo):
-    """Seconda chiamata, breve e dedicata: (parole da evidenziare, etichette). Se fallisce l'opinione resta senza evidenze."""
+def estrai_concetti(testo, *, con_materie=False):
+    """Estrae parole originali, etichette e, per la classificazione, i gruppi tematici."""
     in_uso = [forma for _, forma in sorted(diffusione_concetti().values(), reverse=True)[:ETICHETTE_SUGGERITE]]
     richiesta = f'Opinione del cittadino: "{testo}"'
     if in_uso:
         richiesta += "\n\nEtichette già usate da altri cittadini: " + "; ".join(in_uso)
     try:
         in_uso_norm = {normalizza_etichetta(e) for e in in_uso}
-        tratti, etichette, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, richiesta, lambda r: valida_concetti(r, testo, in_uso_norm), 0.2)
+        tratti, etichette, materie, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, richiesta, lambda r: valida_concetti(r, testo, in_uso_norm), 0.2)
     except AnalisiFallita as e:
         # di solito il modello ha indicato parole che nel testo non ci sono (a volte copiate dalle etichette di altri):
         # si riprova dicendogli l'errore e senza l'elenco delle etichette già usate
@@ -772,26 +829,26 @@ def estrai_concetti(testo):
         correzione = (f'Opinione del cittadino: "{testo}"\n\nATTENZIONE: nella risposta precedente le "parole" non erano copiate '
                       "dall'opinione. Copia SOLO pezzi che compaiono identici nell'opinione qui sopra, da 1 a 6 parole consecutive.")
         try:
-            tratti, etichette, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, correzione, lambda r: valida_concetti(r, testo, set()), 0.4)
+            tratti, etichette, materie, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, correzione, lambda r: valida_concetti(r, testo), 0.4)
         except AnalisiFallita as e2:
             print(f"Concetti non individuati ({e2}): l'opinione resta senza evidenze")
-            return [], [], False
+            return ([], [], [], False) if con_materie else ([], [], False)
     if offensivo and not conferma_offensiva(testo):
         print("Segnalazione di offesa non confermata dal secondo controllo: l'opinione viene accettata")
         richiesta += "\n\nQuesta opinione è già stata verificata e NON è offensiva: estrai i concetti."
         try:
-            tratti, etichette, _ = chiedi_al_modello(
+            tratti, etichette, materie, _ = chiedi_al_modello(
                 ISTRUZIONI_CONCETTI, richiesta,
                 lambda r: valida_concetti({**r, "offensivo": False} if isinstance(r, dict) else r, testo, in_uso_norm), 0.2)
         except AnalisiFallita as e:
             print(f"Concetti non individuati ({e}): l'opinione resta senza evidenze")
-            tratti, etichette = [], []
+            tratti, etichette, materie = [], [], []
         offensivo = False
     if offensivo:
         print("Opinione segnalata come offensiva (confermato)")
     else:
-        print(f"Concetti: " + ", ".join(f"«{t}» -> {e}" for t, e in zip(tratti, etichette)))
-    return tratti, etichette, offensivo
+        print("Concetti: " + ", ".join(f"«{t}» -> {e} ({m})" for t, e, m in zip(tratti, etichette, materie)))
+    return (tratti, etichette, materie, offensivo) if con_materie else (tratti, etichette, offensivo)
 
 # ------------------------------------------------------------------------------
 # NUOVI DIRITTI: una proposta che nessun articolo tratta diventa un nuovo articolo ("Art. 32-bis"),
@@ -824,14 +881,18 @@ def nuovi_diritti_esistenti():
     """'Art. 32-bis' -> (nome del diritto, articolo affine), per i nuovi articoli già proposti."""
     visti = {}
     for c in list(contributi_archiviati):
-        if c.get("nuovo_diritto"):
-            visti.setdefault(c["articolo"], (c["titolo_articolo"], c.get("affine")))
+        for a in assegnazioni_contributo(c):
+            if a.get("nuovo_diritto"):
+                visti.setdefault(a["articolo"], (a["titolo_articolo"], a.get("affine")))
     return visti
 
-def proponi_nuovo_diritto(testo):
+def proponi_nuovo_diritto(testo, esistenti=None, parole=None):
     """(articolo, nome del diritto, articolo affine) per una proposta che nessun articolo tratta."""
-    esistenti = nuovi_diritti_esistenti()
+    if esistenti is None:
+        esistenti = nuovi_diritti_esistenti()
     richiesta = f'Proposta del cittadino: "{testo}"'
+    if parole:
+        richiesta += "\nUsa la frase come contesto. Il nuovo diritto riguarda solo: " + "; ".join(parole)
     if esistenti:
         richiesta += "\n\nNuovi diritti già proposti da altri cittadini: " + "; ".join(t for t, _ in esistenti.values())
 
@@ -847,38 +908,80 @@ def proponi_nuovo_diritto(testo):
         return nome[0].upper() + nome[1:], affine
 
     nome, affine = chiedi_al_modello(ISTRUZIONI_NUOVO_DIRITTO, richiesta, valida, 0.3)
-    # la stessa richiesta già proposta da altri: si unisce a quel nuovo articolo
+    return risolvi_nuovo_diritto(nome, affine, esistenti)
+
+
+def risolvi_nuovo_diritto(nome, affine, esistenti):
     for articolo, (esistente, affine_esistente) in esistenti.items():
         if esistente.lower() == nome.lower() or stesso_diritto(esistente, nome):
-            print(f"Nuovo diritto: si unisce a {articolo} «{esistente}»")
             return articolo, esistente, affine_esistente
     for suffisso in SUFFISSI:
         articolo = f"Art. {affine}-{suffisso}"
         if articolo not in esistenti:
-            break
-    print(f"Nuovo diritto: {articolo} «{nome}»")
-    return articolo, nome, affine
+            esistenti[articolo] = (nome, affine)
+            return articolo, nome, affine
+    raise AnalisiFallita(f"Nessun codice disponibile dopo l'articolo {affine}")
+
+
+def unisci_assegnazioni(assegnazioni):
+    per_articolo = {}
+    for a in assegnazioni:
+        articolo = a["articolo"]
+        if articolo in per_articolo:
+            per_articolo[articolo]["indici_concetti"].extend(a["indici_concetti"])
+        else:
+            per_articolo[articolo] = {**a, "indici_concetti": list(a["indici_concetti"])}
+    for a in per_articolo.values():
+        a["indici_concetti"].sort()
+    return list(per_articolo.values())
+
+
+def finalizza_nuovi_diritti(contributo):
+    assegnazioni = contributo.get("assegnazioni")
+    if not assegnazioni or not any(a["nuovo_diritto"] for a in assegnazioni):
+        return
+    # Sotto il lock dell'archivio, risolve i codici tenendo conto di eventuali nuovi invii concorrenti.
+    esistenti = nuovi_diritti_esistenti()
+    for a in assegnazioni:
+        if a["nuovo_diritto"]:
+            articolo, titolo, affine = risolvi_nuovo_diritto(a["titolo_articolo"], a["affine"], esistenti)
+            a.update(articolo=articolo, titolo_articolo=titolo, affine=affine, tema=ARTICOLI[affine]["area"])
+    contributo["assegnazioni"] = unisci_assegnazioni(assegnazioni)
+    principale = contributo["assegnazioni"][0]
+    contributo.update({k: v for k, v in principale.items() if k != "indici_concetti"})
+    if principale["nuovo_diritto"]:
+        contributo["alternativa"] = principale["affine"]
 
 def analizza_testo(testo_grezzo):
-    """Colloca l'opinione su un articolo ed estrae i concetti chiave. La modifica NON viene scritta qui:
-    nasce dall'insieme delle opinioni di un articolo, quando viene richiesta (genera_provvedimento)."""
+    """Estrae i concetti e li associa agli articoli nel contesto dell'opinione completa."""
     print(f"\n--- Analisi Costituzionale LLM in corso per: '{testo_grezzo}' ---")
 
     # prima i concetti: le loro etichette ("stipendi bassi") aiutano a trovare gli articoli candidati
-    concetti, etichette, offensivo = estrai_concetti(testo_grezzo)
+    concetti, etichette, materie, offensivo = estrai_concetti(testo_grezzo, con_materie=True)
     if offensivo:
         raise OpinioneRifiutata()
-    numero, alternativa = scegli_articoli(testo_grezzo, etichette)
-    nuovo_diritto, affine = False, None
-    if numero:
-        voce = ARTICOLI[numero]
-        articolo = normalizza_articolo(f"Art. {numero}")
-        titolo_articolo = voce["titolo"]
+    alternativa = None
+    per_materia = {}
+    for i, materia in enumerate(materie):
+        per_materia.setdefault(materia, []).append(i)
+    gruppi = list(per_materia.values()) or [[]]
+    if len(gruppi) > 1:
+        numeri = scegli_articoli_concetti(testo_grezzo, concetti, etichette, gruppi)
     else:
-        articolo, titolo_articolo, affine = proponi_nuovo_diritto(testo_grezzo)
-        voce = ARTICOLI[affine]
-        nuovo_diritto = True
-    tema_scelto = voce["area"]
+        numero, alternativa = scegli_articoli(testo_grezzo, etichette)
+        numeri = [numero]
+    assegnazioni = []
+    esistenti = nuovi_diritti_esistenti() if 0 in numeri else {}
+    for numero, indici in zip(numeri, gruppi):
+        if numero:
+            articolo, titolo, affine = f"Art. {numero}", ARTICOLI[numero]["titolo"], None
+        else:
+            parole = [concetti[i] for i in indici] if len(gruppi) > 1 else None
+            articolo, titolo, affine = proponi_nuovo_diritto(testo_grezzo, esistenti, parole)
+        assegnazioni.append({"articolo": articolo, "titolo_articolo": titolo, "tema": ARTICOLI[numero or affine]["area"],
+                             "nuovo_diritto": not numero, "affine": affine, "indici_concetti": indici})
+    assegnazioni = unisci_assegnazioni(assegnazioni)
+    principale = assegnazioni[0]
     modifica_proposta = ""   # campo mantenuto per compatibilità (TouchDesigner): la modifica ora è per articolo
 
     testo_finale = testo_grezzo
@@ -895,19 +998,16 @@ def analizza_testo(testo_grezzo):
     # l'id viene assegnato da archivia_contributo(), al momento dell'archiviazione
     return {
         "testo": testo_finale,
-        "tema": tema_scelto,
-        "articolo": articolo,
-        "titolo_articolo": titolo_articolo,
+        **{k: v for k, v in principale.items() if k != "indici_concetti"},
         "modifica_proposta": modifica_proposta,
         "intensita": intensita,
         "lunghezza": max(1, len(testo_finale.split())),
         "orario": datetime.now().strftime("%H:%M:%S"),
         "concetti": concetti,
         "etichette": etichette,
-        "nuovo_diritto": nuovo_diritto,
-        "affine": affine,
+        "assegnazioni": assegnazioni,
         # il secondo articolo mostrato accanto al primo: l'alternativa indicata dal modello, o l'articolo affine di un nuovo diritto
-        "alternativa": affine if nuovo_diritto else alternativa
+        "alternativa": principale["affine"] if principale["nuovo_diritto"] else alternativa
     }
 
 
@@ -951,10 +1051,6 @@ Rispondi SOLO con un oggetto JSON valido:
 
 OPINIONI_PER_PROVVEDIMENTO = 15
 _lucchetti_provvedimento = {}
-
-def codice_articolo(articolo):
-    """'Art. 32' -> '32', 'Art. 32-bis' -> '32-bis'"""
-    return re.sub(r"^art\.?\s*", "", str(articolo).strip(), flags=re.IGNORECASE).lower()
 
 ORDINALI_COMMA = {"primo": 1, "secondo": 2, "terzo": 3, "quarto": 4, "quinto": 5, "sesto": 6, "settimo": 7,
                   "ottavo": 8, "nono": 9, "decimo": 10, "undicesimo": 11, "dodicesimo": 12}
@@ -1057,7 +1153,8 @@ def genera_provvedimento(codice):
     with archivio_lock:
         lucchetto = _lucchetti_provvedimento.setdefault(codice, threading.Lock())
     with lucchetto:   # due clic sulla stessa macchia non producono due stesure
-        opinioni = [c for c in contributi_archiviati if codice_articolo(c["articolo"]) == codice]
+        with archivio_lock:
+            opinioni = list(opinioni_per_articolo(contributi_archiviati, codice))
         if not opinioni or (not nuovo and int(codice) not in ARTICOLI):
             return None
         precedente = provvedimenti.get(codice)
@@ -1097,7 +1194,13 @@ def stendi_provvedimento(codice, opinioni, precedente=None):
             righe.append("TESTO VIGENTE: non fornito.")
         istruzioni, campi = ISTRUZIONI_PROVVEDIMENTO, ("intervento", "testo", "sintesi")
     righe.append(f"OPINIONI DEI CITTADINI ({len(opinioni)} in totale, qui le più recenti):")
-    righe += [f"- {c['testo'][:300]}" for c in opinioni[-OPINIONI_PER_PROVVEDIMENTO:]]
+    for c in opinioni[-OPINIONI_PER_PROVVEDIMENTO:]:
+        if len(c.get("assegnazioni", [])) > 1 and c.get("concetti"):
+            tratti = "; ".join(c["concetti"])
+            righe.append(f"- Passaggi pertinenti a questo articolo: {tratti}. Contesto della stessa opinione: {c['testo'][:300]}")
+        else:
+            righe.append(f"- {c['testo'][:300]}")
+    righe.append("Quando sono indicati passaggi pertinenti, intervieni solo sulle richieste a cui quei passaggi si riferiscono.")
     if diffusi:
         righe.append("CONCETTI PIÙ RICORRENTI: " + ", ".join(f"{forma} ({n})" for n, forma in diffusi))
     if precedente:
@@ -1167,7 +1270,8 @@ def invia_a_touchdesigner(dati):
             "tz": round(random.uniform(-0.35, 0.35), 3),
             "testo": dati["testo"],
             "concetti": dati.get("concetti", []),
-            "etichette": dati.get("etichette", [])
+            "etichette": dati.get("etichette", []),
+            "assegnazioni": dati.get("assegnazioni", []),
         }
         messaggio = json.dumps(pacchetto_td).encode("utf-8")
         udp_sock.sendto(messaggio, (TD_IP, TD_PORT))
@@ -1207,13 +1311,18 @@ def con_eco(contributo):
     (quante persone hanno espresso ciascuno dei suoi concetti, quante opinioni ha già l'articolo)."""
     diffusi = diffusione_concetti()
     risposta = dict(contributo)
+    codice = codice_articolo(contributo["articolo"])
+    raccolta = list(opinioni_per_articolo(contributi_archiviati, codice))
+    per_concetto = {i: a["articolo"] for a in assegnazioni_contributo(contributo) for i in a.get("indici_concetti", [])}
     risposta["eco"] = {
-        "concetti": [{"concetto": parole, "etichetta": etichetta, "persone": diffusi.get(chiave_concetto(etichetta), (1, etichetta))[0]}
-                     for parole, etichetta in coppie_concetti(contributo)],
-        "opinioni_articolo": sum(1 for c in contributi_archiviati if c["articolo"] == contributo["articolo"])
+        "concetti": [{"concetto": parole, "etichetta": etichetta, "articolo": per_concetto.get(i, contributo["articolo"]),
+                      "persone": diffusi.get(chiave_concetto(etichetta), (1, etichetta))[0]}
+                     for i, (parole, etichetta) in enumerate(coppie_concetti(contributo))],
+        "opinioni_articolo": len(raccolta)
     }
-    mie = {chiave_concetto(e) for _, e in coppie_concetti(contributo)} - {""}
-    altre = [c for c in contributi_archiviati if c["articolo"] == contributo["articolo"] and c.get("id") != contributo.get("id")]
+    mia = next(opinioni_per_articolo([contributo], codice), contributo)
+    mie = {chiave_concetto(e) for _, e in coppie_concetti(mia)} - {""}
+    altre = [c for c in raccolta if c.get("id") != contributo.get("id")]
     simili = sum(1 for c in altre if mie & {chiave_concetto(e) for _, e in coppie_concetti(c)})
     risposta["eco"]["sintonia"] = {
         "altre": len(altre), "simili": simili,
@@ -1255,12 +1364,11 @@ def trascrivi_audio(file_audio, live_fallback=""):
 def analizza_e_archivia(testo):
     """Analisi costituzionale con Qwen, archiviazione (e TouchDesigner, se attivo)."""
     try:
-        dati_estratti = analizza_testo(testo)
+        dati_estratti = archivia_contributo(analizza_testo(testo))
     except OpinioneRifiutata:
         return risposta_errore("Questa opinione contiene parole offensive verso persone o gruppi e non può entrare nella Costituzione. Prova a riformularla.", 422)
     except AnalisiFallita:
         return risposta_errore("L'analisi costituzionale non è disponibile in questo momento. Riprova tra poco.", 503)
-    dati_estratti = archivia_contributo(dati_estratti)
     invia_a_touchdesigner(dati_estratti)
     print(f"Opinione archiviata [#{dati_estratti['id']} - {dati_estratti['articolo']}] concetti: {dati_estratti['concetti']}")
     return jsonify(con_eco(dati_estratti))
@@ -1300,12 +1408,11 @@ def test_td():
     """Genera un'opinione simulata per testare nascita, accumulo e TouchDesigner."""
     frase = random.choice(FRASI_TEST)
     try:
-        dati_estratti = analizza_testo(frase)
+        dati_estratti = archivia_contributo(analizza_testo(frase))
     except OpinioneRifiutata:
         return risposta_errore("Opinione di test rifiutata dal filtro.", 422)
     except AnalisiFallita:
         return risposta_errore("L'analisi costituzionale non è disponibile in questo momento.", 503)
-    dati_estratti = archivia_contributo(dati_estratti)
     invia_a_touchdesigner(dati_estratti)
     return jsonify(con_eco(dati_estratti))
 
@@ -1325,7 +1432,7 @@ def get_opinioni_turno(numero, codice):
     with turno_lock:
         if turno.get("numero") != numero or turno.get("stato") != "concluso":
             return risposta_errore("Turno concluso non disponibile.", 404)
-        opinioni = [c for c in opinioni_del_turno() if codice_articolo(c["articolo"]) == codice]
+        opinioni = list(opinioni_per_articolo(opinioni_del_turno(), codice))
     testi = [c["testo"] for c in opinioni]
     if request.args.get("anteprima") == "1":
         riferimento = riferimento_opinioni_prova(codice, opinioni)
@@ -1415,7 +1522,7 @@ def provvedimento_prova(numero, codice):
     with turno_lock:
         if turno.get("numero") != numero or turno.get("stato") != "concluso":
             return risposta_errore("Turno concluso non disponibile.", 404)
-        opinioni = [c for c in opinioni_del_turno() if codice_articolo(c["articolo"]) == codice]
+        opinioni = list(opinioni_per_articolo(opinioni_del_turno(), codice))
     if not opinioni and (not n or not codice.isdigit()):
         return risposta_errore("Nessuna opinione raccolta su questo articolo.", 404)
     riferimento = riferimento_opinioni_prova(codice, opinioni)

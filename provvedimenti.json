@@ -5,26 +5,42 @@
   "titolo_articolo": "Libertà di circolazione e soggiorno",
   "nuovo_diritto": false,
   "intervento": "Aggiungere in fine il seguente comma",
-  "testo": "La Repubblica garantisce un servizio ferroviario efficiente, con un livello di servizi che non comporti ritardi sostanziali, e i requisiti di pulizia e benessere ambientale dei parchi urbani, garantiti dallo Stato, salvo le limitazioni che la legge stabilisce in via generale per motivi di sanità o di sicurezza.",
-  "sintesi": "Garantisce servizi ferroviari senza ritardi e pulizia dei parchi.",
-  "titolo": "Servizi ferroviari e benessere ambientale",
-  "basato_su": 12,
+  "testo": "La Repubblica garantisce un servizio ferroviario efficiente, con un livello di servizi che non comporti ritardi sostanziali, e i requisiti di pulizia e benessere ambientale dei parchi urbani, garantiti dallo Stato, salvo le limitazioni che la legge stabilisce in via generale per motivi di sanità o di sicurezza. Inoltre, la Repubblica promuove misure per minimizzare i costi della spesa pubblica e migliorare il servizio dei mezzi pubblici.",
+  "sintesi": "Garanzia servizi ferroviari efficienti e riduzione costi spesa pubblica.",
+  "titolo": "Servizi pubblici e costi",
+  "basato_su": 19,
   "concetti": [
    {
     "concetto": "treni in ritardo",
-    "persone": 12
+    "persone": 16
+   },
+   {
+    "concetto": "sanità inefficiente",
+    "persone": 2
+   },
+   {
+    "concetto": "ritardi treni",
+    "persone": 2
+   },
+   {
+    "concetto": "ritardi mezzi pubblici",
+    "persone": 2
+   },
+   {
+    "concetto": "sporcizia treni",
+    "persone": 1
    },
    {
     "concetto": "sporcizia nei parchi",
     "persone": 1
    },
    {
-    "concetto": "sanità inefficiente",
+    "concetto": "costi spesa altissimi",
     "persone": 1
    }
   ],
   "testo_vigente_fornito": true,
-  "orario": "18:03:05"
+  "orario": "22:50:03"
  },
  "36": {
   "numero": "36",
@@ -32,21 +48,25 @@
   "titolo_articolo": "Retribuzione, orario e riposo",
   "nuovo_diritto": false,
   "intervento": "Aggiungere in fine il seguente comma:",
-  "testo": "La retribuzione minima stabilita dalla legge non può essere inferiore al tasso di indennità minima stabilito dall'Unione Europea e viene revisionata almeno una volta ogni quattro anni.",
-  "sintesi": "Il minimo stipendio non può scendere sotto il tasso UE e viene regolarmente riveduto.",
-  "titolo": "Riveduta retribuzione minima",
-  "basato_su": 9,
+  "testo": "Il lavoratore ha diritto ad una retribuzione proporzionata alla quantità e qualità del suo lavoro, almeno pari al tasso minimo di indennità stabilito dall'Unione Europea e revisionate almeno ogni due anni in base alle necessità sociali e economiche, e non inferiori a una retribuzione minima nazionale stabilita dalla legge, e in ogni caso sufficiente ad assicurare a sé e alla famiglia un'esistenza libera e dignitosa.",
+  "sintesi": "Aumento dei minimi stipendi e revisione regolare.",
+  "titolo": "Riqualificazione delle retribuzioni minime",
+  "basato_su": 17,
   "concetti": [
    {
     "concetto": "stipendi bassi",
-    "persone": 7
+    "persone": 12
    },
    {
     "concetto": "treni in ritardo",
-    "persone": 1
+    "persone": 2
    },
    {
     "concetto": "treni in orario",
+    "persone": 1
+   },
+   {
+    "concetto": "stipendi alti",
     "persone": 1
    },
    {
@@ -56,10 +76,18 @@
    {
     "concetto": "lita cara",
     "persone": 1
+   },
+   {
+    "concetto": "costi spesa altissimi",
+    "persone": 1
+   },
+   {
+    "concetto": "carburante caro",
+    "persone": 1
    }
   ],
   "testo_vigente_fornito": true,
-  "orario": "17:16:54"
+  "orario": "22:26:11"
  },
  "15": {
   "numero": "15",

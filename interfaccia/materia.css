@@ -842,6 +842,10 @@ body[data-fase="panoramica"][data-livello="articoli"] .sezione { opacity: 1; tra
    invito 100 px, tempo 200 px, frase 90 px larga 1889 px, pillole 100 px larghe 1896 px con bordo di 16 px */
 .tondo {
     --d: min(88vmin, 1400px);
+    --curva-tondo: cubic-bezier(.37, 0, .25, 1);
+    --ombra-sfera:
+        0 calc(var(--d) * .021) calc(var(--d) * .055) rgba(53, 39, 87, .16),
+        0 calc(var(--d) * .004) calc(var(--d) * .013) rgba(53, 39, 87, .11);
     position: fixed;
     z-index: 3;
     inset: 0;
@@ -855,10 +859,17 @@ body[data-fase="panoramica"][data-livello="articoli"] .sezione { opacity: 1; tra
 }
 body[data-gruppo="inizio"] .tondo, body[data-gruppo="voce"] .tondo,
 body[data-gruppo="lettura"] .tondo, body[data-gruppo="esito"] .tondo { opacity: 1; transform: none; pointer-events: auto; }
+.tondo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 50%;
+    box-shadow: var(--ombra-sfera);
+    transition: opacity .5s ease;
+    pointer-events: none;
+}
 .tondo-disco {
-    --ombra-sfera:
-        0 calc(var(--d) * .021) calc(var(--d) * .055) rgba(53, 39, 87, .16),
-        0 calc(var(--d) * .004) calc(var(--d) * .013) rgba(53, 39, 87, .11);
     --bordo-sfera:
         inset 0 1px 0 rgba(255, 255, 255, .78),
         inset 0 calc(var(--d) * -.009) calc(var(--d) * .014) rgba(69, 50, 114, .1);
@@ -868,8 +879,6 @@ body[data-gruppo="lettura"] .tondo, body[data-gruppo="esito"] .tondo { opacity: 
     border-radius: 50%;
     overflow: hidden;
     overflow: clip;          /* clip, non hidden: un contenitore "hidden" si può scorrere da codice (focus, click) e il contenuto slitterebbe */
-    box-shadow: var(--ombra-sfera);
-    transition: box-shadow .5s ease;
     color: #000;
     cursor: pointer;
     isolation: isolate;
@@ -886,12 +895,11 @@ body[data-fase="concetti"] .tondo-disco, body[data-fase="trascrizione"] .tondo-d
     max-width: none;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 1.9s cubic-bezier(.3, -.05, .7, -.5), transform .35s ease-out;
+    transition: opacity .8s var(--curva-tondo), transform .35s ease-out;
 }
 .tondo-aura.a1 { transform: scale(calc(.94 + var(--livello, 0) * .12)); }
 .tondo-aura.a2 { transform: rotate(15deg) scale(calc(1 + var(--livello, 0) * .18)); }
 body[data-fase="ascolto"] .tondo-aura { opacity: 1; }
-body[data-fase="trascrizione"] .tondo-aura { opacity: 0; transition: opacity 1.6s ease-in; }
 body[data-fase="inizio"] .tondo-disco:hover .tondo-aura { opacity: .35; transition: opacity .8s ease; }
 /* anello sfumato sul bordo: compare alla fine della registrazione e gira fino a fermarsi (nodo "Ellipse 16") */
 .tondo-anello {
@@ -903,9 +911,10 @@ body[data-fase="inizio"] .tondo-disco:hover .tondo-aura { opacity: .35; transiti
     max-width: none;
     pointer-events: none;
     opacity: 0;
+    transition: opacity .55s ease-out;
 }
 /* l'anello compare e gira appena la persona finisce di parlare, e resta fino agli articoli */
-.tondo.anello-attivo .tondo-anello { opacity: 1; transition: opacity 1.9s ease-in; animation: tondo-giro 4.5s linear both; }
+.tondo.anello-attivo .tondo-anello { opacity: 1; animation: tondo-giro 4.5s linear both; will-change: transform, opacity; }
 @keyframes tondo-giro { from { transform: rotate(-500deg); } to { transform: rotate(0deg); } }
 .tondo-tempo, .tondo-stato {
     position: absolute;
@@ -939,7 +948,7 @@ body[data-gruppo="voce"] .tondo-tempo, body[data-gruppo="lettura"] .tondo-tempo 
     transition: opacity .4s ease;
 }
 body[data-gruppo="inizio"] .tondo-stato, body[data-gruppo="esito"] .tondo-stato, .tondo.diviso .tondo-stato { opacity: 0; }
-/* la frase: compare lettera per lettera (nodo "Frase detta": 31 ms tra una lettera e l'altra, ogni lettera sale di 40 px) */
+/* Le parole nuove della trascrizione emergono con una breve dissolvenza. */
 .tondo-frase {
     position: absolute;
     z-index: 2;
@@ -956,14 +965,15 @@ body[data-gruppo="inizio"] .tondo-stato, body[data-gruppo="esito"] .tondo-stato,
     isolation: isolate;
     transition: opacity .5s ease-out;
 }
-body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase, .tondo.diviso .tondo-frase { opacity: 0; }
-.tondo-frase .w { white-space: nowrap; }
-.tondo-frase .c { display: inline-block; }
-.tondo-frase .c.nuova { animation: tondo-lettera 62.6ms cubic-bezier(0, 0, .58, 1) both; }
-@keyframes tondo-lettera { from { opacity: 0; transform: translateY(.44em); } }
+body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase { opacity: 0; }
+.tondo-frase .contesto-concetti { transition: opacity .7s var(--curva-tondo); }
+.tondo.diviso .contesto-concetti { opacity: 0; }
+.tondo-frase .w { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.tondo-frase .w.nuova { animation: tondo-parola .38s var(--curva-tondo) both; }
+@keyframes tondo-parola { from { opacity: 0; transform: translateY(.16em); } }
 /* i concetti: un tratto rosa sfumato si disegna sotto ogni parola, da sinistra a destra (Vector 132-137) */
-.tondo-frase .ck, .tondo-pezzi .pezzo { position: relative; background: none !important; color: inherit !important; box-shadow: none !important; }
-.tondo-frase .ck::before, .tondo-pezzi .pezzo::before {
+.tondo-frase .ck { position: relative; background: none !important; color: inherit !important; box-shadow: none !important; }
+.tondo-frase .ck::before {
     content: "";
     position: absolute;
     z-index: -1;
@@ -972,31 +982,30 @@ body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase,
     top: .1em;
     height: 1.04em;
     border-radius: 1em;
-    background: #ffdde2;
-    filter: blur(.167em);
+    background: radial-gradient(ellipse at center, #ffdde2 58%, rgba(255, 221, 226, .84) 75%, transparent 100%);
+    opacity: 0;
     transform: scaleX(0);
     transform-origin: left center;
-    transition: transform .5s ease-out;
 }
-.tondo-frase .ck.acceso::before, .tondo-pezzi .pezzo::before { transform: scaleX(1); }
-.tondo-pezzi { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.tondo-pezzi .pezzo { position: absolute; white-space: nowrap; line-height: 1.3; isolation: isolate; }
-body[data-gruppo="inizio"] .tondo-pezzi { opacity: 0; }
+.tondo-frase .ck.acceso { isolation: isolate; }
+.tondo-frase .ck.acceso::before { animation: tondo-evidenza .62s var(--curva-tondo) var(--ritardo-evidenza, 0ms) both; }
+@keyframes tondo-evidenza { to { opacity: 1; transform: scaleX(1); } }
 /* Classifica circolare: uno spicchio per articolo, una banda per opinione. */
 body[data-gruppo="inizio"] .tondo-disco:hover .tondo-aura,
 .tondo.grafico-grande .tondo-anello { opacity: 0; }
 .tondo-grafico {
     position: absolute;
-    z-index: 2;
+    z-index: 1;
     inset: 0;
     width: 100%;
     height: 100%;
     overflow: visible;
     pointer-events: none;
     opacity: 0;
-    transform: scale(.3);
-    transition: opacity .8s ease, transform 1.3s var(--curva);
+    transform: scale(1);
+    transition: opacity .85s var(--curva-tondo), transform .85s var(--curva-tondo);
 }
+body[data-gruppo="lettura"] .tondo-grafico { will-change: opacity; }
 .tondo.grafico-piccolo .tondo-grafico { opacity: 1; transform: scale(.5); }
 .tondo.grafico-grande .tondo-grafico { opacity: 1; transform: scale(1); }
 .tondo.grafico-via .tondo-grafico { opacity: 0; transform: scale(.92); transition: opacity .6s ease, transform .8s ease; }
@@ -1004,16 +1013,10 @@ body[data-gruppo="inizio"] .tondo-disco:hover .tondo-aura,
     fill: url(#sp-toni-traccia);
     stroke: rgba(255, 255, 255, .72);
     stroke-width: .46;
-    filter: drop-shadow(.28px .6px .45px rgba(49, 38, 88, .15));
 }
-.sp-accoglienza { fill: url(#sp-toni-accoglienza); opacity: 0; transition: opacity .45s var(--curva); }
-.spicchio.bersaglio .sp-accoglienza { opacity: 1; }
-.spicchio.arrivato .sp-banda.nuova {
-    fill: #eb8caf;
-    animation: sp-entra .34s ease-out both;
-}
+.sp-accoglienza { fill: url(#sp-toni-accoglienza); opacity: 0; }
 .sp-banda { fill: url(#sp-toni-bande); stroke: var(--inchiostro); stroke-opacity: .21; stroke-width: var(--tratto-banda); }
-.sp-etichetta, .sp-centro { opacity: 0; transition: opacity .6s ease .5s; }
+.sp-etichetta, .sp-centro { opacity: 0; }
 .sp-etichetta { text-anchor: middle; fill: var(--inchiostro); }
 .sp-conteggio { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sp-articolo { font-size: 5.8px; font-weight: 500; }
@@ -1048,11 +1051,11 @@ body[data-gruppo="inizio"] :is(.sp-etichetta, .sp-centro) { opacity: 1; }
     background: radial-gradient(ellipse at 31% 23%, #fff 0%, #fcfaff 44%, #f1edf7 75%, #e2dbea 100%);
     transition: opacity .5s ease;
 }
-body[data-gruppo="inizio"] .tondo-disco,
-.tondo:is(.grafico-grande, .grafico-piccolo):not(.grafico-via) .tondo-disco { box-shadow: none; }
+body[data-gruppo="inizio"] .tondo::before,
+.tondo:is(.grafico-grande, .grafico-piccolo):not(.grafico-via)::before { opacity: 0; }
 body[data-gruppo="inizio"] .tondo-disco::after,
 .tondo:is(.grafico-grande, .grafico-piccolo):not(.grafico-via) .tondo-disco::after { opacity: 0; }
-.tondo.esito-visibile .tondo-disco { box-shadow: var(--ombra-sfera); }
+body[data-gruppo="inizio"] .tondo.esito-visibile::before { opacity: 1; }
 .tondo.esito-visibile .tondo-disco::before { opacity: 1; }
 body[data-gruppo="inizio"] .tondo.esito-visibile .tondo-grafico { opacity: 0; transform: scale(.95); }
 .sp-centro .tempo { font-size: 12.5px; fill: var(--inchiostro); font-variant-numeric: tabular-nums; }
@@ -1080,8 +1083,6 @@ body[data-gruppo="inizio"] .tondo-pausa { opacity: 1; pointer-events: auto; }
 .tondo-pausa:hover, .tondo-pausa:focus-visible { background: #000; color: #fff; outline: none; }
 body[data-gruppo="inizio"] .tondo-pausa:disabled { opacity: .4; pointer-events: none; }
 body[data-gruppo="inizio"] .tondo.deciso ~ .tondo-pausa { opacity: 0; pointer-events: none; }
-.spicchio { transition: opacity .5s ease; }
-.tondo-grafico.mira .spicchio:not(.bersaglio) { opacity: .65; }
 .tondo-grafico.con-vincitore .spicchio:not(.vince) { opacity: .48; }
 .spicchio.vince {
     transform-box: fill-box;
@@ -1093,13 +1094,10 @@ body[data-gruppo="inizio"] .tondo.deciso ~ .tondo-pausa { opacity: 0; pointer-ev
 @keyframes sp-allarga { from { transform: scale(1); } }
 @keyframes sp-attenua { from { opacity: 1; } }
 .spicchio.vince .sp-traccia { stroke: var(--blu); stroke-width: 1; }
-.spicchio.vince .sp-traccia { filter: drop-shadow(0 1px 1.5px rgba(25, 33, 74, .23)); }
 .spicchio.vince.si-allarga .sp-traccia { animation: sp-contorno .8s var(--curva-esito, ease) both; }
 @keyframes sp-contorno { from { stroke-opacity: 0; } }
-.sp-banda.nuova { animation: sp-entra .85s var(--curva) both; }
+.sp-banda.nuova { animation: sp-entra 1.05s var(--curva-tondo) both; }
 @keyframes sp-entra { from { opacity: 0; } }
-.sp-etichetta.piu .sp-conteggio { animation: sp-piu 1.4s ease; }
-@keyframes sp-piu { 25% { fill: #5e347a; } }
 .tondo-decisione {
     position: absolute;
     z-index: 4;
@@ -1196,6 +1194,7 @@ body[data-gruppo="inizio"] .tondo.esito-visibile .tondo-decisione {
     text-align: center;
     font-size: clamp(14px, calc(var(--d) * .023), 23px);
     line-height: 1.4;
+    contain: layout;
 }
 .dec-voce-fluttuante {
     position: absolute;
@@ -1204,6 +1203,7 @@ body[data-gruppo="inizio"] .tondo.esito-visibile .tondo-decisione {
     transform: translate(-50%, -50%);
     overflow-wrap: anywhere;
     text-shadow: 0 1px 0 rgba(255, 255, 255, .46);
+    will-change: transform, opacity;
 }
 .dec-opinioni blockquote, .dec-voce-fluttuante blockquote { margin: 0; white-space: pre-wrap; }
 .dec-opinione-prova { display: block; font-size: .82em; color: var(--inchiostro-2); }
