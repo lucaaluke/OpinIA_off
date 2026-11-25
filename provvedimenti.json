@@ -104,18 +104,22 @@
   "articolo": "Art. 53",
   "titolo_articolo": "Capacità contributiva e progressività fiscale",
   "nuovo_diritto": false,
-  "intervento": "Aggiungere in fine il seguente comma:",
-  "testo": "La Repubblica garantisce che la capacità contributiva sia sempre in ragione delle possibilità economiche del contribuente e che il sistema tributario non sia disproporzionato rispetto ai costi della spesa pubblica.",
-  "sintesi": "Garanzia che la capacità contributiva sia proporzionata ai costi della spesa pubblica.",
-  "titolo": "Garanzia proporzionalità contributiva e spesa pubblica",
-  "basato_su": 1,
+  "intervento": "Aggiungere in fine il seguente comma",
+  "testo": "La Repubblica garantisce che la capacità contributiva sia sempre in ragione delle possibilità economiche del contribuente e che il sistema tributario non sia disproporzionato rispetto ai costi della spesa pubblica, in particolare ai costi del carburante.",
+  "sintesi": "Garanzia che il sistema tributario non sia disproporzionato rispetto ai costi della spesa pubblica, con particolare riferimento ai costi del carburante.",
+  "titolo": "Garanzia di progressività rispetto ai costi della spesa pubblica",
+  "basato_su": 4,
   "concetti": [
    {
     "concetto": "costi spesa altissimi",
+    "persone": 4
+   },
+   {
+    "concetto": "carburante caro",
     "persone": 1
    }
   ],
   "testo_vigente_fornito": true,
-  "orario": "17:48:25"
+  "orario": "18:20:47"
  }
 }

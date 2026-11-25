@@ -685,7 +685,10 @@
 
     // ---------------------------------------------------------------- il tondo
     let fraseMostrata = '';            // il testo già comparso nel tondo (le lettere nuove compaiono una alla volta)
+    let rotazioneConferma = null;
     function pulisciTondo() {
+        rotazioneConferma?.cancel();
+        rotazioneConferma = null;
         fraseMostrata = '';
         $('tondoFrase').replaceChildren();
         $('tondoPezzi').replaceChildren();
@@ -927,12 +930,27 @@
         p.style.setProperty('--fs', dimensionePerLunghezza(testo, [[160, '26px'], [280, '22px'], [450, '18px'], [99999, '15px']]));
     }
 
+    function riavviaAnelloAllaConferma() {
+        $('tondo').classList.add('anello-attivo');
+        if (riduci) return;
+        const anello = $('tondoAnello');
+        const trasformazione = getComputedStyle(anello).transform;
+        const matrice = new DOMMatrixReadOnly(trasformazione === 'none' ? undefined : trasformazione);
+        const angolo = Math.atan2(matrice.b, matrice.a) * 180 / Math.PI;
+        rotazioneConferma?.cancel();
+        rotazioneConferma = anello.animate([
+            { transform: 'rotate(' + angolo + 'deg)' },
+            { transform: 'rotate(' + (angolo + 360) + 'deg)' }
+        ], { duration: 3800, easing: 'cubic-bezier(.24,.38,.48,1)', fill: 'forwards' });
+    }
+
     async function confermaInvio() {
         if (fase !== 'conferma' || !testoDaConfermare) return;
         const testo = testoDaConfermare;
         const mio = ++sequenza;
         attesa = { testo: testo, cella: null, org: null, da: null };
         impostaFase('analisi');
+        riavviaAnelloAllaConferma();
         $('tondoStato').textContent = 'STO INTERPRETANDO LA TUA OPINIONE…';
         $('letturaEtichetta').textContent = 'STO INTERPRETANDO LA TUA OPINIONE';
         scriviLettura(testo, null);
@@ -981,7 +999,7 @@
         }
         await pausa(riduci ? 0 : 600);
         if (!vivo()) return;
-        const pezzi = await preparaParoleArticolo(segni);         // resta solo una copia delle parole, pronta a entrare nello spicchio
+        const pezzi = await preparaParoleArticolo(segni);
         if (!vivo()) return;
         if (attesa && attesa.cella) Organismi.rilascia(attesa.cella, null, performance.now());
         await leggiTurno();
@@ -989,10 +1007,10 @@
         if (!turnoStato || turnoStato.stato !== 'aperto') { impostaFase('inizio'); return; }   // il turno si è chiuso nel frattempo
         ultimoCodice = codiceDi(dati.articolo);
         preparaSpicchi({ mio: ultimoCodice, senzaNuova: true });   // lo spicchio dell'articolo, ancora senza questa opinione
-        $('tondo').classList.add('grafico-grande');                // la mappa è già aperta: le parole raggiungono lo spicchio corretto
+        $('tondo').classList.add('grafico-grande');
         await pausa(riduci ? 0 : 1100);
         if (!vivo()) return;
-        await alimentaSpicchi(pezzi || [], vivo);                  // le parole entrano nello spicchio e la fetta cresce
+        await alimentaSpicchi(pezzi, vivo);
         if (!vivo()) return;
         await pausa(riduci ? 0 : 1600);
         if (!vivo()) return;
@@ -1078,24 +1096,19 @@
         gradiente('sp-toni-traccia', '#faf7fc', '#eeebf5', '#d9d3eb');
         gradiente('sp-toni-bande', '#f5d4ec', '#cab9ec', '#a19ce4');
         gradiente('sp-toni-accoglienza', '#fff0f6', '#f9d5eb', '#eeb2dd');
-        if (!voci.length) svgEl('path', { class: 'sp-traccia', d: pathSettore(SP.r0, SP.r1, 0, 2 * Math.PI), 'fill-rule': 'evenodd' }, svg);
         const spazio = n > 1 ? Math.min(.75, SP.r0 * Math.sin(apertura / 2) * .25) : 0;
         const scalaEtichetta = Math.min(1, 2 * Math.PI * SP.etichetta / Math.max(1, n) / 24);
         voci.forEach((v, i) => {
             v.a0 = apertura * i;
             v.a1 = v.a0 + apertura;
             v.am = n === 1 ? 0 : (v.a0 + v.a1) / 2;
-            v.spazio = spazio;
             v.g = svgEl('g', { class: 'spicchio' + (v.vince ? ' vince' : '') }, svg);
             const d = pathSettore(SP.r0, SP.r1, v.a0, v.a1, spazio, 9);
             svgEl('path', { class: 'sp-traccia', d, 'fill-rule': 'evenodd' }, v.g);
             svgEl('path', { class: 'sp-accoglienza', d, 'fill-rule': 'evenodd' }, v.g);
             const bordo = svgEl('clipPath', { id: 'sp-bordo-' + i }, defs);
             svgEl('path', { d, 'clip-rule': 'evenodd' }, bordo);
-            const interno = svgEl('g', { 'clip-path': 'url(#sp-bordo-' + i + ')' }, v.g);
-            const clip = svgEl('clipPath', { id: 'sp-riempimento-' + i }, defs);
-            v.sagoma = svgEl('path', { 'clip-rule': 'evenodd' }, clip);
-            v.bande = svgEl('g', { 'clip-path': 'url(#sp-riempimento-' + i + ')' }, interno);
+            v.bande = svgEl('g', { 'clip-path': 'url(#sp-bordo-' + i + ')' }, v.g);
             v.mostrate = 0;
             v.opinioni = v.mio && opz.senzaNuova ? Math.max(0, v.n - 1) : v.n;
             disegnaBande(v, false);
@@ -1119,7 +1132,6 @@
     }
     function disegnaBande(v, nuova) {
         const raggio = spicchi.raggioBanda;
-        v.sagoma.setAttribute('d', v.opinioni ? pathSettore(SP.r0, raggio(v.opinioni), v.a0, v.a1, v.spazio, 9) : '');
         while (v.mostrate < v.opinioni) {
             const k = v.mostrate++;
             svgEl('path', {
@@ -1129,64 +1141,24 @@
             }, v.bande);
         }
     }
-    async function inviaPuntoOpinione(parola, area, x, y, ritardo) {
-        const r = parola.getBoundingClientRect();
-        const sx = r.left + r.width / 2 - area.left, sy = r.top + r.height / 2 - area.top;
-        const punto = document.createElement('span');
-        punto.className = 'pezzo-punto';
-        punto.setAttribute('aria-hidden', 'true');
-        punto.style.left = sx + 'px';
-        punto.style.top = sy + 'px';
-        $('tondoPezzi').appendChild(punto);
-        parola.animate([
-            { transform: 'scale(1)', opacity: 1 },
-            { transform: 'scale(.48)', opacity: 0 }
-        ], { duration: 350, delay: ritardo, easing: 'ease-in-out', fill: 'forwards' });
-        const fermo = 'translate(-50%, -50%)';
-        const arrivo = fermo + ' translate(' + (x - sx) + 'px, ' + (y - sy) + 'px)';
-        const volo = punto.animate([
-            { opacity: 0, transform: fermo + ' scale(.3)', offset: .16 },
-            { opacity: 1, transform: fermo + ' scale(1)', offset: .32 },
-            { opacity: 1, transform: fermo + ' scale(1)', offset: .47, easing: 'cubic-bezier(.36,.05,.4,1)' },
-            { opacity: 1, transform: arrivo + ' scale(.56)' }
-        ], { duration: 1160, delay: ritardo, fill: 'both' });
-        try {
-            await volo.finished;
-        } catch {
-            punto.remove();
-            return;
-        }
-        const dissolvenza = punto.animate([
-            { opacity: 1, transform: arrivo + ' scale(.56)' },
-            { opacity: 0, transform: arrivo + ' scale(.18)', offset: 1 }
-        ], { duration: 260, easing: 'ease-out', fill: 'both' });
-        volo.cancel();
-        dissolvenza.finished.then(() => punto.remove(), () => punto.remove());
-    }
-    // Ogni parola diventa un punto. L'arrivo di tutti i punti aggiunge una sola opinione.
+    // Le parole evidenziate svaniscono mentre si aggiunge una sola opinione.
     async function alimentaSpicchi(pezzi, vivo) {
         const v = spicchi && spicchi.voci.find((x) => x.mio);
         const svg = $('tondoGrafico');
-        if (!v) return;
+        if (!v || !vivo()) return;
         svg.classList.add('mira');
         v.g.classList.add('bersaglio');
-        if (!riduci && pezzi.length) {
-            await pausa(380);
-            if (!vivo()) return;
-            const area = $('tondoDisco').getBoundingClientRect();
-            const raggio = (spicchi.raggioBanda(v.mostrate) + spicchi.raggioBanda(v.mostrate + 1)) / 2;
-            const [dx, dy] = polare(raggio * area.width / 200, v.am);
-            await Promise.all(pezzi.map((parola, i) => inviaPuntoOpinione(parola, area, area.width / 2 + dx, area.height / 2 + dy, i * 120)));
-        } else {
-            pezzi.forEach((parola) => parola.remove());
-        }
-        if (!vivo()) return;
+        const dissolvenze = riduci ? [] : pezzi.map((parola) => parola.animate(
+            [{ opacity: 1 }, { opacity: 0 }],
+            { duration: 750, easing: 'ease-in-out', fill: 'forwards' }
+        ).finished);
         v.opinioni = Math.min(v.n, v.opinioni + 1);
         v.g.classList.add('arrivato');
         disegnaBande(v, true);
         v.conteggio.textContent = v.opinioni;
         v.etichetta.classList.add('piu');
-        await pausa(riduci ? 0 : 900);
+        await Promise.allSettled([pausa(riduci ? 0 : 900), ...dissolvenze]);
+        pezzi.forEach((parola) => parola.remove());
         if (!vivo()) return;
         v.g.classList.remove('bersaglio');
         svg.classList.remove('mira');
@@ -1437,10 +1409,10 @@
         const inizio = performance.now();
         $('tondoDecisione').classList.add('in-stesura');
         $('btnRiprovaProvvedimento').hidden = true;
-        const titolo = document.createElement('strong');
-        titolo.className = 'dec-articolo dec-articolo-in-corso';
-        titolo.textContent = $('decArticolo').textContent;
-        stato.replaceChildren(titolo, ' Provvedimento in corso…');
+        const articolo = document.createElement('strong');
+        articolo.className = 'dec-articolo dec-articolo-in-corso';
+        articolo.textContent = 'Art. ' + codice;
+        stato.replaceChildren(articolo, ' Prendo il provvedimento');
         avviaVociFluttuanti(chiave);
         try {
             const articolo = encodeURIComponent(codice);
@@ -1492,8 +1464,7 @@
         fermaVociFluttuanti();
         $('btnVediProvvedimento').hidden = true;
         $('btnRiprovaProvvedimento').hidden = true;
-        $('decStato').textContent = prova ? 'Esito di prova'
-            : (vince ? 'Provvedimento in corso…' : 'Nessuna opinione in questo turno');
+        $('decStato').textContent = vince ? '' : 'Nessuna opinione in questo turno';
         if (anima && !riduci) {
             tondo.classList.remove('esito-visibile');
             setTimeout(() => {
@@ -1588,7 +1559,7 @@
         }
     }
 
-    // il resto della frase svanisce; le parole chiave restano nella loro posizione e poi volano direttamente all'articolo
+    // Il resto della frase svanisce e le parole chiave restano nella loro posizione.
     async function preparaParoleArticolo(segni) {
         const disco = $('tondoDisco'), strato = $('tondoPezzi');
         strato.replaceChildren();
