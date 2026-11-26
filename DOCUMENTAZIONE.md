@@ -13,7 +13,7 @@ Il progetto si chiama **OpinIA** dal 24 novembre 2026; prima si chiamava MATERIA
 
 **La visualizzazione.**
 
-- Ogni opinione aggiunge un tassello allo spicchio del proprio articolo.
+- Ogni opinione aggiunge un tassello alla barra del proprio articolo.
 - Le opinioni sono raccolte in turni di 15 minuti.
 - Alla fine del turno l'articolo con più tasselli riceve una **modifica proposta**, scritta a partire dalle opinioni raccolte su quella materia.
 
@@ -58,19 +58,19 @@ Se ci sono `cert.pem` e `key.pem` accanto allo script, il server parte in HTTPS.
 
 Tutta l'esperienza avviene dentro **il tondo**: un grande cerchio bianco al centro dello schermo, con testo nero, ricavato dal frame Figma "final" (file "speculiamo").
 
-Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a spicchi conta un **tassello per ogni opinione**, sull'articolo a cui è stata collegata. Allo scadere del turno, o premendo **FAST FORWARD**, l'articolo con più tasselli riceve il provvedimento. La panoramica a bolle non fa più parte dell'esperienza: il grafico è l'unica visualizzazione finale.
+Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a barre circolare conta un **tassello per ogni opinione**, sull'articolo a cui è stata collegata. Allo scadere del turno, o premendo **FAST FORWARD**, l'articolo con più tasselli riceve il provvedimento. La panoramica a bolle non fa più parte dell'esperienza: il grafico è l'unica visualizzazione finale.
 
 | Fase | Cosa si vede nel tondo | Come si esce |
 |---|---|---|
-| **Riposo (il grafico)** | La classifica a spicchi del turno mostra il **conto alla rovescia** al centro e l'indicazione **Clicca per registrare** sopra **Add opinion**. In basso a destra c'è **FAST FORWARD ▸▸**. | Un clic nel tondo o Spazio avviano l'ascolto. FAST FORWARD chiude il turno. |
+| **Riposo (il grafico)** | Il grafico a barre circolare del turno (vedi 7.1) mostra il **conto alla rovescia** al centro e l'indicazione **Clicca per registrare** sopra **Add opinion**. In basso a destra c'è **FAST FORWARD ▸▸**. | Un clic nel tondo o Spazio avviano l'ascolto. FAST FORWARD chiude il turno. |
 | **Ascolto** | Il grafico svanisce e sale un conto alla rovescia grigio da **1:00**. Sul bordo compare un'aura blu-lavanda-rosa che pulsa con il volume della voce. La frase si scrive **lettera per lettera** mentre si parla (anteprima del browser). In basso, piccolo: "TI ASCOLTO · TOCCA IL CERCHIO PER FINIRE". | Clic nel tondo o Spazio: fine. A zero si ferma da sola. Esc: annulla. |
-| **Trascrizione** | Appena la persona finisce di parlare, l'aura si spegne e sul bordo compare l'**anello sfumato**, che gira e si ferma. Il tempo si ferma, in basso "TRASCRIVO". Quando arriva il testo di Whisper, le lettere diverse dall'anteprima compaiono a loro volta. | Automatica. |
+| **Trascrizione** | Appena la persona finisce di parlare, l'aura si spegne e sul bordo compare l'**anello sfumato**, che gira finché Whisper lavora e frena quando arriva il testo. Il tempo si ferma. In basso un messaggio dice che cosa sta facendo la macchina ("Sto trascrivendo la tua voce…"). Le lettere diverse dall'anteprima compaiono a loro volta. | Automatica. |
 | **Conferma** | Il testo di Whisper, "HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE" e i pulsanti CONFERMA E INVIA (pieno, blu) e RIREGISTRA (bordo sfumato). | CONFERMA E INVIA fa ripartire il gradiente rotante e avvia l'analisi. RIREGISTRA avvia un nuovo ascolto. |
 | **Avviso** | Silenzio o errore: il messaggio al posto della frase e il pulsante RIPROVA. | Clic nel tondo o RIPROVA: nuovo ascolto. Dopo 7 s: riposo. |
-| **Analisi** | La frase resta, in basso "STO INTERPRETANDO LA TUA OPINIONE…". | Automatica. |
+| **Analisi** | La frase resta e l'anello torna a girare. In basso il messaggio segue il passo vero: "Sto elaborando il tuo pensiero…", "Sto cercando i concetti chiave…", "Sto cercando l'articolo della Costituzione…", eventualmente "Sto scrivendo un nuovo diritto…". | Automatica. |
 | **Concetti** | Sotto ogni concetto si disegna un **tratto rosa sfumato**, uno ogni mezzo secondo. Poi il resto della frase svanisce e le parole chiave vanno a disporsi **vicino al bordo** (una in alto; due in alto e in basso; tre in alto e ai due lati in basso), sempre dentro il cerchio e, se troppo lunghe, rimpicciolite. | Automatica. |
-| **Il tassello** | Le parole chiave evidenziate in rosa svaniscono mentre lo spicchio dell'articolo si illumina e si forma **una fascia concentrica** per l'intera opinione. Le fasce riempiono lo spicchio dal centro verso il bordo esterno. | Automatica. |
-| **Provvedimento** | Alla scadenza o con FAST FORWARD si allarga lo spicchio vincitore. Durante la stesura, le voci appaiono, fluttuano e svaniscono a turno. Quando la proposta è pronta, convergono verso il centro e compare **Vedi provvedimento**, che apre il testo finale con le modifiche in grassetto. | **Torna alle opinioni** riapre le trascrizioni integrali del turno. **NUOVO TURNO** (o il tasto **N**) fa ripartire il ciclo. |
+| **Il tassello** | Il grafico compare **ravvicinato** sulla barra dell'articolo, appena sotto la frase. Le parole chiave svaniscono mentre la barra si illumina e cresce di **un blocchetto**; se l'opinione tocca due articoli la vista scorre dall'uno all'altro. Poi la vista si **allontana** piano fino alla panoramica intera, con le opinioni di tutti, e il timer ricompare. Se è la prima opinione su un articolo, la barra e la sua etichetta compaiono in quel momento. | Automatica. |
+| **Provvedimento** | Alla scadenza o con FAST FORWARD la barra vincitrice si stacca verso l'esterno, con il contorno blu, e le altre si attenuano. Durante la stesura, le voci appaiono, fluttuano e svaniscono a turno. Quando la proposta è pronta, convergono verso il centro e compare **Vedi provvedimento**, che apre il testo finale (vedi 7.2). | **Torna alle opinioni** riapre le trascrizioni integrali del turno. **NUOVO TURNO** (o il tasto **N**) fa ripartire il ciclo. |
 
 **Comandi per chi gestisce l'installazione**
 
@@ -142,6 +142,19 @@ Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a 
 - **Fine del turno:** il server sceglie l'articolo con più tasselli. Se più articoli condividono il massimo, sorteggia il vincitore fra questi. La stessa regola vale allo scadere del timer e con FAST FORWARD. Il provvedimento usa tutte le opinioni raccolte sull'articolo scelto, come al punto 4.3.
 - **Anteprima con Add opinion:** le opinioni di prova partecipano alla scelta del vincitore nel browser. Alla chiusura del turno, il modello genera una proposta per l'articolo vincitore usando le opinioni del turno e contributi sintetici per quell'articolo. **Vedi provvedimento** apre la proposta di prova senza archiviarla.
 - **Turno concluso:** resta fermo finché non si avvia un nuovo turno. Le opinioni date in quel momento non vengono contate nel turno concluso.
+
+### 4.5 Il messaggio durante l'attesa
+
+Durante la trascrizione e l'analisi l'anello sfumato gira e in basso, nel tondo, un messaggio dice che cosa sta facendo la macchina.
+
+- **Chiave.** Il browser crea una chiave per ogni richiesta, la manda con l'intestazione `X-Avanzamento` e intanto legge `GET /avanzamento/<chiave>` ogni 300 ms.
+- **Passi veri.** Il server segna il passo in corso:
+  - trascrizione: `coda` (solo se un'altra trascrizione è in corso), `trascrizione`;
+  - analisi: `concetti`, `articolo`, eventualmente `nuovo_diritto`.
+- **Messaggi.** Sono in `MESSAGGI_PASSI`, in `materia.js`. Prima della prima risposta del server l'analisi mostra "Sto elaborando il tuo pensiero…".
+- **Aspetto.** Il messaggio (`#tondoElabora`, stili in `materia.css`) prende il posto della scritta grigia in basso, più grande, con un riflesso che lo attraversa. Con "riduci movimento" attivo il riflesso e la rotazione sono spenti.
+
+Tempi misurati il 26 novembre, a modelli caricati: trascrizione circa 5 s per 7,5 s di voce; concetti circa 6 s; articolo circa 1 s. La prima analisi dopo l'avvio di Ollama è molto più lenta (oltre 20 s), perché Qwen si carica in memoria.
 
 ## 5. Perimetro: articoli 1–54 in 5 gruppi
 
@@ -235,12 +248,32 @@ Tutto questo è in `materia.js`: `MACRO` elenca i gruppi, `NUCLEI` le loro posiz
 | `SECONDI_AVVISO` | 7 | Quanto resta un avviso di errore. |
 | `SECONDI_INATTIVITA` | 75 | Dopo quanto la panoramica e il dettaglio tornano all'inizio. |
 
+**7.1 Il grafico a barre circolare.** È la schermata di riposo e quella finale del turno (`preparaSpicchi()` in `materia.js`, stili nel blocco "Grafico a barre circolare" di `materia.css`).
+
+- **I 5 gruppi.** Il cerchio è diviso nei gruppi della Costituzione (`MACRO`): Principi fondamentali, Rapporti civili, etico-sociali, economici e politici. Ogni gruppo ha un arco scuro alla base e il titolo lungo il bordo; questa struttura si vede anche a turno vuoto.
+- **Gli articoli compaiono con le opinioni.** Un articolo senza opinioni non si vede. Con la prima opinione compare la sua barra, nel suo posto fisso dentro il gruppo (gli articoli 1–54 hanno ciascuno un posto, in ordine): le altre barre non si spostano.
+- **Un blocchetto per opinione.** Ogni nuova opinione aggiunge un blocchetto in cima alla barra, che entra scorrendo dalla base. Non ci sono tracce da riempire.
+- **Etichette.** Subito dopo la cima della barra: "Art. 32 · 2", con il numero di opinioni in blu.
+- **Scala.** La barra più lunga possibile vale almeno 6 opinioni e si allunga se un articolo ne ha di più. Le tacche (cerchi tratteggiati) hanno i valori nello spazio in alto.
+- **Nuovi diritti.** Un nuovo articolo ("51-bis") prende un posto subito dopo il suo articolo affine, nello stesso gruppo.
+- **Misure.** Raggi (base, lunghezza massima della barra, titoli) in `SP` e spazi tra i gruppi in `SP_VUOTO_ALTO` e `SP_VUOTO_GRUPPI`, in cima alla sezione del grafico in `materia.js`.
+
+- **Da vicino.** Quando arriva un'opinione (e con Add opinion) la vista si ingrandisce sulla barra e poi torna intera: `muoviVista()` e `inquadratura()`. Ingrandimento, posizione e tempi sono in `SP_ZOOM`, `SP_ZOOM_Y`, `SP_SOSTA_RAVVICINATA_MS`, `SP_PASSA_MS`, `SP_ALLONTANA_MS`.
+
+**7.2 Il provvedimento finale.** In ordine di importanza:
+
+- **Intestazione:** l'articolo e il suo titolo, piccoli e in maiuscolo.
+- **Titolo della proposta:** grande, è la cosa che cambia.
+- **Tipo di modifica:** un'etichetta: comma aggiunto, comma aggiunto in fine, parole aggiunte, parole sostituite, comma sostituito, nuovo articolo. La calcola `tipoModifica()` dal confronto che manda il server.
+- **Testo dell'articolo, su un foglio chiaro:** le parti che restano sono più tenui; il testo nuovo è pieno ed evidenziato con il tratto rosa dei concetti, che si disegna riga per riga; il testo tolto è barrato subito prima di quello nuovo. Una piccola legenda spiega i due segni.
+- **Scorrimento:** se l'articolo è lungo, il testo scorre da solo fino alla modifica (`portaAllaModifica()`).
+
 **Il tondo.** HTML in `materia.html` (sezione `#tondo`), stili in `materia.css` (blocco "IL TONDO"), logica in `materia.js`:
 
-- **Funzioni:** `tondoFrase()` per le lettere; `mostraConcetti()` e `staccaConcetti()` per tratti e parole verso il bordo; `preparaSpicchi()` e `alimentaSpicchi()` per la classifica a spicchi (SVG `#tondoGrafico`) e il tassello; `leggiTurno()`, `aggiornaTimer()`, `mostraDecisione()` e `avantiVeloce()` per il turno, il countdown, il provvedimento e FAST FORWARD.
+- **Funzioni:** `tondoFrase()` per le lettere; `avviaElaborazione()`, `giraAnello()` e `frenaAnello()` per l'attesa; `mostraConcetti()` e `staccaConcetti()` per tratti e parole verso il bordo; `preparaSpicchi()` e `alimentaSpicchi()` per il grafico a barre circolare (SVG `#tondoGrafico`) e il tassello; `leggiTurno()`, `aggiornaTimer()`, `mostraDecisione()` e `avantiVeloce()` per il turno, il countdown, il provvedimento e FAST FORWARD.
 - **Misure:** sono tutte frazioni del diametro `--d` (`min(88vmin, 1400px)`, su telefono `min(94vw, 88dvh)`), come nel frame Figma di 3000 px.
 - **Grafiche:** quelle esportate da Figma (aura e anello) sono in `interfaccia/tondo/`.
-- **Tempi:** durate e curve delle animazioni vengono dal file Figma. Le scritte arrivano lettera per lettera, una ogni 31 ms. Il tratto rosa si disegna in 0,5 s. L'anello compare in 1,9 s e gira per 4,5 s. Le pillole compaiono in 0,5 s ciascuna. I tempi complessivi seguono invece quelli reali: quanto parla la persona, quanto impiegano Whisper e Qwen.
+- **Tempi:** durate e curve delle animazioni vengono dal file Figma. Le scritte arrivano lettera per lettera, una ogni 31 ms. Il tratto rosa si disegna in 0,5 s. L'anello compare in 1,9 s e gira a un giro ogni 3,6 s finché la macchina lavora, poi frena in 0,6 s. Le pillole compaiono in 0,5 s ciascuna. I tempi complessivi seguono invece quelli reali: quanto parla la persona, quanto impiegano Whisper e Qwen.
 - **Prove:** dalla console del browser, `Materia.provaConcetti({testo, concetti, articolo, titolo_articolo, alternativa})` fa partire concetti, tassello e grafico senza registrare; `Materia.provaSpicchi('Art. 32', 'grande')` mostra il grafico del turno fermo, piccolo o grande.
 
 Le interfacce sperimentali precedenti sono state rimosse dal server: resta una sola interfaccia supportata, servita dalla cartella `interfaccia/`.
@@ -279,10 +312,11 @@ Le interfacce sperimentali precedenti sono state rimosse dal server: resta una s
 | `GET /interfaccia/<file>` | I file dell'interfaccia. |
 | `POST /trascrivi` | Audio → testo (non salva nulla). |
 | `POST /analizza` | Testo confermato (JSON `{"testo": …}`) → concetti, articolo, archiviazione. |
+| `GET /avanzamento/<chiave>` | In che passo è la trascrizione o l'analisi avviata con l'intestazione `X-Avanzamento: <chiave>`. |
 | `GET /dati` | Tutte le opinioni archiviate. |
 | `GET /turno` | Il turno in corso: tempo che resta, tasselli per articolo, stato, vincitore. |
-| `GET /turno/<numero>/opinioni/<codice>` | Testi delle opinioni che compongono lo spicchio indicato nel turno concluso. Con `anteprima=1` restituisce anche le frasi di prova. |
-| `POST /turno/<numero>/provvedimento-prova/<codice>` | Stesura di prova per lo spicchio selezionato, con il numero di opinioni simulate indicato in `opinioni_prova`. |
+| `GET /turno/<numero>/opinioni/<codice>` | Testi delle opinioni che compongono la barra indicata nel turno concluso. Con `anteprima=1` restituisce anche le frasi di prova. |
+| `POST /turno/<numero>/provvedimento-prova/<codice>` | Stesura di prova per la barra selezionata, con il numero di opinioni simulate indicato in `opinioni_prova`. |
 | `POST /turno/avanti` | FAST FORWARD: chiude subito il turno e sceglie l'articolo con più tasselli. |
 | `POST /turno/nuovo` | Avvia un nuovo turno di 15 minuti. |
 | `POST /turno/pausa` | Mette in pausa o riprende il timer del turno. |

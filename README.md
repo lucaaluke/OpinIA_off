@@ -4,7 +4,7 @@ Un'installazione in cui i visitatori dicono a voce un'opinione su un problema de
 
 - **Trascrizione:** Whisper, in locale.
 - **Analisi:** Qwen 2.5, tramite Ollama, ne estrae i concetti chiave e la collega a un articolo della Costituzione italiana (artt. 1–54, Principi fondamentali e Parte I).
-- **Visualizzazione:** le opinioni alimentano una classifica circolare a spicchi, organizzata in turni di 15 minuti.
+- **Visualizzazione:** le opinioni alimentano un grafico a barre circolare, con gli articoli divisi nei 5 gruppi della Costituzione, organizzato in turni di 15 minuti.
 - **Modifiche proposte:** allo scadere del turno Qwen scrive una modifica per l'articolo più votato. È scritta da un modello linguistico, non è un testo ufficiale.
 
 ## Avvio rapido

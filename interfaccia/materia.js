@@ -707,18 +707,14 @@
 
     // ---------------------------------------------------------------- il tondo
     let paroleMostrate = [];
-    let rotazioneConferma = null;
     function rilasciaOpinioneInAttesa() {
         const ora = performance.now();
         for (const cella of attesa?.celle || []) Organismi.rilascia(cella, null, ora);
         attesa = null;
     }
-    function annullaRotazioneConferma() {
-        rotazioneConferma?.cancel();
-        rotazioneConferma = null;
-    }
     function pulisciTondo(mantieniGrafico = false) {
-        annullaRotazioneConferma();
+        chiudiElaborazione();
+        fermaRotazioneAnello();
         paroleMostrate = [];
         $('tondoFrase').replaceChildren();
         $('tondoArticoli').replaceChildren();
@@ -771,6 +767,84 @@
         $('tondoFrase').style.setProperty('--fs', 'calc(var(--d) * ' + f + ')');
     }
 
+    // ---------------------------------------------------------------- l'attesa: l'anello gira, in basso il passo in corso
+    // L'anello sfumato gira finché la macchina lavora e frena quando arriva il risultato.
+    // Intanto il server dice in che passo è (/avanzamento/<chiave>) e il messaggio in basso lo racconta.
+    const MESSAGGI_PASSI = {
+        coda: 'Un attimo, sto finendo un’altra opinione…',
+        trascrizione: 'Sto trascrivendo la tua voce…',
+        concetti: 'Sto cercando i concetti chiave…',
+        articolo: 'Sto cercando l’articolo della Costituzione…',
+        nuovo_diritto: 'Sto scrivendo un nuovo diritto…'
+    };
+    const INTERVALLO_AVANZAMENTO_MS = 300;
+    let rotazioneAnello = null, elaborazione = null;
+
+    function giraAnello() {
+        if (riduci) return;
+        const anello = $('tondoAnello');
+        const trasformazione = getComputedStyle(anello).transform;
+        const matrice = new DOMMatrixReadOnly(trasformazione === 'none' ? undefined : trasformazione);
+        const angolo = Math.atan2(matrice.b, matrice.a) * 180 / Math.PI;
+        rotazioneAnello?.cancel();
+        rotazioneAnello = anello.animate([
+            { transform: 'rotate(' + angolo + 'deg)' },
+            { transform: 'rotate(' + (angolo + 360) + 'deg)' }
+        ], { duration: 3600, iterations: Infinity });
+    }
+    // dalla rotazione continua a fermo, con una breve frenata di 30°
+    async function frenaAnello() {
+        if (riduci || !rotazioneAnello) return;
+        const anello = $('tondoAnello');
+        const matrice = new DOMMatrixReadOnly(getComputedStyle(anello).transform);
+        const angolo = Math.atan2(matrice.b, matrice.a) * 180 / Math.PI;
+        rotazioneAnello.cancel();
+        rotazioneAnello = anello.animate([
+            { transform: 'rotate(' + angolo + 'deg)' },
+            { transform: 'rotate(' + (angolo + 30) + 'deg)' }
+        ], { duration: 600, easing: 'cubic-bezier(.32,.64,.5,1)', fill: 'forwards' });
+        await rotazioneAnello.finished.catch(() => {});
+    }
+    function fermaRotazioneAnello() {
+        rotazioneAnello?.cancel();
+        rotazioneAnello = null;
+    }
+
+    function scriviElaborazione(testo) {
+        const p = $('tondoElabora');
+        if (p.textContent === testo) return;
+        const s = document.createElement('span');   // un elemento nuovo: il messaggio entra di nuovo con la sua animazione
+        s.textContent = testo;
+        p.replaceChildren(s);
+    }
+    function chiaveAvanzamento() {
+        if (window.crypto?.randomUUID) return crypto.randomUUID();
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+    }
+    // messaggio: quello mostrato finché il server non dice il primo passo. Restituisce la chiave da mandare al server.
+    function avviaElaborazione(messaggio) {
+        chiudiElaborazione();
+        const e = { chiave: chiaveAvanzamento(), timer: 0 };
+        elaborazione = e;
+        scriviElaborazione(messaggio);
+        giraAnello();
+        const leggi = async () => {
+            if (elaborazione !== e) return;
+            try {
+                const res = await fetch('/avanzamento/' + e.chiave, { cache: 'no-store' });
+                const dati = res.ok ? await res.json() : null;
+                if (elaborazione === e && MESSAGGI_PASSI[dati?.passo]) scriviElaborazione(MESSAGGI_PASSI[dati.passo]);
+            } catch (err) {}
+            if (elaborazione === e) e.timer = setTimeout(leggi, INTERVALLO_AVANZAMENTO_MS);
+        };
+        e.timer = setTimeout(leggi, 150);
+        return e.chiave;
+    }
+    function chiudiElaborazione() {
+        if (elaborazione) clearTimeout(elaborazione.timer);
+        elaborazione = null;
+    }
+
     function scriviAnello(etichetta, testo, provvisorio) {
         $('anelloEtichetta').textContent = etichetta || '';
         const p = $('anelloTesto');
@@ -819,6 +893,8 @@
 
     function avvisa(messaggio) {
         impostaFase('avviso');
+        chiudiElaborazione();
+        fermaRotazioneAnello();
         $('tondo').classList.remove('anello-attivo');
         $('anello').classList.remove('gira');
         scriviAnello(String(messaggio).toUpperCase(), '');
@@ -872,9 +948,10 @@
     function fermaAscolto() {
         durataAscolto = (performance.now() - inizioAscolto) / 1000;
         impostaFase('trascrizione');
-        $('tondo').classList.add('anello-attivo');      // la persona ha finito di parlare: parte l'anello
+        $('tondo').classList.add('anello-attivo');      // la persona ha finito di parlare: l'anello compare e gira
         $('anello').classList.add('gira');
         scriviAnello('TRASCRIVO', testoLive.trim());
+        avviaElaborazione(MESSAGGI_PASSI.trascrizione);
         chiudiMicrofono();
     }
     function annullaAscolto() {
@@ -940,11 +1017,15 @@
         const fd = new FormData();
         fd.append('audio', audio, 'audio.webm');
         fd.append('live_fallback', testoLive.trim());
+        const intestazioni = elaborazione ? { 'X-Avanzamento': elaborazione.chiave } : {};
         try {
-            const res = await fetch('/trascrivi', { method: 'POST', body: fd });
+            const res = await fetch('/trascrivi', { method: 'POST', body: fd, headers: intestazioni });
             const dati = await res.json();
             if (fase !== 'trascrizione') return;                     // nel frattempo si è tornati indietro
             if (res.ok && dati.testo) {
+                chiudiElaborazione();
+                await frenaAnello();
+                if (fase !== 'trascrizione') return;
                 testoDaConfermare = String(dati.testo);
                 impostaFase('conferma');
                 $('anello').classList.remove('gira');
@@ -970,63 +1051,47 @@
         p.style.setProperty('--fs', dimensionePerLunghezza(testo, [[160, '26px'], [280, '22px'], [450, '18px'], [99999, '15px']]));
     }
 
-    function animaAnelloConferma(gradi, opzioni) {
-        const anello = $('tondoAnello');
-        const trasformazione = getComputedStyle(anello).transform;
-        const matrice = new DOMMatrixReadOnly(trasformazione === 'none' ? undefined : trasformazione);
-        const angolo = Math.atan2(matrice.b, matrice.a) * 180 / Math.PI;
-        annullaRotazioneConferma();
-        rotazioneConferma = anello.animate([
-            { transform: 'rotate(' + angolo + 'deg)' },
-            { transform: 'rotate(' + (angolo + gradi) + 'deg)' }
-        ], opzioni);
-        return rotazioneConferma;
-    }
-    async function fermaAnelloConferma() {
-        if (riduci) return;
-        const frenata = animaAnelloConferma(30, {
-            duration: 600, easing: 'cubic-bezier(.32,.64,.5,1)', fill: 'forwards'
-        });
-        await frenata.finished.catch(() => {});
-    }
-
     async function confermaInvio() {
         if (fase !== 'conferma' || !testoDaConfermare) return;
         const testo = testoDaConfermare;
         const mio = ++sequenza;
         attesa = { testo, celle: [] };
         impostaFase('analisi');
-        if (!riduci) animaAnelloConferma(360, { duration: 3600, iterations: Infinity });
-        $('tondoStato').textContent = 'STO INTERPRETANDO LA TUA OPINIONE…';
+        const chiave = avviaElaborazione('Sto elaborando il tuo pensiero…');
         $('letturaEtichetta').textContent = 'STO INTERPRETANDO LA TUA OPINIONE';
         scriviLettura(testo, null);
         try {
-            const res = await fetch('/analizza', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ testo: testo }) });
+            const res = await fetch('/analizza', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Avanzamento': chiave },
+                body: JSON.stringify({ testo: testo })
+            });
             const dati = await res.json();
             if (mio !== sequenza) return;
             if (res.ok) {
                 testoDaConfermare = null;
                 if (attesa) attesa.testo = dati.testo;
                 const turnoPronto = leggiTurno();
-                await fermaAnelloConferma();
+                chiudiElaborazione();
+                await frenaAnello();
                 if (!riduci) await pausa(90);
                 if (mio !== sequenza) return;
                 mostraConcetti(dati, mio, turnoPronto);
             } else if (res.status === 503) {
-                await fermaAnelloConferma();
+                chiudiElaborazione();
+                await frenaAnello();
                 if (mio !== sequenza) return;
                 attesa = null;
                 impostaFase('conferma');
                 scriviAnello('ANALISI NON DISPONIBILE ORA — RIPROVA TRA POCO', testo);
             } else {
-                annullaRotazioneConferma();
                 attesa = null;
                 testoDaConfermare = null;
                 avvisa((dati && dati.errore) || 'Questa opinione non può essere inserita.');
             }
         } catch (e) {
             if (mio !== sequenza) return;
-            await fermaAnelloConferma();
+            chiudiElaborazione();
+            await frenaAnello();
             if (mio !== sequenza) return;
             attesa = null;
             impostaFase('conferma');
@@ -1083,11 +1148,23 @@
             if (!destinazioni.has(codice)) destinazioni.set(codice, []);
         }
         preparaSpicchi({ nuovi: destinazioni.keys() });
+        // il grafico compare già ravvicinato sulla barra che riceve l'opinione...
+        const primo = spicchi.voci.find((v) => destinazioni.has(v.codice) && v.opinioni < v.n);
+        if (primo) muoviVista(inquadratura(primo, primo.opinioni + 1), 0);
         $('tondo').classList.add('diviso', 'grafico-grande');
         if (!riduci) await finisciAnimazioni($('tondoGrafico').getAnimations());
         if (!vivo()) return;
-        await alimentaSpicchi(destinazioni, vivo);
+        await alimentaSpicchi(destinazioni, vivo, true);
         if (!vivo()) return;
+        // ...poi si allontana piano fino alla panoramica, con le opinioni di tutti
+        if (primo && !riduci) {
+            await pausa(SP_SOSTA_RAVVICINATA_MS);
+            if (!vivo()) return;
+            await muoviVista('none', SP_ALLONTANA_MS, 'cubic-bezier(.55, 0, .2, 1)');
+            if (!vivo()) return;
+            await pausa(500);
+            if (!vivo()) return;
+        }
         rilasciaOpinioneInAttesa();
         const conteggi = conteggiGrafico();
         const mantieniGrafico = turnoStato.stato === 'aperto' && conteggi.size === spicchi.voci.length
@@ -1096,11 +1173,20 @@
         controllaNuoviDati(true);
     }
 
-    // ---------------------------------------------------------------- la classifica circolare a spicchi
-    // uno spicchio per ogni articolo discusso nel turno di 15 minuti, in ordine di classifica dall'alto in senso orario;
-    // Ogni opinione aggiunge una fascia concentrica di uguale spessore, dal centro verso l'esterno.
+    // ---------------------------------------------------------------- il grafico a barre circolare, diviso nei 5 gruppi
+    // Tutti gli articoli 1-54 sono sempre al loro posto, in ordine, raccolti nei gruppi della Costituzione (MACRO):
+    // una barra per articolo, che cresce dalla base verso l'esterno di un tassello per ogni opinione del turno.
+    // Tra i gruppi c'è uno spazio; in alto uno più largo, con la scala. I nuovi diritti ("51-bis") seguono il loro articolo.
     const SVGNS = 'http://www.w3.org/2000/svg';
-    const SP = { r0: 23, r1: 100, etichetta: 70 };
+    // raggi, nelle unità del viewBox (il tondo va da -100 a 100): base delle barre, lunghezza massima delle barre,
+    // titolo del gruppo; l'arco del gruppo sta appena sotto la base, l'etichetta dell'articolo subito dopo la barra
+    const SP = { r0: 28, r1: 64, titolo: 89.5 };
+    const SP_VUOTO_ALTO = 4, SP_VUOTO_GRUPPI = 1.5;   // spazi, in larghezze di barra
+    const SP_SUFFISSI = ['bis', 'ter', 'quater', 'quinquies', 'sexies', 'septies', 'octies', 'novies', 'decies'];
+    // l'aggiunta di un'opinione si vede da vicino: ingrandimento, punto del tondo dove sta la barra (sotto la frase),
+    // quanto resta ravvicinata dopo l'ultimo blocchetto, durata dello spostamento tra due barre e dell'allontanamento
+    const SP_ZOOM = 2.6, SP_ZOOM_Y = 34;
+    const SP_SOSTA_RAVVICINATA_MS = 650, SP_PASSA_MS = 900, SP_ALLONTANA_MS = 2200;
     let spicchi = null;
     const opinioniProva = new Map();
     let numeroTurnoProva = null, sorteggioProva = null;
@@ -1149,20 +1235,64 @@
         for (const [codice, n] of opinioniProva) conteggi.set(codice, (conteggi.get(codice) || 0) + n);
         return conteggi;
     }
+    // i gruppi con i loro posti: gli articoli del gruppo, più i nuovi diritti dopo il loro articolo affine
+    function postiGrafico(conteggi) {
+        const gruppiGrafico = MACRO.map((g) => ({ ...g, codici: [] }));
+        const gruppoDi = (numero) => gruppiGrafico.find((g) => numero >= g.da && numero <= g.a) || gruppiGrafico[gruppiGrafico.length - 1];
+        for (const g of gruppiGrafico) for (let n = g.da; n <= g.a; n++) g.codici.push(String(n));
+        const ordine = (codice) => {
+            const [numero, suffisso] = String(codice).split('-');
+            return parseInt(numero, 10) * 100 + (suffisso ? SP_SUFFISSI.indexOf(suffisso) + 1 || 99 : 0);
+        };
+        for (const codice of conteggi.keys()) {
+            const numero = parseInt(codice, 10);
+            if (!Number.isFinite(numero)) continue;
+            const g = gruppoDi(numero);
+            if (!g.codici.includes(codice)) g.codici.push(codice);
+        }
+        for (const g of gruppiGrafico) g.codici.sort((x, y) => ordine(x) - ordine(y));
+        return gruppiGrafico;
+    }
+    function pathArco(r, a0, a1) {
+        const [x0, y0] = polare(r, a0), [x1, y1] = polare(r, a1);
+        const verso = a1 > a0 ? 1 : 0;
+        return 'M' + x0.toFixed(3) + ' ' + y0.toFixed(3) + 'A' + r + ' ' + r + ' 0 ' + (Math.abs(a1 - a0) > Math.PI ? 1 : 0)
+            + ' ' + verso + ' ' + x1.toFixed(3) + ' ' + y1.toFixed(3);
+    }
+    // testo disposto lungo il raggio, che si legge sempre da sinistra a destra
+    function radiale(el, r, a) {
+        const [x, y] = polare(r, a);
+        const gradi = a * 180 / Math.PI, sinistra = a > Math.PI;
+        el.setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') rotate(' + (sinistra ? gradi + 90 : gradi - 90).toFixed(2) + ')');
+        el.setAttribute('text-anchor', sinistra ? 'end' : 'start');
+    }
+    // l'etichetta subito dopo la cima della barra: "Art. 32 · 2", con il numero di opinioni
+    function posizionaConteggio(v) {
+        v.conteggio.textContent = ' · ' + v.opinioni;
+        radiale(v.testo, spicchi.raggioBanda(v.opinioni) + 1.6, v.am);
+    }
+    // una scala leggibile: da 2 a 4 tacche
+    function tacche(massimo) {
+        const passo = [1, 2, 5, 10, 20, 50, 100].find((p) => massimo / p <= 4) || Math.ceil(massimo / 4);
+        const elenco = [];
+        for (let t = passo; t <= massimo; t += passo) elenco.push(t);
+        return elenco;
+    }
     // Gli articoli toccati dall'opinione partono con un tassello in meno, che entra con l'animazione.
     function preparaSpicchi(opz = {}, conteggi = conteggiGrafico()) {
         const svg = $('tondoGrafico');
         const scena = document.createDocumentFragment();
         const nuovi = new Set(opz.nuovi);
-        const voci = Array.from(conteggi, ([codice, n]) => ({ codice, n, vince: codice === opz.vince }));
-        voci.sort((a, b) => b.n - a.n || parseInt(a.codice, 10) - parseInt(b.codice, 10));
-        const n = voci.length;
-        const apertura = 2 * Math.PI / Math.max(1, n);
-        const massimo = Math.max(1, ...voci.map((v) => v.n));
-        const spessore = (SP.r1 - SP.r0) / Math.max(13, massimo);
+        const gruppiGrafico = postiGrafico(conteggi);
+        const posti = gruppiGrafico.reduce((somma, g) => somma + g.codici.length, 0);
+        const unita = 2 * Math.PI / (posti + SP_VUOTO_ALTO + SP_VUOTO_GRUPPI * (gruppiGrafico.length - 1));
+        const margine = unita * .13;
+        const massimo = Math.max(6, ...conteggi.values());
+        const spessore = (SP.r1 - SP.r0) / massimo;
         const raggioBanda = (k) => Math.min(SP.r1, SP.r0 + k * spessore);
-        spicchi = { voci, raggioBanda };
-        svg.style.setProperty('--tratto-banda', Math.min(.45, spessore * .15));
+        const tutte = [];
+        spicchi = { voci: [], tutte, raggioBanda, spessore };
+        svg.style.setProperty('--tratto-banda', Math.min(.3, spessore * .06));
         const defs = svgEl('defs', {}, scena);
         function gradiente(id, luce, mezzotono, ombra) {
             const g = svgEl('radialGradient', { id, gradientUnits: 'userSpaceOnUse', cx: -43, cy: -51, r: 166 }, defs);
@@ -1170,70 +1300,136 @@
             svgEl('stop', { offset: .54, 'stop-color': mezzotono }, g);
             svgEl('stop', { offset: 1, 'stop-color': ombra }, g);
         }
-        gradiente('sp-toni-traccia', '#faf7fc', '#eeebf5', '#d9d3eb');
         gradiente('sp-toni-bande', '#f5d4ec', '#cab9ec', '#a19ce4');
         gradiente('sp-toni-accoglienza', '#fff0f6', '#f9d5eb', '#eeb2dd');
-        const spazio = n > 1 ? Math.min(.75, SP.r0 * Math.sin(apertura / 2) * .25) : 0;
-        const scalaEtichetta = Math.min(1, 2 * Math.PI * SP.etichetta / Math.max(1, n) / 24);
-        voci.forEach((v, i) => {
-            v.a0 = apertura * i;
-            v.a1 = v.a0 + apertura;
-            v.am = n === 1 ? 0 : (v.a0 + v.a1) / 2;
-            v.g = svgEl('g', { class: 'spicchio' + (v.vince ? ' vince' : '') }, scena);
-            const d = pathSettore(SP.r0, SP.r1, v.a0, v.a1, spazio, 9);
-            svgEl('path', { class: 'sp-traccia', d, 'fill-rule': 'evenodd' }, v.g);
-            const bordo = svgEl('clipPath', { id: 'sp-bordo-' + i }, defs);
-            svgEl('path', { d, 'clip-rule': 'evenodd' }, bordo);
-            v.bande = svgEl('g', { 'clip-path': 'url(#sp-bordo-' + i + ')' }, v.g);
-            v.mostrate = 0;
-            v.opinioni = nuovi.has(v.codice) ? Math.max(0, v.n - 1) : v.n;
-            disegnaBande(v, false);
-            v.accoglienza = svgEl('path', { class: 'sp-accoglienza', d, 'fill-rule': 'evenodd' }, v.g);
-            const [lx, ly] = polare(SP.etichetta, v.am);
-            v.etichetta = svgEl('g', { class: 'sp-etichetta', transform: 'translate(' + lx.toFixed(2) + ' ' + ly.toFixed(2) + ') scale(' + scalaEtichetta + ')' }, v.g);
-            v.conteggio = svgEl('text', { class: 'sp-conteggio', y: -1.5 }, v.etichetta);
-            v.conteggio.textContent = v.opinioni;
-            svgEl('text', { class: 'sp-articolo', y: 6 }, v.etichetta).textContent = 'Art. ' + v.codice;
+        // la cornice: griglia della scala, arco e titolo di ogni gruppo, tacche nello spazio in alto
+        const cornice = svgEl('g', { class: 'sp-etichetta sp-cornice' }, scena);
+        const griglia = svgEl('g', { class: 'sp-griglia' }, cornice);
+        const scala = tacche(massimo);
+        let cursore = unita * SP_VUOTO_ALTO / 2;
+        gruppiGrafico.forEach((g, i) => {
+            g.a0 = cursore;
+            for (const codice of g.codici) {
+                const n = conteggi.get(codice) || 0;
+                const v = { codice, n, vince: codice === opz.vince, a0: cursore, a1: cursore + unita, am: cursore + unita / 2 };
+                v.b0 = v.a0 + margine;
+                v.b1 = v.a1 - margine;
+                tutte.push(v);
+                cursore += unita;
+            }
+            g.a1 = cursore;
+            cursore += unita * SP_VUOTO_GRUPPI;
+            for (const t of scala) svgEl('path', { d: pathArco(raggioBanda(t), g.a0, g.a1) }, griglia);
+            svgEl('path', { class: 'sp-gruppo-arco', d: pathArco(SP.r0 - 2.4, g.a0 + margine, g.a1 - margine) }, cornice);
+            // in basso il titolo segue l'arco al contrario, per restare dritto
+            const sotto = (g.a0 + g.a1) / 2 > Math.PI / 2 && (g.a0 + g.a1) / 2 < 3 * Math.PI / 2;
+            const id = 'sp-titolo-' + i;
+            svgEl('path', { id, d: sotto ? pathArco(SP.titolo + 2.4, g.a1 + unita, g.a0 - unita) : pathArco(SP.titolo, g.a0 - unita, g.a1 + unita) }, defs);
+            const titolo = svgEl('text', { class: 'sp-gruppo-titolo' }, cornice);
+            const percorso = svgEl('textPath', { href: '#' + id, startOffset: '50%' }, titolo);
+            percorso.textContent = g.nome.toUpperCase();
         });
-        const vincitore = voci.find((v) => v.vince);
+        scala.forEach((t) => {
+            const tacca = svgEl('text', { class: 'sp-scala', x: 0, y: -raggioBanda(t), 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, cornice);
+            tacca.textContent = t;
+        });
+        // gli articoli senza opinioni non si disegnano: il loro posto resta vuoto finché non arriva la prima
+        for (const v of tutte) {
+            if (!v.n) continue;
+            v.opinioni = nuovi.has(v.codice) ? Math.max(0, v.n - 1) : v.n;
+            v.g = svgEl('g', { class: 'spicchio' + (v.vince ? ' vince' : '') + (v.opinioni ? '' : ' sp-vuoto') }, scena);
+            v.bande = svgEl('g', {}, v.g);
+            v.mostrate = 0;
+            disegnaBande(v, false);
+            v.accoglienza = svgEl('path', { class: 'sp-accoglienza', d: formaBarra(v) }, v.g);
+            v.contorno = svgEl('path', { class: 'sp-contorno', d: formaBarra(v) }, v.g);
+            v.etichetta = svgEl('g', { class: 'sp-etichetta' }, v.g);
+            v.testo = svgEl('text', { class: 'sp-articolo', 'dominant-baseline': 'middle' }, v.etichetta);
+            v.testo.textContent = 'Art. ' + v.codice;
+            v.conteggio = svgEl('tspan', { class: 'sp-conteggio' }, v.testo);
+            posizionaConteggio(v);
+            spicchi.voci.push(v);
+        }
+        const vincitore = tutte.find((v) => v.vince);
         if (vincitore) {
             scena.appendChild(vincitore.g);
             vincitore.g.classList.toggle('si-allarga', !!opz.anima);
         }
+        svg.classList.remove('ravvicinata');
         svg.classList.toggle('con-vincitore', !!vincitore);
         svg.classList.toggle('anima-selezione', !!vincitore && !!opz.anima);
         const c = svgEl('g', { class: 'sp-centro' }, scena);
         spicchi.tempo = svgEl('text', { class: 'tempo', x: 0, y: -1.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, c);
         spicchi.sotto = svgEl('text', { class: 'sotto', x: 0, y: 8.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, c);
-        svg.replaceChildren(scena);
+        // tutta la scena sta in un gruppo che si può ingrandire e spostare (muoviVista)
+        const vista = svgEl('g', { class: 'sp-vista' });
+        vista.appendChild(scena);
+        spicchi.vista = vista;
+        svg.replaceChildren(vista);
         aggiornaTimer();
     }
+    // l'inquadratura ravvicinata sulla cima della barra (dopo k blocchetti), portata appena sotto la frase
+    function inquadratura(v, k) {
+        const [x, y] = polare(spicchi.raggioBanda(k) + 3, v.am);
+        return 'translate(0px, ' + SP_ZOOM_Y + 'px) scale(' + SP_ZOOM + ') translate(' + (-x).toFixed(2) + 'px, ' + (-y).toFixed(2) + 'px)';
+    }
+    // porta la vista a una trasformazione ('none' = il grafico intero), con un movimento fluido
+    function muoviVista(verso, durata, curva = 'cubic-bezier(.45, 0, .25, 1)') {
+        const vista = spicchi?.vista;
+        if (!vista) return Promise.resolve();
+        const da = getComputedStyle(vista).transform;
+        vista.getAnimations().forEach((a) => a.cancel());
+        vista.style.transform = verso === 'none' ? '' : verso;
+        $('tondoGrafico').classList.toggle('ravvicinata', verso !== 'none');   // da vicino il timer al centro si nasconde
+        if (riduci || !durata) return Promise.resolve();
+        return vista.animate([{ transform: da }, { transform: verso }], { duration: durata, easing: curva }).finished.catch(() => {});
+    }
+    // la sagoma dell'intera barra, dalla base all'ultimo blocchetto
+    function formaBarra(v) {
+        return pathSettore(SP.r0, spicchi.raggioBanda(v.opinioni), v.b0, v.b1);
+    }
+    // un blocchetto per opinione, impilati dalla base verso l'esterno. Ogni blocchetto sa da dove entra:
+    // scorre lungo il raggio dalla cima della barra precedente (--entra-x, --entra-y, in unità del grafico)
     function disegnaBande(v, nuova) {
         const raggio = spicchi.raggioBanda;
+        const [ux, uy] = polare(spicchi.spessore * .9, v.am);
         while (v.mostrate < v.opinioni) {
             const k = v.mostrate++;
-            svgEl('path', {
+            const blocco = svgEl('path', {
                 class: 'sp-banda' + (nuova ? ' nuova' : ''),
-                d: pathSettore(raggio(k), raggio(k + 1), v.a0, v.a1),
-                'fill-rule': 'evenodd'
+                d: pathSettore(raggio(k), raggio(k + 1), v.b0, v.b1)
             }, v.bande);
+            blocco.style.setProperty('--entra-x', (-ux).toFixed(3) + 'px');
+            blocco.style.setProperty('--entra-y', (-uy).toFixed(3) + 'px');
         }
     }
-    async function alimentaSpicchi(destinazioni, vivo) {
+    async function alimentaSpicchi(destinazioni, vivo, ravvicinata = false) {
         const voci = new Map(spicchi?.voci.map((v) => [v.codice, v]));
+        let primo = true;
         for (const [codice, parole] of destinazioni) {
             if (!vivo()) return;
             const v = voci.get(codice);
-            if (v && v.opinioni < v.n) await alimentaSpicchio(v, parole);
-            else parole.forEach((parola) => { parola.style.opacity = '0'; });
+            if (v && v.opinioni < v.n) {
+                if (ravvicinata && !primo && !riduci) {
+                    await muoviVista(inquadratura(v, v.opinioni + 1), SP_PASSA_MS);
+                    if (!vivo()) return;
+                }
+                primo = false;
+                await alimentaSpicchio(v, parole);
+            } else parole.forEach((parola) => { parola.style.opacity = '0'; });
         }
     }
 
-    // Lo spicchio si accende e riceve un tassello mentre svaniscono i suoi concetti.
+    // La barra si accende e cresce di un blocchetto mentre svaniscono i suoi concetti;
+    // se è la prima opinione sull'articolo, la barra e il suo numero compaiono adesso.
     async function alimentaSpicchio(v, parole) {
         v.g.classList.add('bersaglio');
+        v.g.classList.remove('sp-vuoto');
         v.opinioni++;
         disegnaBande(v, false);
+        v.accoglienza.setAttribute('d', formaBarra(v));
+        v.contorno.setAttribute('d', formaBarra(v));
+        posizionaConteggio(v);   // l'etichetta va subito in cima alla barra nuova, con il conteggio aggiornato
         if (riduci) {
             parole.forEach((parola) => { parola.style.opacity = '0'; });
         } else {
@@ -1241,15 +1437,16 @@
             const luce = v.accoglienza.animate([
                 { opacity: 0 }, { opacity: .64, offset: .43 }, { opacity: 0 },
             ], tempo);
-            const tassello = v.bande.lastElementChild.animate([
-                { opacity: 0 }, { opacity: 0, offset: .12 }, { opacity: 1 },
+            const blocco = v.bande.lastElementChild;
+            const entra = 'translate(' + blocco.style.getPropertyValue('--entra-x') + ', ' + blocco.style.getPropertyValue('--entra-y') + ')';
+            const tassello = blocco.animate([
+                { opacity: 0, transform: entra }, { opacity: 0, transform: entra, offset: .12 }, { opacity: 1, transform: 'none' },
             ], tempo);
             const dissolvenze = parole.map((parola) => parola.animate([
                 { opacity: 1 }, { opacity: 1, offset: .16 }, { opacity: 0 },
             ], { ...tempo, fill: 'forwards' }));
             await finisciAnimazioni([luce, tassello, ...dissolvenze]);
         }
-        v.conteggio.textContent = v.opinioni;
         v.g.classList.remove('bersaglio');
     }
 
@@ -1311,9 +1508,19 @@
         const codice = codici[Math.floor(Math.random() * codici.length)];
         opinioniProva.set(codice, (opinioniProva.get(codice) || 0) + 1);
         mostraRiposo();
-        spicchi.voci.find((v) => v.codice === codice).bande.lastElementChild.classList.add('nuova');
+        const voce = spicchi.voci.find((v) => v.codice === codice);
+        voce.bande.lastElementChild.classList.add('nuova');
+        ravvicinaAnteprima(voce);
         const totale = Array.from(opinioniProva.values()).reduce((somma, n) => somma + n, 0);
         $('statoOpinioniProva').textContent = 'Anteprima · ' + totale + (totale === 1 ? ' opinione di prova' : ' opinioni di prova');
+    }
+    // il blocchetto di prova entra da vicino, poi la vista torna al grafico intero
+    async function ravvicinaAnteprima(v) {
+        if (riduci) return;
+        const vista = spicchi.vista;
+        muoviVista(inquadratura(v, v.opinioni), 0);
+        await pausa(1050 + SP_SOSTA_RAVVICINATA_MS);
+        if (spicchi?.vista === vista) muoviVista('none', SP_ALLONTANA_MS, 'cubic-bezier(.55, 0, .2, 1)');
     }
     function scegliVincitoreProva(conteggi) {
         const massimo = Math.max(...conteggi.values());
@@ -1329,15 +1536,50 @@
         return sorteggioProva.codice;
     }
     let decisioneMostrata = '', flussoOpinioni = null;
+    // che tipo di modifica è, detto in breve sopra il testo
+    function tipoModifica(proposta) {
+        const c = proposta.confronto;
+        if (proposta.nuovo_diritto || !c) return proposta.nuovo_diritto ? 'Nuovo articolo' : 'Testo proposto';
+        if (c.rimosso) {
+            const comma = (c.prefisso === '' || /\n\n$/.test(c.prefisso)) && (!c.suffisso || /^\n\n/.test(c.suffisso));
+            return comma ? 'Comma sostituito' : 'Parole sostituite';
+        }
+        if (c.prefisso === undefined) return 'Comma aggiunto in fine';
+        if (!/\n\n$/.test(c.prefisso)) return 'Parole aggiunte';
+        return c.suffisso ? 'Comma aggiunto' : 'Comma aggiunto in fine';
+    }
+    // L'articolo con la modifica: il testo che resta è più tenue, il testo nuovo è evidenziato con il tratto rosa,
+    // il testo tolto è barrato subito prima di quello nuovo.
     function mostraTestoFinale(proposta) {
         const confronto = proposta.confronto;
-        const aggiunta = document.createElement('strong');
-        aggiunta.textContent = proposta.testo.trim();
+        const parte = (tag, classe, testo) => {
+            const e = document.createElement(tag);
+            e.className = classe;
+            e.textContent = testo;
+            return e;
+        };
+        const aggiunta = parte('ins', 'dec-aggiunto', proposta.testo.trim());
         const prima = confronto?.prefisso ?? (confronto?.prima ? confronto.prima + '\n\n' : '');
         const dopo = confronto?.suffisso || '';
         const spazioPrima = !confronto?.rimosso && prima && !/\s$/.test(prima) && !/^[.,;:!?]/.test(aggiunta.textContent) ? ' ' : '';
         const spazioDopo = !confronto?.rimosso && dopo && !/^[\s.,;:!?]/.test(dopo) ? ' ' : '';
-        $('decTestoFinale').replaceChildren(prima + spazioPrima, aggiunta, spazioDopo + dopo);
+        const nodi = [];
+        if (prima) nodi.push(parte('span', 'dec-invariato', prima + spazioPrima));
+        if (confronto?.rimosso) nodi.push(parte('del', 'dec-tolto', confronto.rimosso), ' ');
+        nodi.push(aggiunta);
+        if (dopo) nodi.push(parte('span', 'dec-invariato', spazioDopo + dopo));
+        $('decTestoFinale').replaceChildren(...nodi);
+        $('decIntervento').textContent = tipoModifica(proposta);
+        $('decLegenda').classList.toggle('con-tolto', !!confronto?.rimosso);
+        $('decLegenda').hidden = !prima && !dopo && !confronto?.rimosso;   // un articolo tutto nuovo non ha bisogno di legenda
+    }
+    // il testo dell'articolo scorre da solo fino alla modifica
+    function portaAllaModifica() {
+        const contenitore = $('decRisultatoTesto'), aggiunta = $('decTestoFinale').querySelector('.dec-aggiunto');
+        if (!aggiunta || contenitore.scrollHeight <= contenitore.clientHeight) return;
+        const c = contenitore.getBoundingClientRect(), a = aggiunta.getBoundingClientRect();
+        const alto = contenitore.scrollTop + a.top - c.top - (contenitore.clientHeight - Math.min(a.height, contenitore.clientHeight)) / 2;
+        contenitore.scrollTo({ top: Math.max(0, alto), behavior: riduci ? 'auto' : 'smooth' });
     }
     async function caricaOpinioniDecisione(chiave, numero, codice, nProva, scenaPronta) {
         const stato = $('decVociStato'), lista = $('decOpinioni');
@@ -1585,7 +1827,10 @@
         entrante.hidden = false;
         entrante.inert = false;
         uscente.inert = true;
-        if (provvedimento) $('decRisultatoTesto').scrollTop = 0;
+        if (provvedimento) {
+            $('decRisultatoTesto').scrollTop = 0;
+            setTimeout(portaAllaModifica, riduci ? 0 : 900);   // dopo l'ingresso, mentre il tratto rosa si disegna
+        }
         $(provvedimento ? 'btnOpinioniTurno' : 'btnVediProvvedimento').focus({ preventScroll: true });
         if (riduci) {
             uscente.hidden = true;

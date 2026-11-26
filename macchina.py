@@ -5,6 +5,8 @@ os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
 import re
 import av
+import contextlib
+import contextvars
 import socket
 import json
 import math
@@ -152,6 +154,42 @@ PAROLE_ATTESE = ("stipendi salario precariato disoccupazione affitti mutuo bolle
                  "clima trasporti treni autobus ritardo carceri processi referendum cittadinanza disabilità")
 LUNGHEZZA_MAX_TESTO = 1500   # caratteri: un'opinione confermata più lunga di così viene tagliata
 trascrizione_lock = threading.Lock()   # una trascrizione alla volta: con due invii insieme il secondo aspetta
+
+# ==============================================================================
+# AVANZAMENTO: in che passo è il lavoro di una richiesta, per il messaggio che il tondo mostra durante l'attesa.
+# Il browser manda una chiave (intestazione X-Avanzamento) e intanto legge /avanzamento/<chiave>.
+# Passi: "coda" (un'altra trascrizione in corso), "trascrizione"; poi "concetti", "articolo", "nuovo_diritto".
+# ==============================================================================
+CHIAVE_AVANZAMENTO = re.compile(r"[A-Za-z0-9-]{8,64}")
+_avanzamenti = {}
+_avanzamenti_lock = threading.Lock()
+_avanzamento_corrente = contextvars.ContextVar("avanzamento", default=None)
+
+@contextlib.contextmanager
+def avanzamento_richiesta():
+    """Registra il passo della richiesta in corso, se il browser ha mandato una chiave valida."""
+    chiave = request.headers.get("X-Avanzamento", "")
+    if not CHIAVE_AVANZAMENTO.fullmatch(chiave):
+        yield
+        return
+    voce = {"passo": None, "finito": False, "aggiornato": time.time()}
+    with _avanzamenti_lock:
+        limite = time.time() - 120
+        for vecchia in [k for k, v in _avanzamenti.items() if v["aggiornato"] < limite]:
+            del _avanzamenti[vecchia]
+        _avanzamenti[chiave] = voce
+    segnaposto = _avanzamento_corrente.set(voce)
+    try:
+        yield
+    finally:
+        voce.update(finito=True, aggiornato=time.time())
+        _avanzamento_corrente.reset(segnaposto)
+
+def segna_passo(nome):
+    """Per le funzioni di analisi: fuori da una richiesta con avanzamento (valuta.py, SIMULA) non fa nulla."""
+    voce = _avanzamento_corrente.get()
+    if voce is not None:
+        voce.update(passo=nome, aggiornato=time.time())
 
 print("==================================================")
 print(f"Avvio di Whisper (modello {WHISPER_MODELLO}, {WHISPER_CORE} core)...")
@@ -957,9 +995,11 @@ def analizza_testo(testo_grezzo):
     print(f"\n--- Analisi Costituzionale LLM in corso per: '{testo_grezzo}' ---")
 
     # prima i concetti: le loro etichette ("stipendi bassi") aiutano a trovare gli articoli candidati
+    segna_passo("concetti")
     concetti, etichette, materie, offensivo = estrai_concetti(testo_grezzo, con_materie=True)
     if offensivo:
         raise OpinioneRifiutata()
+    segna_passo("articolo")
     alternativa = None
     per_materia = {}
     for i, materia in enumerate(materie):
@@ -977,6 +1017,7 @@ def analizza_testo(testo_grezzo):
             articolo, titolo, affine = f"Art. {numero}", ARTICOLI[numero]["titolo"], None
         else:
             parole = [concetti[i] for i in indici] if len(gruppi) > 1 else None
+            segna_passo("nuovo_diritto")
             articolo, titolo, affine = proponi_nuovo_diritto(testo_grezzo, esistenti, parole)
         assegnazioni.append({"articolo": articolo, "titolo_articolo": titolo, "tema": ARTICOLI[numero or affine]["area"],
                              "nuovo_diritto": not numero, "affine": affine, "indici_concetti": indici})
@@ -1337,8 +1378,11 @@ def trascrivi_audio(file_audio, live_fallback=""):
     os.close(descrittore)
     try:
         file_audio.save(percorso_temp)
+        if trascrizione_lock.locked():
+            segna_passo("coda")
         # il lavoro vero avviene mentre si leggono i segmenti: anche la lettura sta dentro il lucchetto
         with trascrizione_lock:
+            segna_passo("trascrizione")
             segments, _ = model.transcribe(
                 percorso_temp, language="it", vad_filter=True, beam_size=5,
                 initial_prompt=CONTESTO_TRASCRIZIONE,
@@ -1379,7 +1423,8 @@ def trascrivi():
     file_audio = request.files.get("audio")
     if file_audio is None:
         return risposta_errore("Nessun audio ricevuto.", 400)
-    testo, errore = trascrivi_audio(file_audio, request.form.get("live_fallback", "").strip()[:600])
+    with avanzamento_richiesta():
+        testo, errore = trascrivi_audio(file_audio, request.form.get("live_fallback", "").strip()[:600])
     if errore:
         return errore
     print(f"\nTrascrizione da confermare: '{testo}'")
@@ -1393,7 +1438,8 @@ def analizza():
         testo = re.sub(r"\s+", " ", str(dati.get("testo") or "")).strip()[:LUNGHEZZA_MAX_TESTO]
         if not testo:
             return risposta_errore("Nessun testo da analizzare.", 400)
-        return analizza_e_archivia(testo)
+        with avanzamento_richiesta():
+            return analizza_e_archivia(testo)
     file_audio = request.files.get("audio")
     if file_audio is None:
         return risposta_errore("Nessun audio ricevuto.", 400)
@@ -1401,6 +1447,17 @@ def analizza():
     if errore:
         return errore
     return analizza_e_archivia(testo)
+
+@app.route("/avanzamento/<chiave>")
+def get_avanzamento(chiave):
+    """In che passo è la trascrizione o l'analisi avviata con questa chiave."""
+    with _avanzamenti_lock:
+        voce = _avanzamenti.get(chiave)
+    if voce is None:
+        return risposta_errore("Nessun lavoro in corso con questa chiave.", 404)
+    risposta = jsonify({"passo": voce["passo"], "finito": voce["finito"]})
+    risposta.headers["Cache-Control"] = "no-store"
+    return risposta
 
 @app.route("/test_td", methods=["POST"])
 @solo_locale
