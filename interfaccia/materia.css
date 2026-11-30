@@ -999,7 +999,41 @@ body[data-fase="trascrizione"] .tondo-elabora, body[data-fase="analisi"] .tondo-
     transition: opacity .5s ease-out;
 }
 body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase { opacity: 0; }
-.tondo-frase .contesto-concetti { transition: opacity .7s var(--curva-tondo); }
+/* Quando i concetti chiave si accendono (.concetti-accesi) il resto della frase si sfoca leggermente, così l'occhio
+   va ai concetti. La sfocatura sta in una copia della frase sovrapposta (.tondo-frase-sfocata, creata da
+   preparaFraseSfocata): ha i concetti invisibili ed è sfocata una volta sola, su un livello suo. L'animazione è solo
+   un passaggio di opacità tra la frase nitida e la copia, così resta fluida.
+   --sfocatura-contesto regola quanto: .08em è circa 2 px con il testo alla dimensione normale. */
+.tondo-frase { --sfocatura-contesto: .08em; }
+.tondo-frase .contesto-concetti { transition: opacity .9s var(--curva-tondo) .45s; }
+.tondo-frase.concetti-accesi:not(.tondo-frase-sfocata) .contesto-concetti { opacity: 0; }
+.tondo-frase-sfocata {
+    z-index: 3;
+    opacity: 0;
+    filter: blur(var(--sfocatura-contesto));
+    will-change: opacity, filter;
+    transition: opacity 1.3s var(--curva-tondo);
+}
+.tondo-frase-sfocata .ck { visibility: hidden; }
+.tondo-frase-sfocata .ck::before { content: none; }
+.tondo-frase-sfocata.concetti-accesi { opacity: 1; }
+/* Poi il resto si sfoca di più e svanisce (.contesto-via, .9s come CONCETTI_SPARISCE_MS): si muove solo la copia,
+   un livello unico, quindi anche la sfocatura che cresce resta fluida. Infine i concetti si raccolgono in colonna
+   al centro del cerchio (.concetti-raccolti; lo scivolamento lo anima raccogliConcetti). */
+.tondo-frase-sfocata.contesto-via {
+    opacity: 0;
+    filter: blur(calc(var(--sfocatura-contesto) * 3));
+    transition: opacity .9s var(--curva-tondo), filter .9s var(--curva-tondo);
+}
+@media (prefers-reduced-motion: reduce) {
+    .tondo-frase .contesto-concetti, .tondo-frase-sfocata, .tondo-frase-sfocata.contesto-via { transition: none; }
+}
+/* il tratto rosa e lo scivolamento al centro su livelli propri: niente ridisegni durante l'animazione */
+.tondo-frase .ck.acceso::before { will-change: transform, opacity; }
+.tondo-frase.contesto-via .ck { will-change: transform; }
+.tondo-frase.concetti-raccolti { top: 50%; transform: translate(-50%, -50%); }
+.tondo-frase.concetti-raccolti .contesto-concetti { display: none; }
+.tondo-frase.concetti-raccolti .ck { display: block; width: fit-content; margin: .18em auto; }
 .tondo.diviso .contesto-concetti { opacity: 0; }
 .tondo-frase .w { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .tondo-frase .w.nuova { animation: tondo-parola .38s var(--curva-tondo) both; }
@@ -1021,7 +1055,7 @@ body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase 
     transform-origin: left center;
 }
 .tondo-frase .ck.acceso { isolation: isolate; }
-.tondo-frase .ck.acceso::before { animation: tondo-evidenza .62s var(--curva-tondo) var(--ritardo-evidenza, 0ms) both; }
+.tondo-frase .ck.acceso::before { animation: tondo-evidenza .9s var(--curva-tondo) var(--ritardo-evidenza, 0ms) both; }
 @keyframes tondo-evidenza { to { opacity: 1; transform: scaleX(1); } }
 /* Grafico a barre circolare: una barra per articolo nei 5 gruppi della Costituzione, un tassello per opinione. */
 body[data-gruppo="inizio"] .tondo-disco:hover .tondo-aura,
@@ -1244,15 +1278,53 @@ body[data-gruppo="inizio"] .tondo.esito-visibile .tondo-decisione {
     line-height: 1.4;
     contain: layout;
 }
+/* Le opinioni degli altri mentre si scrive il provvedimento: capsule di vetro. Fondo chiaro e traslucido che sfoca
+   quello che sta dietro (backdrop-filter), velato dal gradiente della palette (blu → pervinca → lavanda → rosa);
+   bordo sottile nello stesso gradiente; riflesso bianco in alto e alone colorato. Ogni capsula ruota il gradiente
+   (data-tono), così non sono tutte uguali. Il movimento verso chi guarda è in avviaVociFluttuanti. */
 .dec-voce-fluttuante {
+    --angolo: 100deg;
+    --gradiente: #4e73f5, #8b89e8 31.25%, #dfc2f2 63.94%, #ffdde2;
     position: absolute;
     width: max-content;
-    max-width: min(76%, 420px);
+    max-width: min(62%, 340px);
+    padding: .5em 1.05em .55em;
+    border-radius: 1.35em;
+    background:
+        radial-gradient(120% 90% at 22% 0%, rgba(255, 255, 255, .78), rgba(255, 255, 255, 0) 62%),
+        linear-gradient(var(--angolo), rgba(78, 115, 245, .16), rgba(139, 137, 232, .14) 31.25%, rgba(223, 194, 242, .2) 63.94%, rgba(255, 221, 226, .3)),
+        rgba(255, 255, 255, .42);
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .95),
+        inset 0 -1px 2px rgba(139, 137, 232, .14),
+        0 10px 30px -6px rgba(139, 137, 232, .34),
+        0 2px 16px rgba(255, 221, 226, .5);
+    color: var(--inchiostro);
+    font-size: .9em;
+    line-height: 1.35;
+    text-align: left;
     transform: translate(-50%, -50%);
     overflow-wrap: anywhere;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, .46);
-    will-change: transform, opacity;
+    will-change: transform, opacity, filter;
 }
+/* il bordo nel gradiente della palette: un anello ritagliato con la maschera, così il vetro resta trasparente */
+.dec-voce-fluttuante::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1.3px;
+    border-radius: inherit;
+    background: linear-gradient(var(--angolo), var(--gradiente));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+}
+.dec-voce-fluttuante[data-tono="1"] { --angolo: 200deg; }
+.dec-voce-fluttuante[data-tono="2"] { --angolo: 300deg; }
+.dec-voce-fluttuante[data-tono="3"] { --angolo: 30deg; }
 .dec-opinioni blockquote, .dec-voce-fluttuante blockquote { margin: 0; white-space: pre-wrap; }
 .dec-opinione-prova { display: block; font-size: .82em; color: var(--inchiostro-2); }
 .dec-risultato { grid-template-rows: auto minmax(0, 1fr); }
@@ -1263,90 +1335,106 @@ body[data-gruppo="inizio"] .tondo.esito-visibile .tondo-decisione {
     scrollbar-color: var(--inchiostro-3) transparent;
 }
 .dec-opinioni:focus-visible, .dec-risultato-testo:focus-visible { outline: 1px solid var(--blu); outline-offset: -1px; }
-/* Il provvedimento finale, in ordine di importanza: quale articolo (piccolo), che cosa cambia (il titolo, grande),
-   che tipo di modifica è (etichetta), il testo dell'articolo su un foglio chiaro con la modifica evidenziata. */
+/* Il provvedimento finale: solo quello che cambia, niente articolo intero. In ordine di importanza:
+   il titolo (grande, cosa cambia), il testo nuovo (con il tratto rosa), il testo tolto (piccolo, barrato);
+   sopra, piccoli, l'articolo e il tipo di modifica. Entra a cascata, con il tratto rosa che si disegna per ultimo. */
 .dec-risultato-testo { display: grid; align-content: safe center; justify-items: center; padding: 1px 4px; }
 .dec-risultato-testo .dec-articolo {
     font-size: clamp(10px, calc(var(--d) * .0145), 14px);
     font-weight: 500;
-    letter-spacing: .12em;
+    letter-spacing: .14em;
     text-transform: uppercase;
     color: var(--inchiostro-2);
 }
 .dec-titolo {
-    margin: .45em 0 0;
-    max-width: 30ch;
-    font-size: clamp(17px, calc(var(--d) * .036), 36px);
-    font-weight: 500;
-    line-height: 1.15;
+    margin: .3em 0 0;
+    max-width: 16ch;
+    font-size: clamp(24px, calc(var(--d) * .056), 54px);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -.01em;
     text-wrap: balance;
 }
+/* il tipo di modifica: una capsula con il bordo nel gradiente della palette, come FAST FORWARD */
 .dec-intervento {
-    margin: 1.1em 0 0;
-    border: 1px solid rgba(25, 33, 74, .28);
+    margin: 1em 0 0;
+    border: 1.5px solid transparent;
     border-radius: 999px;
-    padding: .35em .95em;
+    padding: .4em 1.05em;
+    background:
+        linear-gradient(#fff, #fff) padding-box,
+        linear-gradient(90deg, #4e73f5, #8b89e8 31.25%, #dfc2f2 63.94%, #ffdde2) border-box;
     font-size: clamp(9px, calc(var(--d) * .0125), 12px);
     font-weight: 500;
-    letter-spacing: .12em;
+    letter-spacing: .14em;
     text-transform: uppercase;
 }
 .dec-intervento:empty { display: none; }
-.dec-testo-finale {
-    justify-self: stretch;
-    margin: .8em 0 0;
-    border-radius: 18px;
-    padding: 1em 1.2em;
-    background: rgba(255, 255, 255, .62);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 2px 10px rgba(67, 48, 111, .1);
-    text-align: left;
-    font-size: clamp(13px, calc(var(--d) * .02), 19px);
-    font-weight: 400;
-    line-height: 1.55;
-    white-space: pre-line;
+.dec-modifica {
+    display: grid;
+    gap: clamp(10px, calc(var(--d) * .02), 20px);
+    justify-items: center;
+    width: 100%;
+    max-width: 34em;
+    margin: clamp(12px, calc(var(--d) * .026), 26px) 0 0;
+}
+.dec-blocco { display: grid; gap: .45em; justify-items: center; }
+.dec-etichetta-blocco {
+    margin: 0;
+    font-size: clamp(9px, calc(var(--d) * .0115), 11px);
+    font-weight: 500;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--inchiostro-3);
+}
+/* il testo tolto: piccolo, tenue, barrato in blu */
+.dec-tolto {
+    font-size: clamp(12px, calc(var(--d) * .017), 16px);
+    line-height: 1.45;
+    color: var(--inchiostro-2);
+    text-decoration: line-through;
+    text-decoration-color: var(--blu);
+    text-decoration-thickness: .08em;
     overflow-wrap: anywhere;
 }
-.dec-invariato { color: var(--inchiostro-2); }
-/* il testo nuovo: pieno, con il tratto rosa dei concetti che si disegna riga per riga */
+/* il testo nuovo: il protagonista, grande e pieno, con il tratto rosa che si disegna riga per riga */
+.dec-nuovo {
+    margin: 0;
+    font-size: clamp(16px, calc(var(--d) * .029), 29px);
+    font-weight: 500;
+    line-height: 1.32;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+}
+.dec-nuovo.lungo { font-size: clamp(14px, calc(var(--d) * .023), 23px); }
+.dec-contesto { color: var(--inchiostro-3); font-weight: 400; }
 .dec-aggiunto {
     color: var(--inchiostro);
-    font-weight: 600;
     text-decoration: none;
-    padding: .06em .18em;
+    padding: .04em .2em;
     border-radius: .3em;
     background: linear-gradient(#ffdde2, #ffdde2) no-repeat 0 0 / 100% 100%;
-    box-shadow: inset 0 -.12em 0 rgba(139, 137, 232, .55);
+    box-shadow: inset 0 -.1em 0 rgba(139, 137, 232, .55);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
-    animation: dec-evidenzia 1.1s var(--curva-tondo) .45s both;
+    animation: dec-evidenzia 1.4s var(--curva-tondo) 1.15s both;
 }
 @keyframes dec-evidenzia { from { background-size: 0% 100%; box-shadow: inset 0 0 0 transparent; } }
-/* il testo tolto: barrato e più tenue, subito prima di quello nuovo */
-.dec-tolto { color: var(--inchiostro-2); text-decoration: line-through; text-decoration-color: var(--blu); text-decoration-thickness: .08em; }
-.dec-legenda {
-    display: flex;
-    gap: 1.4em;
-    justify-content: center;
-    margin: .7em 0 0;
-    font-size: clamp(9px, calc(var(--d) * .0125), 12px);
-    color: var(--inchiostro-2);
+.dec-nota { margin-top: 1.4em; font-size: max(8px, calc(var(--d) * .0105)); letter-spacing: .08em; color: var(--inchiostro-3); }
+/* ingresso a cascata: articolo, titolo, tipo di modifica, testo tolto, testo nuovo, nota */
+.dec-risultato:not([hidden]) :is(.dec-articolo, .dec-titolo, .dec-intervento, .dec-blocco, .dec-nota) {
+    animation: dec-sale .9s var(--curva-tondo) both;
 }
-.dec-legenda[hidden] { display: none; }
-.dec-legenda span::before {
-    content: "";
-    display: inline-block;
-    width: 1.6em;
-    height: .8em;
-    margin-right: .45em;
-    vertical-align: -.05em;
-    border-radius: .25em;
+.dec-risultato:not([hidden]) .dec-articolo { animation-delay: .1s; }
+.dec-risultato:not([hidden]) .dec-titolo { animation-duration: 1.1s; animation-delay: .25s; }
+.dec-risultato:not([hidden]) .dec-intervento { animation-delay: .55s; }
+.dec-risultato:not([hidden]) .dec-blocco-tolto { animation-delay: .75s; }
+.dec-risultato:not([hidden]) .dec-blocco-nuovo { animation-delay: .9s; }
+.dec-risultato:not([hidden]) .dec-nota { animation-delay: 1.6s; }
+@keyframes dec-sale { from { opacity: 0; transform: translateY(.5em); filter: blur(4px); } }
+@media (prefers-reduced-motion: reduce) {
+    .dec-aggiunto, .dec-risultato:not([hidden]) :is(.dec-articolo, .dec-titolo, .dec-intervento, .dec-blocco, .dec-nota) { animation: none; }
 }
-.dec-legenda-nuovo::before { background: #ffdde2; box-shadow: inset 0 -.15em 0 rgba(139, 137, 232, .55); }
-.dec-legenda-tolto { display: none; }
-.dec-legenda.con-tolto .dec-legenda-tolto { display: inline; }
-.dec-legenda-tolto::before { height: .08em !important; vertical-align: .3em !important; background: var(--blu); }
-.dec-nota { margin-top: .9em; font-size: max(8px, calc(var(--d) * .0105)); letter-spacing: .08em; color: var(--inchiostro-2); }
-@media (prefers-reduced-motion: reduce) { .dec-aggiunto { animation: none; } }
 .turno-pulsante {
     position: fixed;
     z-index: 6;
@@ -1485,7 +1573,7 @@ body:not([data-gruppo="riposo"]) .voce { opacity: 0; pointer-events: none; }
     .turno-prova { bottom: 14px; }
     .tondo { --d: min(94vw, 88dvh); }
     .spicchio.vince { transform: scale(1.04); }
-    .dec-testo-finale { line-height: 1.4; }
+    .dec-nuovo { line-height: 1.28; }
     .sezione-nome { font-size: 10.5px; }
     .ultima { display: none; }
     .vuoto { left: 0; right: 0; top: 42vh; }

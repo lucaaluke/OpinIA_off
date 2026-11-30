@@ -45,3 +45,91 @@ def opinioni_per_articolo(contributi, codice):
                     "etichette": [etichette[i] if i < len(etichette) else concetti[i] for i in indici],
                 }
             break
+
+
+def separa_materie_distinte(candidati_per_concetto, quanti=3):
+    """Rete di sicurezza quando il modello mette tutti i concetti in UNA sola materia.
+
+    candidati_per_concetto: per ogni concetto, gli articoli suggeriti dalle sue parole (il più vicino per primo),
+    oppure una lista vuota / None se le parole non danno appigli.
+    Divide i concetti solo se puntano ad articoli nettamente diversi: il primo candidato di un gruppo non deve
+    comparire tra i primi `quanti` candidati dell'altro, e viceversa. I concetti senza appigli restano nel primo gruppo.
+    Restituisce i gruppi di indici (come le materie), oppure None se non c'è niente da dividere.
+    """
+    gruppi = {}   # primo candidato -> indici dei concetti
+    vicini = {}   # primo candidato -> tutti i candidati vicini di quel gruppo
+    senza = []
+    for i, candidati in enumerate(candidati_per_concetto):
+        candidati = list(candidati or [])[:quanti]
+        if not candidati:
+            senza.append(i)
+            continue
+        primo = candidati[0]
+        gruppi.setdefault(primo, []).append(i)
+        vicini.setdefault(primo, set()).update(candidati)
+    if len(gruppi) < 2:
+        return None
+    primi = list(gruppi)
+    for a in primi:
+        for b in primi:
+            if a != b and a in vicini[b]:
+                return None   # due gruppi si somigliano: meglio non dividere
+    risultato = [sorted(indici) for indici in gruppi.values()]
+    risultato[0] = sorted(risultato[0] + senza)
+    return risultato
+
+
+PAROLE_DI_FILA_RICOPIATE = 7   # da qui in su, le stesse parole di fila non sono un caso: è l'articolo ricopiato
+FORMULA_GENERICA = re.compile(
+    r"(?:^|[.;]\s)\W*(?:la repubblica|lo stato|la legge)\s+(?:\w+\s+e\s+)?"
+    r"(?:promuov|favorisc|incentiv|sostien|incoraggi|si impegn|riconosc\w+ l.importanza)", re.IGNORECASE)
+
+
+def parole_ricopiate(testo_nuovo, testo_vigente):
+    """Il pezzo più lungo di testo_nuovo (in parole di fila) che c'è già identico nel testo vigente."""
+    def parole(testo):
+        return re.findall(r"\w+", testo.lower())
+    nuove, vigenti = parole(testo_nuovo), parole(testo_vigente)
+    migliore, fine = 0, 0
+    precedente = [0] * (len(vigenti) + 1)
+    for i, parola in enumerate(nuove, 1):
+        riga = [0] * (len(vigenti) + 1)
+        for j, altra in enumerate(vigenti, 1):
+            if parola == altra:
+                riga[j] = precedente[j - 1] + 1
+                if riga[j] > migliore:
+                    migliore, fine = riga[j], i
+        precedente = riga
+    return nuove[fine - migliore:fine]
+
+
+def difetti_modifica(testo, testo_vigente="", sostituzione=False, comma_intero=False):
+    """Che cosa non va nel testo di una modifica, detto in modo che il modello possa correggerlo. Lista vuota: va bene.
+    Una sostituzione può riprendere le parole che sostituisce; un'aggiunta no. Un comma intero deve reggersi da solo."""
+    difetti = []
+    if not sostituzione:
+        ricopiate = parole_ricopiate(testo, testo_vigente)
+        if len(ricopiate) >= PAROLE_DI_FILA_RICOPIATE:
+            difetti.append(f"ricopia parole che l'articolo ha già («{' '.join(ricopiate[:12])}»): scrivi SOLO parole nuove")
+    if comma_intero and not testo.lstrip(" «\"“")[:1].isupper():
+        difetti.append("è un pezzo di frase: scrivi un comma completo, con soggetto e verbo, che cominci con la maiuscola")
+    return difetti
+
+
+def formula_generica(testo):
+    """"La Repubblica promuove..." e simili: un difetto di stile, non di sostanza."""
+    return bool(FORMULA_GENERICA.search(testo))
+
+
+def solo_una_parola_ripetuta(radici_in_ordine):
+    """Almeno tre parole piene, ma sempre la stessa ("sbagliato sbagliato sbagliato"): è rumore."""
+    return len(radici_in_ordine) >= 3 and len(set(radici_in_ordine)) == 1
+
+
+def aggiunta_come_comma(intervento):
+    """Le parole aggiunte a metà di un comma spesso non stanno in piedi (o ne cambiano il senso): ogni aggiunta
+    diventa un comma intero, dopo quello citato o in fine. Le sostituzioni restano come sono."""
+    if "sostitu" in intervento.lower() or not re.search(r'[«"“]', intervento):
+        return intervento
+    comma = re.search(r"\b(\w+)\s+comma\b", re.sub(r'[«"“][^»"”]*[»"”]', "", intervento), re.IGNORECASE)
+    return f"Dopo il {comma[1].lower()} comma, inserire il seguente:" if comma else "Aggiungere in fine il seguente comma:"

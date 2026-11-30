@@ -47,6 +47,10 @@ for riga in righe:
             dati.update(articolo=m.normalizza_articolo(f"Art. {numero}"), titolo_articolo=voce["titolo"], tema=voce["area"])
             dati.pop("nuovo_diritto", None)
             dati.pop("affine", None)
+        elif not m.NUOVI_ARTICOLI:
+            print(f'\n#{dati.get("id")} "{dati["testo"][:90]}"\n   {prima}: nessun articolo adatto, resta com\'è')
+            nuove.append(json.dumps(dati, ensure_ascii=False))
+            continue
         else:
             articolo, titolo, affine = m.proponi_nuovo_diritto(dati["testo"])
             dati.update(articolo=articolo, titolo_articolo=titolo, tema=m.ARTICOLI[affine]["area"],

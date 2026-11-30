@@ -67,10 +67,10 @@ Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a 
 | **Trascrizione** | Appena la persona finisce di parlare, l'aura si spegne e sul bordo compare l'**anello sfumato**, che gira finché Whisper lavora e frena quando arriva il testo. Il tempo si ferma. In basso un messaggio dice che cosa sta facendo la macchina ("Sto trascrivendo la tua voce…"). Le lettere diverse dall'anteprima compaiono a loro volta. | Automatica. |
 | **Conferma** | Il testo di Whisper, "HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE" e i pulsanti CONFERMA E INVIA (pieno, blu) e RIREGISTRA (bordo sfumato). | CONFERMA E INVIA fa ripartire il gradiente rotante e avvia l'analisi. RIREGISTRA avvia un nuovo ascolto. |
 | **Avviso** | Silenzio o errore: il messaggio al posto della frase e il pulsante RIPROVA. | Clic nel tondo o RIPROVA: nuovo ascolto. Dopo 7 s: riposo. |
-| **Analisi** | La frase resta e l'anello torna a girare. In basso il messaggio segue il passo vero: "Sto elaborando il tuo pensiero…", "Sto cercando i concetti chiave…", "Sto cercando l'articolo della Costituzione…", eventualmente "Sto scrivendo un nuovo diritto…". | Automatica. |
+| **Analisi** | La frase resta e l'anello torna a girare. In basso il messaggio segue il passo vero: "Sto elaborando il tuo pensiero…", "Sto cercando i concetti chiave…", "Sto cercando l'articolo della Costituzione…". | Automatica. |
 | **Concetti** | Sotto ogni concetto si disegna un **tratto rosa sfumato**, uno ogni mezzo secondo. Poi il resto della frase svanisce e le parole chiave vanno a disporsi **vicino al bordo** (una in alto; due in alto e in basso; tre in alto e ai due lati in basso), sempre dentro il cerchio e, se troppo lunghe, rimpicciolite. | Automatica. |
 | **Il tassello** | Il grafico compare **ravvicinato** sulla barra dell'articolo, appena sotto la frase. Le parole chiave svaniscono mentre la barra si illumina e cresce di **un blocchetto**; se l'opinione tocca due articoli la vista scorre dall'uno all'altro. Poi la vista si **allontana** piano fino alla panoramica intera, con le opinioni di tutti, e il timer ricompare. Se è la prima opinione su un articolo, la barra e la sua etichetta compaiono in quel momento. | Automatica. |
-| **Provvedimento** | Alla scadenza o con FAST FORWARD la barra vincitrice si stacca verso l'esterno, con il contorno blu, e le altre si attenuano. Durante la stesura, le voci appaiono, fluttuano e svaniscono a turno. Quando la proposta è pronta, convergono verso il centro e compare **Vedi provvedimento**, che apre il testo finale (vedi 7.2). | **Torna alle opinioni** riapre le trascrizioni integrali del turno. **NUOVO TURNO** (o il tasto **N**) fa ripartire il ciclo. |
+| **Provvedimento** | Alla scadenza o con FAST FORWARD la barra vincitrice si stacca verso l'esterno, con il contorno blu, e le altre si attenuano. Durante la stesura, le voci appaiono, fluttuano e svaniscono a turno. Quando la proposta è pronta, convergono verso il centro e il testo finale si apre da solo (vedi 7.2). | **Torna alle opinioni** riapre le trascrizioni integrali del turno. **NUOVO TURNO** (o il tasto **N**) fa ripartire il ciclo. |
 
 **Comandi per chi gestisce l'installazione**
 
@@ -98,6 +98,8 @@ Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a 
 
 ### 4.2 Testo → concetti → articolo (`/analizza`)
 
+**Filtro del rumore.** Prima di tutto `comprensibile()` ferma parole sconnesse, saluti e prove del microfono. Una sola parola ripetuta almeno tre volte è rumore anche senza chiederlo a Qwen. Se poi Qwen non trova nessun concetto, l'opinione non viene salvata e la persona legge "Non ho capito bene la tua opinione…". Nel dubbio l'opinione passa. Se Ollama è spento compare invece l'avviso di servizio non disponibile.
+
 1. **Concetti.** Qwen indica da 1 a 3 concetti concreti: un pezzo copiato dal testo e un'etichetta breve, per esempio «passa ogni ora» → "autobus rari".
    - Le etichette già usate da altri visitatori gli vengono proposte, così le opinioni simili si raccolgono sotto lo stesso concetto.
 2. **Controllo offese.** Nella stessa risposta Qwen dice se l'opinione insulta persone o gruppi.
@@ -107,22 +109,23 @@ Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a 
 4. **Scelta.** Qwen sceglie un articolo e un'alternativa tra i candidati, oppure tra tutti i 54 articoli se i candidati sono troppo pochi. Le regole principali:
    - si sceglie in base al problema denunciato, non al contesto;
    - i temi istituzionali (Parlamento, Presidente, Regioni, giustizia) vanno sul principio o sul diritto più vicino.
-5. **Nuovo diritto.** Se nessun articolo tratta davvero la richiesta, per esempio "pizza gratis il venerdì", nasce un nuovo articolo "N-bis", inserito dopo l'articolo più affine.
-   - Chi propone la stessa cosa si aggiunge allo stesso nuovo articolo.
-   - Se la stessa posizione ha già un nuovo diritto diverso, il successivo diventa "N-ter", poi "N-quater" e così via.
+5. **Nessun articolo nuovo.** Con `NUOVI_ARTICOLI = False` (in `macchina.py`) ogni opinione va a uno dei 54 articoli. Se Qwen risponde "nessuno", `articolo_piu_vicino()` gli chiede quello più affine. Se neanche così c'è un articolo, l'opinione non viene salvata.
+   - Con `NUOVI_ARTICOLI = True` torna il comportamento precedente: una richiesta che nessun articolo tratta crea un articolo "N-bis" (poi "N-ter" e così via) dopo quello più affine.
+   - Gli articoli nuovi creati in passato restano nell'archivio, ma non ricevono più provvedimenti.
 6. **Archivio.** L'opinione viene aggiunta a `contributi.jsonl`, una riga per opinione, solo sull'articolo scelto.
 7. **Alternativa.** La risposta contiene anche `alternativa`: il secondo articolo indicato da Qwen, oppure il candidato più vicino dopo quello scelto. Per un nuovo diritto è l'articolo affine. Serve solo per la seconda pillola: l'opinione non viene contata lì.
 
 ### 4.3 Articolo → modifica proposta (`/provvedimento/<numero>`)
 
-**Quando nasce.** Una modifica viene scritta quando qualcuno apre un organismo (esito o dettaglio).
+**Quando nasce.** Alla fine del turno, per l'articolo vincitore.
 
 **Cosa riceve Qwen**
 
 - il **testo vigente** dell'articolo, comma per comma;
-- le opinioni più recenti;
-- i concetti più ricorrenti;
-- l'eventuale stesura precedente.
+- **solo le opinioni del turno** su quell'articolo (le 15 più recenti). Se un'opinione tocca più articoli, solo i passaggi che riguardano questo;
+- i concetti più ricorrenti in quelle opinioni.
+
+Non riceve la stesura precedente: gli errori di un turno non passano al successivo.
 
 **Cosa restituisce**
 
@@ -131,15 +134,23 @@ Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a 
 - una sintesi;
 - un titolo breve.
 
-**Controllo dei riferimenti.** Se Qwen cita parole che nell'articolo non esistono, o un comma che non c'è, l'indicazione diventa automaticamente "Aggiungere in fine il seguente comma:".
+**Controlli sulla stesura.** Qwen riceve l'errore e riprova, fino a `TENTATIVI_STESURA` (4) volte.
 
-**Quando viene riscritta.** Solo se sono arrivate nuove opinioni, oppure se era stata scritta prima che fosse disponibile il testo vigente. Le modifiche sono salvate in `provvedimenti.json` e sopravvivono al riavvio.
+- **Riferimenti:** se cita parole o commi che non esistono, l'indicazione diventa "Aggiungere in fine il seguente comma:".
+- **Solo commi interi:** le aggiunte a metà di un comma diventano un comma nuovo (`aggiunta_come_comma()`), che deve reggersi da solo.
+- **Niente testo ricopiato:** un'aggiunta è scartata se ha 7 o più parole di fila già presenti nell'articolo.
+- **Coerenza:** con una seconda domanda (`incoerenza()`), Qwen dice a quale opinione risponde la proposta e se va contro chi ha parlato. Se non risponde a nessuna, o è dannosa, è scartata.
+- **Formule generiche** ("La Repubblica promuove…"): si cerca una stesura più precisa. Una proposta coerente ma generica si usa solo se non ne esce una migliore.
+
+Se nessuna stesura va bene, compare "Provvedimento non disponibile" con il pulsante **Riprova**.
+
+**Quando viene riscritta.** Quando le opinioni non sono le stesse dell'ultima stesura (campo `opinioni_id`), oppure se era stata scritta prima che fosse disponibile il testo vigente. In `provvedimenti.json` resta l'ultima modifica di ogni articolo, anche dopo il riavvio.
 
 ### 4.4 Il turno e il provvedimento
 
 - **Durata e stato:** il turno dura `DURATA_TURNO_SECONDI = 15 * 60` (in `macchina.py`). Lo stato è salvato in `turno.json`, accanto all'archivio, quindi riavviare il server non azzera il countdown. Il primo turno parte alla prima apertura della pagina.
 - **Cosa conta:** il turno conta solo le opinioni archiviate dopo il suo inizio, un tassello per opinione.
-- **Fine del turno:** il server sceglie l'articolo con più tasselli. Se più articoli condividono il massimo, sorteggia il vincitore fra questi. La stessa regola vale allo scadere del timer e con FAST FORWARD. Il provvedimento usa tutte le opinioni raccolte sull'articolo scelto, come al punto 4.3.
+- **Fine del turno:** il server sceglie l'articolo con più tasselli. Se più articoli condividono il massimo, sorteggia il vincitore fra questi. La stessa regola vale allo scadere del timer e con FAST FORWARD. Il provvedimento usa solo le opinioni di quel turno sull'articolo scelto (punto 4.3). Sono fissate alla chiusura, quindi avviare subito un turno nuovo non le cambia.
 - **Anteprima con Add opinion:** le opinioni di prova partecipano alla scelta del vincitore nel browser. Alla chiusura del turno, il modello genera una proposta per l'articolo vincitore usando le opinioni del turno e contributi sintetici per quell'articolo. **Vedi provvedimento** apre la proposta di prova senza archiviarla.
 - **Turno concluso:** resta fermo finché non si avvia un nuovo turno. Le opinioni date in quel momento non vengono contate nel turno concluso.
 
@@ -255,7 +266,7 @@ Tutto questo è in `materia.js`: `MACRO` elenca i gruppi, `NUCLEI` le loro posiz
 - **Un blocchetto per opinione.** Ogni nuova opinione aggiunge un blocchetto in cima alla barra, che entra scorrendo dalla base. Non ci sono tracce da riempire.
 - **Etichette.** Subito dopo la cima della barra: "Art. 32 · 2", con il numero di opinioni in blu.
 - **Scala.** La barra più lunga possibile vale almeno 6 opinioni e si allunga se un articolo ne ha di più. Le tacche (cerchi tratteggiati) hanno i valori nello spazio in alto.
-- **Nuovi diritti.** Un nuovo articolo ("51-bis") prende un posto subito dopo il suo articolo affine, nello stesso gruppo.
+- **Nuovi diritti** (solo con `NUOVI_ARTICOLI = True`). Un nuovo articolo ("51-bis") prende un posto subito dopo il suo articolo affine, nello stesso gruppo.
 - **Misure.** Raggi (base, lunghezza massima della barra, titoli) in `SP` e spazi tra i gruppi in `SP_VUOTO_ALTO` e `SP_VUOTO_GRUPPI`, in cima alla sezione del grafico in `materia.js`.
 
 - **Da vicino.** Quando arriva un'opinione (e con Add opinion) la vista si ingrandisce sulla barra e poi torna intera: `muoviVista()` e `inquadratura()`. Ingrandimento, posizione e tempi sono in `SP_ZOOM`, `SP_ZOOM_Y`, `SP_SOSTA_RAVVICINATA_MS`, `SP_PASSA_MS`, `SP_ALLONTANA_MS`.
@@ -265,8 +276,8 @@ Tutto questo è in `materia.js`: `MACRO` elenca i gruppi, `NUCLEI` le loro posiz
 - **Intestazione:** l'articolo e il suo titolo, piccoli e in maiuscolo.
 - **Titolo della proposta:** grande, è la cosa che cambia.
 - **Tipo di modifica:** un'etichetta: comma aggiunto, comma aggiunto in fine, parole aggiunte, parole sostituite, comma sostituito, nuovo articolo. La calcola `tipoModifica()` dal confronto che manda il server.
-- **Testo dell'articolo, su un foglio chiaro:** le parti che restano sono più tenui; il testo nuovo è pieno ed evidenziato con il tratto rosa dei concetti, che si disegna riga per riga; il testo tolto è barrato subito prima di quello nuovo. Una piccola legenda spiega i due segni.
-- **Scorrimento:** se l'articolo è lungo, il testo scorre da solo fino alla modifica (`portaAllaModifica()`).
+- **Solo la modifica, non l'articolo intero:** il testo nuovo è grande, con il tratto rosa. L'eventuale testo tolto è piccolo e barrato. Se il testo nuovo riprende frasi già presenti, `veriCambiamenti()` evidenzia solo le parole cambiate.
+- **Scorrimento:** se il testo è lungo, scorre da solo fino alla modifica (`portaAllaModifica()`).
 
 **Il tondo.** HTML in `materia.html` (sezione `#tondo`), stili in `materia.css` (blocco "IL TONDO"), logica in `materia.js`:
 

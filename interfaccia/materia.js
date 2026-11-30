@@ -717,6 +717,8 @@
         fermaRotazioneAnello();
         paroleMostrate = [];
         $('tondoFrase').replaceChildren();
+        $('tondoFrase').classList.remove('concetti-accesi', 'contesto-via', 'concetti-raccolti');
+        $('tondoFraseSfocata')?.remove();
         $('tondoArticoli').replaceChildren();
         $('tondoStato').textContent = '';
         $('tondo').classList.remove('diviso', 'anello-attivo', 'grafico-piccolo', 'grafico-grande', 'grafico-via');
@@ -1099,10 +1101,66 @@
         }
     }
 
+    // Tempi della fase dei concetti chiave: prima si lascia leggere la frase, poi i concetti si accendono uno alla
+    // volta mentre il resto si sfoca; il resto sparisce e i concetti si raccolgono al centro del cerchio, dove
+    // restano un momento prima che compaia il grafico.
+    const CONCETTI_LETTURA_MS = 900;      // la frase intera, nitida, prima che parta l'evidenziazione
+    const CONCETTI_INTERVALLO_MS = 450;   // tra l'accensione di un concetto e il successivo
+    const CONCETTI_SOSTA_MS = 1600;       // concetti accesi e resto sfocato
+    const CONCETTI_SPARISCE_MS = 900;     // il resto della frase si sfoca di più e svanisce (come in materia.css)
+    const CONCETTI_RACCOLTA_MS = 1300;    // i concetti scivolano al centro del cerchio
+    const CONCETTI_AL_CENTRO_MS = 3000;   // i concetti fermi al centro, prima del grafico
+    const CLASSI_CONCETTI = ['concetti-accesi', 'contesto-via', 'concetti-raccolti'];
+
+    // La sfocatura del resto della frase non si anima sul testo (filter su testo inline: Chrome la ridisegna a ogni
+    // fotogramma e l'animazione va a scatti). Sopra la frase si mette una sua copia, già sfocata e su un livello
+    // proprio, con i concetti invisibili: si passa dall'una all'altra solo con l'opacità, che è fluida.
+    function preparaFraseSfocata(p) {
+        togliFraseSfocata();
+        const copia = p.cloneNode(true);
+        copia.id = 'tondoFraseSfocata';
+        copia.classList.add('tondo-frase-sfocata');
+        copia.setAttribute('aria-hidden', 'true');
+        p.after(copia);
+        return copia;
+    }
+    function togliFraseSfocata() {
+        const copia = $('tondoFraseSfocata');
+        if (copia) copia.remove();
+    }
+    function statoFrase(p, classe) {
+        p.classList.add(classe);
+        const copia = $('tondoFraseSfocata');
+        if (copia) copia.classList.add(classe);
+    }
+
+    // Il resto della frase svanisce, poi i concetti passano dalla loro posizione nella frase a una colonna
+    // al centro del cerchio. FLIP: si misura dove sono, si cambia la disposizione, si anima la differenza.
+    async function raccogliConcetti(p, segni, vivo) {
+        if (riduci) { togliFraseSfocata(); p.classList.add('contesto-via', 'concetti-raccolti'); return; }
+        statoFrase(p, 'contesto-via');
+        await pausa(CONCETTI_SPARISCE_MS);
+        if (!vivo()) return;
+        const prima = segni.map((s) => s.getBoundingClientRect());
+        togliFraseSfocata();
+        p.classList.add('concetti-raccolti');
+        const animazioni = segni.map((s, i) => {
+            const a = prima[i], b = s.getBoundingClientRect();
+            const dx = a.left + a.width / 2 - (b.left + b.width / 2);
+            const dy = a.top + a.height / 2 - (b.top + b.height / 2);
+            return s.animate([
+                { transform: 'translate(' + dx + 'px, ' + dy + 'px)' },
+                { transform: 'none' }
+            ], { duration: CONCETTI_RACCOLTA_MS, delay: i * 110, easing: 'cubic-bezier(.37, 0, .25, 1)', fill: 'backwards' });
+        });
+        await finisciAnimazioni(animazioni);
+    }
+
     async function mostraConcetti(dati, mio, turnoPronto = leggiTurno()) {
         const vivo = () => mio === sequenza && fase === 'concetti';
         impostaFase('concetti');
         const p = $('tondoFrase');
+        p.classList.remove(...CLASSI_CONCETTI);
         scriviConEvidenze(p, dati.testo, dati, '', '');
         for (const nodo of Array.from(p.childNodes)) {
             if (nodo.nodeType !== Node.TEXT_NODE) continue;
@@ -1114,14 +1172,27 @@
         misuraFrase(dati.testo);
         const segni = Array.from(p.querySelectorAll('.ck'));
         $('tondoStato').textContent = segni.length ? 'I CONCETTI CHIAVE' : 'NESSUN CONCETTO CHIAVE RICONOSCIUTO';
+        if (segni.length) preparaFraseSfocata(p);
+        else togliFraseSfocata();
+        if (!riduci && segni.length) {
+            await pausa(CONCETTI_LETTURA_MS);
+            if (!vivo()) return;
+        }
+        if (segni.length) statoFrase(p, 'concetti-accesi');
         segni.forEach((s, i) => {
-            if (!riduci) s.style.setProperty('--ritardo-evidenza', i * 235 + 'ms');
+            if (!riduci) s.style.setProperty('--ritardo-evidenza', i * CONCETTI_INTERVALLO_MS + 'ms');
             s.classList.add('acceso');
         });
         if (!riduci) {
             await finisciAnimazioni(p.getAnimations({ subtree: true }).filter((a) => a.animationName === 'tondo-evidenza'));
             if (!vivo()) return;
-            await pausa(680);
+            await pausa(segni.length ? CONCETTI_SOSTA_MS : 680);
+            if (!vivo()) return;
+        }
+        if (segni.length) {
+            await raccogliConcetti(p, segni, vivo);
+            if (!vivo()) return;
+            if (!riduci) await pausa(CONCETTI_AL_CENTRO_MS);
         }
         await turnoPronto;
         if (!vivo()) return;
@@ -1548,30 +1619,122 @@
         if (!/\n\n$/.test(c.prefisso)) return 'Parole aggiunte';
         return c.suffisso ? 'Comma aggiunto' : 'Comma aggiunto in fine';
     }
-    // L'articolo con la modifica: il testo che resta è più tenue, il testo nuovo è evidenziato con il tratto rosa,
-    // il testo tolto è barrato subito prima di quello nuovo.
+    // Solo la modifica, non l'articolo intero: il testo tolto (barrato, piccolo) e il testo nuovo (grande, con il
+    // tratto rosa). Quando cambiano poche parole dentro un comma, attorno restano poche parole tenui per capire dove.
+    const DEC_PAROLE_CONTESTO = 5;      // parole di contesto prima e dopo, solo per le parole aggiunte o sostituite
+    const DEC_MAX_TOLTO = 160;          // oltre, il testo tolto si accorcia con "…"
+    function tronca(testo, massimo) {
+        testo = testo.trim();
+        if (testo.length <= massimo) return testo;
+        const taglio = testo.slice(0, massimo);
+        return taglio.slice(0, Math.max(taglio.lastIndexOf(' '), massimo * .6)).replace(/[\s,;:.]+$/, '') + '…';
+    }
+    // Qwen spesso riscrive frasi che l'articolo ha già e aggiunge poche parole. Si confronta il testo nuovo, frase per
+    // frase e parola per parola, con quello vigente: le frasi ricopiate tali e quali spariscono, le parole già presenti
+    // diventano poco contesto tenue (accorciato con "…"), e resta evidenziato solo quello che cambia davvero.
+    // Restituisce una lista di pezzi { testo, nuovo }, oppure null se non c'è niente di già presente da togliere.
+    function veriCambiamenti(testoNuovo, testoVigente) {
+        const frasi = (t) => t.split(/\n+|(?<=[.!?;])\s+/).map((f) => f.trim()).filter(Boolean);
+        const chiave = (parola) => parola.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+        const vigenti = frasi(testoVigente).map((f) => f.split(/\s+/).map(chiave).filter(Boolean));
+        function comuni(a, b) {   // per ogni parola di a: fa parte della sottosequenza comune più lunga con b?
+            const t = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+            for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) {
+                t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+            }
+            const tenute = new Array(a.length).fill(false);
+            for (let i = 0, j = 0; i < a.length && j < b.length;) {
+                if (a[i] === b[j]) { tenute[i] = true; i++; j++; } else if (t[i + 1][j] >= t[i][j + 1]) i++; else j++;
+            }
+            return { tenute, n: t[0][0] };
+        }
+        const pezzi = [];
+        let toltoQualcosa = false;
+        for (const frase of frasi(testoNuovo)) {
+            const parole = frase.split(/\s+/), chiavi = parole.map(chiave);
+            const conta = chiavi.filter(Boolean).length;
+            let migliore = { tenute: chiavi.map(() => false), n: 0 };
+            for (const v of vigenti) { const c = comuni(chiavi, v); if (c.n > migliore.n) migliore = c; }
+            // la punteggiatura da sola segue la parola che la precede
+            migliore.tenute = migliore.tenute.map((t, i) => chiavi[i] ? t : (i > 0 ? migliore.tenute[i - 1] : true));
+            if (migliore.n >= conta) { toltoQualcosa = true; continue; }                 // frase già nell'articolo
+            // contano solo i tratti di almeno 4 parole di fila già presenti: "la", "di", "in ragione" sparsi no
+            for (let i = 0; i < chiavi.length;) {
+                let j = i;
+                while (j < chiavi.length && migliore.tenute[j] === migliore.tenute[i]) j++;
+                if (migliore.tenute[i] && chiavi.slice(i, j).filter(Boolean).length < 4) migliore.tenute.fill(false, i, j);
+                i = j;
+            }
+            const presenti = chiavi.filter((c, i) => c && migliore.tenute[i]).length;
+            if (presenti < 8 || presenti < conta * .3) { pezzi.push({ testo: frase, nuovo: true }); continue; }   // frase nuova
+            toltoQualcosa = true;
+            let i = 0;
+            while (i < parole.length) {   // tratti consecutivi di parole nuove o già presenti
+                let j = i;
+                while (j < parole.length && migliore.tenute[j] === migliore.tenute[i]) j++;
+                const tratto = parole.slice(i, j);
+                if (!migliore.tenute[i]) pezzi.push({ testo: tratto.join(' '), nuovo: true });
+                else {
+                    const k = DEC_PAROLE_CONTESTO, inizio = i === 0, fine = j === parole.length;
+                    let testo = tratto.join(' ');
+                    if (inizio && tratto.length > k) testo = '…' + tratto.slice(-k).join(' ');
+                    else if (fine && tratto.length > k) testo = tratto.slice(0, k).join(' ') + '…';
+                    else if (!inizio && !fine && tratto.length > 2 * k) testo = tratto.slice(0, k).join(' ') + ' … ' + tratto.slice(-k).join(' ');
+                    pezzi.push({ testo, nuovo: false });
+                }
+                i = j;
+            }
+        }
+        return toltoQualcosa && pezzi.some((p) => p.nuovo) ? pezzi : null;
+    }
     function mostraTestoFinale(proposta) {
         const confronto = proposta.confronto;
         const parte = (tag, classe, testo) => {
             const e = document.createElement(tag);
             e.className = classe;
-            e.textContent = testo;
+            if (testo !== undefined) e.textContent = testo;
             return e;
         };
-        const aggiunta = parte('ins', 'dec-aggiunto', proposta.testo.trim());
+        const nuovoTesto = proposta.testo.trim();
         const prima = confronto?.prefisso ?? (confronto?.prima ? confronto.prima + '\n\n' : '');
         const dopo = confronto?.suffisso || '';
-        const spazioPrima = !confronto?.rimosso && prima && !/\s$/.test(prima) && !/^[.,;:!?]/.test(aggiunta.textContent) ? ' ' : '';
-        const spazioDopo = !confronto?.rimosso && dopo && !/^[\s.,;:!?]/.test(dopo) ? ' ' : '';
-        const nodi = [];
-        if (prima) nodi.push(parte('span', 'dec-invariato', prima + spazioPrima));
-        if (confronto?.rimosso) nodi.push(parte('del', 'dec-tolto', confronto.rimosso), ' ');
-        nodi.push(aggiunta);
-        if (dopo) nodi.push(parte('span', 'dec-invariato', spazioDopo + dopo));
-        $('decTestoFinale').replaceChildren(...nodi);
-        $('decIntervento').textContent = tipoModifica(proposta);
-        $('decLegenda').classList.toggle('con-tolto', !!confronto?.rimosso);
-        $('decLegenda').hidden = !prima && !dopo && !confronto?.rimosso;   // un articolo tutto nuovo non ha bisogno di legenda
+        // dentro un comma: il prefisso non finisce con un a capo, oppure il suffisso non ne comincia uno
+        const dentroComma = !!confronto && ((prima && !/\n\n$/.test(prima)) || (dopo && !/^\n\n/.test(dopo)));
+        // a quale comma tocca (1°, 2°…): quanti commi ci sono prima, più quello in corso
+        const comma = confronto?.prefisso !== undefined && confronto ? confronto.prefisso.split('\n\n').length : 0;
+
+        const blocchi = [];
+        if (confronto?.rimosso) {
+            const tolto = parte('div', 'dec-blocco dec-blocco-tolto');
+            tolto.append(parte('p', 'dec-etichetta-blocco', 'Si toglie'), parte('del', 'dec-tolto', tronca(confronto.rimosso, DEC_MAX_TOLTO)));
+            blocchi.push(tolto);
+        }
+        const nuovo = parte('div', 'dec-blocco dec-blocco-nuovo');
+        const etichetta = proposta.nuovo_diritto ? 'Nuovo articolo' : confronto?.rimosso ? 'Al suo posto' : 'Si aggiunge';
+        const frase = parte('p', 'dec-nuovo');
+        if (dentroComma) {
+            const ultime = prima.split('\n\n').pop().trim().split(/\s+/).filter(Boolean);
+            const prime = dopo.split('\n\n')[0].trim().split(/\s+/).filter(Boolean);
+            if (ultime.length) frase.append(parte('span', 'dec-contesto', (ultime.length > DEC_PAROLE_CONTESTO ? '…' : '') + ultime.slice(-DEC_PAROLE_CONTESTO).join(' ')), ' ');
+            frase.append(parte('ins', 'dec-aggiunto', nuovoTesto));
+            if (prime.length) frase.append(/^[.,;:!?]/.test(prime[0]) ? '' : ' ', parte('span', 'dec-contesto', prime.slice(0, DEC_PAROLE_CONTESTO).join(' ') + (prime.length > DEC_PAROLE_CONTESTO ? '…' : '')));
+        } else {
+            const vigente = confronto ? (confronto.rimosso || (prima || '') + '\n\n' + (dopo || '')) : '';
+            const pezzi = vigente.trim() && !proposta.nuovo_diritto ? veriCambiamenti(nuovoTesto, vigente) : null;
+            if (pezzi) {
+                pezzi.forEach((p, i) => {
+                    if (i) frase.append(/^[.,;:!?]/.test(p.testo) ? '' : ' ');
+                    frase.append(parte(p.nuovo ? 'ins' : 'span', p.nuovo ? 'dec-aggiunto' : 'dec-contesto', p.testo));
+                });
+            } else {
+                frase.append(parte('ins', 'dec-aggiunto', nuovoTesto));
+            }
+        }
+        frase.classList.toggle('lungo', frase.textContent.length > 240);   // conta quello che si vede, non tutto il testo
+        nuovo.append(parte('p', 'dec-etichetta-blocco', etichetta), frase);
+        blocchi.push(nuovo);
+        $('decTestoFinale').replaceChildren(...blocchi);
+        $('decIntervento').textContent = tipoModifica(proposta) + (comma && !proposta.nuovo_diritto ? ' · ' + comma + '° comma' : '');
     }
     // il testo dell'articolo scorre da solo fino alla modifica
     function portaAllaModifica() {
@@ -1660,51 +1823,96 @@
         if (!voci.length) return;
         const flusso = { chiave };
         flussoOpinioni = flusso;
-        const altezza = scena.clientHeight;
-        const spazioCentro = $('decStato').offsetHeight / 2 + 10;
-        const fasciaAlta = [$('decArticolo').offsetHeight + 5, altezza / 2 - spazioCentro];
-        const fasciaBassa = [altezza / 2 + spazioCentro, altezza - 4];
-        const spazioSopra = fasciaAlta[1] - fasciaAlta[0] >= 42;
-        let prossima = 0;
+        // Le opinioni degli altri nascono piccole e lontane attorno alla scritta centrale, si mettono a fuoco
+        // e poi vengono verso chi guarda: crescono, si allontanano dal centro e, quando sono vicine, si sfocano
+        // e svaniscono. La scritta al centro resta sempre nitida, davanti.
+        const larghezza = scena.clientWidth, altezza = scena.clientHeight;
+        const misura = document.createRange();
+        misura.selectNodeContents($('decStato'));
+        const stato = misura.getBoundingClientRect();
+        const metaStato = [Math.min(stato.width, larghezza * .8) / 2 + 12, stato.height / 2 + 14];
+        const viaggio = Math.max(larghezza, altezza) * .38;
+        let prossima = 0, numero = 0, angolo = Math.random() * Math.PI * 2;
 
-        function emetti(corsia, passaggio) {
-            if (flussoOpinioni !== flusso) return;
+        // direzioni ben distribuite (angolo aureo), evitando quelle quasi orizzontali: lì c'è la scritta
+        function direzione() {
+            do angolo += 2.39996; while (Math.abs(Math.sin(angolo)) < .42);
+            return [Math.cos(angolo), Math.sin(angolo)];
+        }
+        function nuovaCarta() {
             const v = voci[prossima++ % voci.length];
             const carta = document.createElement('div');
             carta.className = 'dec-voce-fluttuante';
+            carta.dataset.tono = String(numero % 4);
+            carta.style.zIndex = String(1000 - (numero++ % 1000));   // le più vicine (più vecchie) stanno davanti
             for (const el of v.voce.children) carta.appendChild(el.cloneNode(el.localName !== 'blockquote'));
-            const sopra = spazioSopra && (voci.length === 1 ? passaggio % 2 === 0 : corsia === 0);
-            const [inizio, fine] = sopra ? fasciaAlta : fasciaBassa;
-            const x = [36, 64, 48][(passaggio + corsia) % 3];
-            Object.assign(carta.style, { left: x + '%', top: (inizio + fine) / 2 + 'px', opacity: riduci ? '1' : '0' });
             scena.appendChild(carta);
-            v.resto = inserisciBrano(carta, Array.from(v.resto), Math.max(35, fine - inizio - 14)) || v.testo;
-            if (riduci) return;
-            const dx = x < 50 ? 13 : -13, dy = sopra ? 9 : -9;
-            const movimento = (x, y, scala) => 'translate(-50%, -50%) translate(' + x + 'px, ' + y + 'px) scale(' + scala + ')';
-            const durata = 4600 + corsia * 450;
-            const animazione = carta.animate([
-                { opacity: 0, transform: movimento(-dx, -dy, .985), easing: 'ease-out' },
-                { opacity: 1, offset: .2 },
-                { opacity: 1, offset: .76, easing: 'ease-in' },
-                { opacity: 0, transform: movimento(dx, dy, 1.015) }
-            ], { duration: durata, fill: 'both' });
-            animazione.ready.then(() => setTimeout(() => emetti(corsia, passaggio + 1), durata * .88), () => {});
-            animazione.finished.then(() => carta.remove(), () => {});
+            const citazione = carta.querySelector('blockquote');
+            citazione.textContent = 'x';
+            const dueRighe = carta.offsetHeight + parseFloat(getComputedStyle(citazione).lineHeight) + 1;
+            v.resto = inserisciBrano(carta, Array.from(v.resto), dueRighe) || v.testo;
+            return carta;
         }
 
-        emetti(0, 0);
-        if (!riduci && spazioSopra && voci.length > 1) setTimeout(() => emetti(1, 0), 1150);
+        if (riduci) {
+            // niente movimento: alcune opinioni ferme, nitide, sopra e sotto la scritta
+            [[-.5, -1], [.5, -1], [-.5, 1], [.5, 1]].slice(0, voci.length).forEach(([c, s]) => {
+                const carta = nuovaCarta();
+                Object.assign(carta.style, {
+                    left: larghezza / 2 + c * larghezza * .22 + 'px',
+                    top: altezza / 2 + s * (metaStato[1] + carta.offsetHeight / 2 + 10) + 'px'
+                });
+            });
+            return;
+        }
+
+        // anticipo: da che punto del percorso parte (0-1); serve solo all'inizio, per non partire da una scena vuota
+        function emetti(anticipo = 0, continua = true) {
+            if (flussoOpinioni !== flusso) return;
+            const carta = nuovaCarta();
+            const [c, s] = direzione();
+            // partenza: appena fuori dalla scritta centrale, tenendo conto di quanto è grande la carta da lontano
+            const scalaLontana = VOCI_SCALA[0];
+            const fuori = Math.min(metaStato[0] / Math.max(Math.abs(c), .01), metaStato[1] / Math.max(Math.abs(s), .01));
+            const ingombro = (Math.abs(c) * carta.offsetWidth + Math.abs(s) * carta.offsetHeight) / 2 * scalaLontana;
+            const x0 = larghezza / 2 + c * (fuori + ingombro), y0 = altezza / 2 + s * (fuori + ingombro);
+            Object.assign(carta.style, { left: x0 + 'px', top: y0 + 'px', opacity: '0' });
+            const passo = (t, scala, sfoca, opacita) => ({
+                offset: t,
+                opacity: opacita,
+                filter: 'blur(' + sfoca + 'px)',
+                transform: 'translate(-50%, -50%) translate(' + (c * viaggio * VOCI_AVANZA(t)).toFixed(1) + 'px, '
+                    + (s * viaggio * VOCI_AVANZA(t)).toFixed(1) + 'px) scale(' + scala + ')'
+            });
+            const animazione = carta.animate([
+                passo(0, VOCI_SCALA[0], 2.5, 0),      // lontana: piccola, morbida, invisibile
+                passo(.24, .72, .8, .7),              // si avvicina e si mette a fuoco
+                passo(.48, .9, 0, 1),                 // a fuoco, leggibile
+                passo(.68, 1.06, 1.2, .95),           // ormai vicina: comincia a sfocarsi
+                passo(1, VOCI_SCALA[1], 10, 0)        // vicinissima: grande, sfocata, svanisce
+            ], { duration: VOCI_DURATA_MS, easing: 'linear', fill: 'both' });
+            if (anticipo) animazione.currentTime = anticipo * VOCI_DURATA_MS;
+            animazione.finished.then(() => carta.remove(), () => {});
+            if (continua) setTimeout(() => emetti(), VOCI_INTERVALLO_MS);
+        }
+
+        if (voci.length > 1) emetti(.34, false);
+        emetti(.1);
     }
+    // Tempi e misure delle opinioni che vengono verso chi guarda mentre si scrive il provvedimento.
+    const VOCI_DURATA_MS = 11000;        // vita di una opinione, da lontana a vicinissima
+    const VOCI_INTERVALLO_MS = 2700;     // ogni quanto ne parte una nuova (circa 4 in scena insieme)
+    const VOCI_SCALA = [.5, 1.45];       // grandezza da lontana e da vicinissima
+    const VOCI_AVANZA = (t) => t * t * (.55 + .45 * t);   // percorso: lento all'inizio, più veloce quando è vicina
     async function riunisciOpinioni() {
         const scena = $('decVociFluttuanti');
         fermaVociFluttuanti(false);
         const centro = $('tondoDisco').getBoundingClientRect();
         const posizioni = Array.from(scena.children, (carta) => {
             const css = getComputedStyle(carta);
-            return { carta, opacita: Number(css.opacity), posizione: css.transform, box: carta.getBoundingClientRect() };
+            return { carta, opacita: Number(css.opacity), posizione: css.transform, filtro: css.filter, box: carta.getBoundingClientRect() };
         });
-        const movimenti = posizioni.map(({ carta, opacita, posizione, box }) => {
+        const movimenti = posizioni.map(({ carta, opacita, posizione, filtro, box }) => {
             carta.getAnimations().forEach((a) => a.cancel());
             if (opacita < .12) {
                 carta.remove();
@@ -1712,19 +1920,20 @@
             }
             const dx = centro.left + centro.width / 2 - box.left - box.width / 2;
             const dy = centro.top + centro.height / 2 - box.top - box.height / 2;
+            const sfoca = filtro && filtro !== 'none' ? filtro : 'blur(0px)';
             return carta.animate([
-                { opacity: opacita, transform: posizione },
+                { opacity: opacita, transform: posizione, filter: sfoca },
                 { opacity: opacita * .84, offset: .38, easing: 'ease-out' },
-                { opacity: 0, transform: 'translate(' + dx + 'px, ' + dy + 'px) ' + posizione + ' scale(.24)' }
-            ], { duration: 820, easing: 'cubic-bezier(.35,.07,.42,1)', fill: 'both' }).finished.finally(() => carta.remove());
+                { opacity: 0, filter: 'blur(3px)', transform: 'translate(' + dx + 'px, ' + dy + 'px) ' + posizione + ' scale(.24)' }
+            ], { duration: 1300, easing: 'cubic-bezier(.35,.07,.42,1)', fill: 'both' }).finished.finally(() => carta.remove());
         });
         await Promise.allSettled(movimenti);
     }
     async function mostraProvvedimentoPronto(proposta, chiave, prova, inizio) {
         if (decisioneMostrata !== chiave) return;
         if (!riduci) {
-            // Lascia vedere la stesura anche quando la proposta è già in cache.
-            await pausa(Math.max(0, 1600 - (performance.now() - inizio)));
+            // Lascia vedere la stesura (le opinioni che arrivano) anche quando la proposta è già in cache.
+            await pausa(Math.max(0, 6000 - (performance.now() - inizio)));
             if (decisioneMostrata !== chiave) return;
             await riunisciOpinioni();
         }
@@ -1737,6 +1946,9 @@
         mostraTestoFinale(proposta);
         $('decStato').textContent = prova ? 'Esito di prova' : '';
         $('btnVediProvvedimento').hidden = false;
+        // le opinioni si sono appena raccolte al centro: il provvedimento compare da lì, senza aspettare un tocco
+        // (il pulsante resta per tornarci dopo aver guardato le opinioni)
+        cambiaVistaProvvedimento(true);
     }
     async function caricaProvvedimentoDecisione(codice, chiave, numero, prova, scenaPronta = Promise.resolve()) {
         const stato = $('decStato');

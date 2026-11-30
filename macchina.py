@@ -20,8 +20,9 @@ from difflib import SequenceMatcher
 from functools import wraps
 from flask import Flask, request, jsonify
 from faster_whisper import WhisperModel
-from opinia_core import (assegnazioni_contributo, codice_articolo, indirizzo_loopback,
-                         opinioni_per_articolo, scegli_vincitore)
+from opinia_core import (aggiunta_come_comma, assegnazioni_contributo, codice_articolo, difetti_modifica,
+                         formula_generica, indirizzo_loopback, opinioni_per_articolo, scegli_vincitore, separa_materie_distinte,
+                         solo_una_parola_ripetuta)
 
 # Fix di compatibilita per Python 3.14 e PyAV (INVARIATO)
 _original_av_open = av.open
@@ -79,6 +80,10 @@ COSTITUZIONE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "co
 # Perimetro dell'installazione: solo i Principi fondamentali (artt. 1-12) e la Parte I, diritti e doveri dei cittadini
 # (artt. 13-54), divisi in 5 gruppi. costituzione.json resta completo: per allargare basta cambiare questo numero.
 ARTICOLO_MASSIMO = 54
+
+# Con False nessuna opinione crea articoli nuovi ("Art. 32-bis"): va sempre a uno degli articoli esistenti.
+# Con True torna il comportamento precedente (vedi "NUOVI DIRITTI").
+NUOVI_ARTICOLI = False
 
 def carica_costituzione():
     try:
@@ -399,10 +404,12 @@ def concludi_turno(motivo):
         conti = conteggi_turno()
         vincitore = scegli_vincitore(conti)
         turno["vincitore"] = vincitore
+        # le opinioni si fissano adesso: se parte subito un turno nuovo, la stesura usa comunque quelle di questo
+        opinioni = list(opinioni_per_articolo(opinioni_del_turno(), vincitore)) if vincitore else []
         salva_turno()
     print(f"Turno {turno.get('numero')} concluso ({motivo}): " + (f"provvedimento sull'articolo {vincitore}" if vincitore else "nessuna opinione"))
     if vincitore:
-        threading.Thread(target=lambda: _prova_provvedimento(vincitore), daemon=True).start()
+        threading.Thread(target=lambda: _prova_provvedimento(vincitore, opinioni), daemon=True).start()
 
 def alterna_pausa_turno():
     """Congela o riprende il countdown conservando il tempo residuo."""
@@ -423,9 +430,9 @@ def alterna_pausa_turno():
             turno["in_pausa"] = True
         salva_turno()
 
-def _prova_provvedimento(codice):
+def _prova_provvedimento(codice, opinioni):
     try:
-        genera_provvedimento(codice)
+        genera_provvedimento(codice, opinioni)
     except Exception as e:
         print(f"Provvedimento del turno non scritto ({e}): verrà ritentato quando l'interfaccia lo chiede")
 
@@ -463,6 +470,12 @@ TENTATIVI_LLM = 2
 
 class AnalisiFallita(Exception):
     """Qwen non ha risposto, o ha risposto in modo inutilizzabile: l'opinione non viene archiviata."""
+
+class ModelloNonDisponibile(AnalisiFallita):
+    """Ollama è spento o non risponde: è diverso da una risposta sbagliata, e non dice niente sull'opinione."""
+
+class OpinioneNonCompresa(Exception):
+    """Rumore, parole sconnesse o nessun articolo collegabile: si chiede di ripetere e non si archivia niente."""
 
 class OpinioneRifiutata(Exception):
     """Insulti, odio o discriminazione verso persone o gruppi: l'opinione non entra nella Costituzione."""
@@ -620,9 +633,8 @@ def chiedi_al_modello(sistema, richiesta, valida, temperatura):
             ultimo_errore = e
             print(f"Risposta LLM scartata (tentativo {tentativo}/{TENTATIVI_LLM}): {e}")
         except Exception as e:
-            ultimo_errore = e
             print(f"Ollama non disponibile: {e}")
-            break
+            raise ModelloNonDisponibile(str(e)) from e
     raise AnalisiFallita(str(ultimo_errore))
 
 def normalizza_articolo(testo_art, fallback="Art. 1"):
@@ -633,6 +645,13 @@ def normalizza_articolo(testo_art, fallback="Art. 1"):
     if match:
         return f"Art. {match.group(0)}"
     return testo_art.strip()
+
+REGOLA_NESSUN_ARTICOLO = (
+"""Se NESSUN articolo tratta davvero la materia (una richiesta nuova, insolita o fantasiosa, ad esempio "caramelle per tutti"),
+rispondi con "articolo": 0: diventerà la proposta di un nuovo articolo. Non forzare un articolo che non c'entra."""
+if NUOVI_ARTICOLI else
+"""Scegli SEMPRE un articolo dell'indice, anche per una richiesta nuova, insolita o fantasiosa: quello più vicino
+per materia o per principio. Non rispondere mai 0.""")
 
 ISTRUZIONI_ARTICOLO = f"""Sei un giurista costituzionalista. Ricevi l'opinione di un cittadino, espressa a voce.
 NON devi proporre modifiche e NON devi riscrivere l'opinione.
@@ -647,8 +666,7 @@ solo se nessun altro è pertinente. Indica anche un secondo articolo, come alter
 Il testo è trascritto automaticamente da un vocale e può contenere errori: interpretalo secondo il senso.
 Scegli in base al PROBLEMA che la persona denuncia, non al contesto in cui lo vive: in "la biblioteca del quartiere
 chiude alle sei e io esco dal lavoro alle sette" la materia è la cultura, non il lavoro.
-Se NESSUN articolo tratta davvero la materia (una richiesta nuova, insolita o fantasiosa, ad esempio "caramelle per tutti"),
-rispondi con "articolo": 0: diventerà la proposta di un nuovo articolo. Non forzare un articolo che non c'entra.
+{REGOLA_NESSUN_ARTICOLO}
 
 INDICE DEGLI ARTICOLI (numero | contenuto | argomenti tipici):
 {INDICE_ARTICOLI}
@@ -785,13 +803,39 @@ def scegli_articoli(testo, etichette):
         if not isinstance(risultato, dict):
             raise ValueError("risposta non strutturata")
         if str(risultato.get("articolo")).strip() in ("0", "None", "null", ""):
-            return 0, None   # nessun articolo tratta la materia: nascerà un nuovo diritto
+            return 0, None   # nessun articolo tratta la materia: nascerà un nuovo diritto, se NUOVI_ARTICOLI lo permette
         scelto = numero_articolo_valido(risultato.get("articolo")) or numero_articolo_valido(risultato.get("alternativa")) or 0
         return scelto, (alternativa_per(scelto, risultato.get("alternativa")) if scelto else None)
 
     numero, alternativa = chiedi_al_modello(ISTRUZIONI_ARTICOLO, f'Opinione del cittadino: "{testo}"', valida, 0.2)
-    print(f"Indice completo -> {numero or 'nessun articolo: nuovo diritto'} (alternativa {alternativa})")
+    print(f"Indice completo -> {numero or 'nessun articolo'} (alternativa {alternativa})")
+    if not numero and not NUOVI_ARTICOLI:
+        numero = articolo_piu_vicino(testo)
+        print(f"Articolo più vicino -> {numero or 'nessuno'}")
     return numero, alternativa
+
+ISTRUZIONI_VICINO = """Sei un giurista costituzionalista. Ricevi la proposta di un cittadino che nessun articolo della Costituzione italiana
+tratta direttamente: può essere insolita, ironica o fantasiosa. Prendila sul serio.
+Indica l'articolo più vicino per materia o per principio, scelto dall'elenco. Ad esempio per un bene che costa troppo
+il più vicino è un articolo sui rapporti economici, per un luogo sporco quello sull'ambiente.
+
+Rispondi SOLO con un oggetto JSON valido: {"articolo": numero}"""
+
+def articolo_piu_vicino(testo):
+    """Ultimo passo quando non si creano articoli nuovi: il modello insiste a dire "nessuno" anche se il prompt lo vieta,
+    ma sa indicare il più affine. 0 se non ci riesce."""
+    def valida(risultato):
+        numero = numero_articolo_valido(risultato.get("articolo")) if isinstance(risultato, dict) else None
+        if not numero:
+            raise ValueError("serve il numero di un articolo dell'elenco")
+        return numero
+    try:
+        return chiedi_al_modello(ISTRUZIONI_VICINO, f'Proposta del cittadino: "{testo}"\n\n'
+                                 f"ELENCO DEGLI ARTICOLI (numero | contenuto | argomenti tipici):\n{INDICE_ARTICOLI}", valida, 0.2)
+    except ModelloNonDisponibile:
+        raise
+    except AnalisiFallita:
+        return 0
 
 def scegli_articolo(testo, etichette):
     """Solo il numero dell'articolo (usato da valuta.py e riassegna_articoli.py)."""
@@ -807,8 +851,9 @@ Esempi:
 - («treni sempre in ritardo» e «sopprimono le corse»), («visite in ospedale dopo un anno») -> [16,32].
 - «stipendi troppo bassi», «attese per visite in ospedale» -> [36,32]. La sanità non riguarda lo stipendio in questo caso.
 - «le lavoratrici guadagnano meno dei colleghi», «congedi di maternità troppo brevi» -> [37,37].
-Per le istituzioni fuori dall'indice (articoli 1-54) scegli il principio più vicino. Usa 0 solo per una richiesta
-nuova che nessuna voce dell'indice tratta. Non proporre modifiche o alternative.
+Per le istituzioni fuori dall'indice (articoli 1-54) scegli il principio più vicino. """ + (
+"Usa 0 solo per una richiesta\nnuova che nessuna voce dell'indice tratta." if NUOVI_ARTICOLI else
+"Non usare mai 0: anche per una\nrichiesta nuova o insolita scegli la voce dell'indice più vicina.") + """ Non proporre modifiche o alternative.
 Restituisci solo JSON nella forma {"articoli":[numero,numero,...]}, nell'ordine delle materie ricevute, con un numero
 per ciascuna materia. Ripeti il numero quando serve, senza eliminare posizioni."""
 
@@ -826,7 +871,7 @@ def scegli_articoli_concetti(testo, concetti, etichette, gruppi):
         numeri = risposta.get("articoli") if isinstance(risposta, dict) else None
         if not isinstance(numeri, list) or len(numeri) != len(gruppi):
             raise ValueError("serve un articolo per ciascuna materia")
-        if any(type(n) is not int or (n and n not in ARTICOLI) for n in numeri):
+        if any(type(n) is not int or (n not in ARTICOLI and (n or not NUOVI_ARTICOLI)) for n in numeri):
             raise ValueError(f"articoli non validi: {numeri!r}")
         return numeri
 
@@ -851,6 +896,37 @@ def conferma_offensiva(testo):
     except AnalisiFallita:
         return True   # modello non disponibile: resta il primo giudizio
 
+ISTRUZIONI_COMPRENSIBILE = """Ricevi la trascrizione automatica di ciò che un visitatore ha detto al microfono di un'installazione dove si dice la propria opinione.
+Decidi se contiene almeno UNA opinione, lamentela, richiesta, proposta o esperienza personale comprensibile.
+
+"comprensibile": true se si capisce di che cosa parla, anche se è breve, sgrammaticata, ironica, fantasiosa, espressa con rabbia
+o con qualche parola trascritta male (es. "e treni sono sempre ritardo", "pizza gratis per tutti", "un uomo mi segue sotto casa").
+"comprensibile": false SOLO se è rumore: parole sconnesse senza un senso, prove del microfono, saluti, una parola ripetuta,
+frasi lasciate a metà che non dicono niente, oppure pezzi di una conversazione tra altre persone captati per caso
+(es. "sì no aspetta cosa no no", "prova prova uno due", "vieni qua Marco... no dai... ma che è, non si sente").
+Nel dubbio rispondi true.
+
+Rispondi SOLO con un oggetto JSON valido: {"comprensibile": true oppure false}"""
+
+def radici_in_ordine(testo):
+    return [radice(p) for p in re.findall(r"[^\W\d_]+", testo.lower()) if len(p) >= 4 and p not in PAROLE_VUOTE]
+
+def comprensibile(testo):
+    """Ferma il rumore più evidente prima dell'analisi. Se la risposta del modello è inutilizzabile, l'opinione prosegue:
+    respingere per errore chi ha parlato davvero è peggio che far passare un po' di rumore."""
+    def valida(risultato):
+        if not isinstance(risultato, dict) or not isinstance(risultato.get("comprensibile"), bool):
+            raise ValueError("risposta non strutturata")
+        return risultato["comprensibile"]
+    if solo_una_parola_ripetuta(radici_in_ordine(testo)):
+        return False
+    try:
+        return chiedi_al_modello(ISTRUZIONI_COMPRENSIBILE, f'Trascrizione: "{testo}"', valida, 0.0)
+    except ModelloNonDisponibile:
+        raise
+    except AnalisiFallita:
+        return True
+
 def estrai_concetti(testo, *, con_materie=False):
     """Estrae parole originali, etichette e, per la classificazione, i gruppi tematici."""
     in_uso = [forma for _, forma in sorted(diffusione_concetti().values(), reverse=True)[:ETICHETTE_SUGGERITE]]
@@ -860,6 +936,8 @@ def estrai_concetti(testo, *, con_materie=False):
     try:
         in_uso_norm = {normalizza_etichetta(e) for e in in_uso}
         tratti, etichette, materie, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, richiesta, lambda r: valida_concetti(r, testo, in_uso_norm), 0.2)
+    except ModelloNonDisponibile:
+        raise   # Ollama spento: non vuol dire che l'opinione non abbia concetti
     except AnalisiFallita as e:
         # di solito il modello ha indicato parole che nel testo non ci sono (a volte copiate dalle etichette di altri):
         # si riprova dicendogli l'errore e senza l'elenco delle etichette già usate
@@ -868,6 +946,8 @@ def estrai_concetti(testo, *, con_materie=False):
                       "dall'opinione. Copia SOLO pezzi che compaiono identici nell'opinione qui sopra, da 1 a 6 parole consecutive.")
         try:
             tratti, etichette, materie, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, correzione, lambda r: valida_concetti(r, testo), 0.4)
+        except ModelloNonDisponibile:
+            raise
         except AnalisiFallita as e2:
             print(f"Concetti non individuati ({e2}): l'opinione resta senza evidenze")
             return ([], [], [], False) if con_materie else ([], [], False)
@@ -878,6 +958,8 @@ def estrai_concetti(testo, *, con_materie=False):
             tratti, etichette, materie, _ = chiedi_al_modello(
                 ISTRUZIONI_CONCETTI, richiesta,
                 lambda r: valida_concetti({**r, "offensivo": False} if isinstance(r, dict) else r, testo, in_uso_norm), 0.2)
+        except ModelloNonDisponibile:
+            raise
         except AnalisiFallita as e:
             print(f"Concetti non individuati ({e}): l'opinione resta senza evidenze")
             tratti, etichette, materie = [], [], []
@@ -996,20 +1078,52 @@ def analizza_testo(testo_grezzo):
 
     # prima i concetti: le loro etichette ("stipendi bassi") aiutano a trovare gli articoli candidati
     segna_passo("concetti")
+    if not comprensibile(testo_grezzo):
+        print("Opinione non archiviata: sembra rumore")
+        raise OpinioneNonCompresa()
     concetti, etichette, materie, offensivo = estrai_concetti(testo_grezzo, con_materie=True)
     if offensivo:
         raise OpinioneRifiutata()
+    if not concetti:
+        print("Opinione non archiviata: nessun concetto riconosciuto")
+        raise OpinioneNonCompresa()
     segna_passo("articolo")
     alternativa = None
     per_materia = {}
     for i, materia in enumerate(materie):
         per_materia.setdefault(materia, []).append(i)
-    gruppi = list(per_materia.values()) or [[]]
+    gruppi = list(per_materia.values())
+    if len(gruppi) == 1 and len(concetti) > 1:
+        # Qwen a volte mette temi diversi nella stessa materia (es. sanità e treni): se le parole dei concetti
+        # puntano ad articoli nettamente diversi si separano, e l'articolo di ciascuno lo sceglie comunque il modello
+        separati = separa_materie_distinte(
+            [articoli_candidati(concetti[i] + " " + etichette[i]) for i in range(len(concetti))])
+        if separati:
+            print(f"Materie separate dalle parole dei concetti: {separati}")
+            gruppi = separati
     if len(gruppi) > 1:
-        numeri = scegli_articoli_concetti(testo_grezzo, concetti, etichette, gruppi)
+        try:
+            numeri = scegli_articoli_concetti(testo_grezzo, concetti, etichette, gruppi)
+        except ModelloNonDisponibile:
+            raise
+        except AnalisiFallita as e:
+            # succede soprattutto quando il modello insiste a dire "nessun articolo": si sceglie una materia alla volta
+            print(f"Articoli delle materie non validi ({e}): scelgo una materia alla volta")
+            numeri = [scegli_articoli("; ".join(concetti[i] for i in indici), [etichette[i] for i in indici])[0]
+                      for indici in gruppi]
     else:
         numero, alternativa = scegli_articoli(testo_grezzo, etichette)
         numeri = [numero]
+    if not NUOVI_ARTICOLI and 0 in numeri:
+        # una materia senza articolo non si forza su uno che non c'entra: restano solo i concetti delle altre
+        coppie = [(numero, indici) for numero, indici in zip(numeri, gruppi) if numero]
+        if not coppie:
+            print("Opinione non archiviata: nessun articolo collegabile")
+            raise OpinioneNonCompresa()
+        tenuti = sorted(i for _, indici in coppie for i in indici)
+        numeri = [numero for numero, _ in coppie]
+        gruppi = [[tenuti.index(i) for i in indici] for _, indici in coppie]
+        concetti, etichette = [concetti[i] for i in tenuti], [etichette[i] for i in tenuti]
     assegnazioni = []
     esistenti = nuovi_diritti_esistenti() if 0 in numeri else {}
     for numero, indici in zip(numeri, gruppi):
@@ -1053,7 +1167,7 @@ def analizza_testo(testo_grezzo):
 
 
 # ==============================================================================
-# PROVVEDIMENTO: la modifica di un articolo, scritta a partire da tutte le opinioni raccolte
+# PROVVEDIMENTO: la modifica di un articolo, scritta a partire dalle sole opinioni del turno
 # ==============================================================================
 ISTRUZIONI_PROVVEDIMENTO = """Sei un giurista costituzionalista. Ricevi un articolo della Costituzione italiana e le opinioni che i cittadini
 hanno espresso su quella materia. Scrivi UNA modifica dell'articolo che risponda a ciò che chiedono, nel loro insieme.
@@ -1061,18 +1175,20 @@ hanno espresso su quella materia. Scrivi UNA modifica dell'articolo che risponda
 Regole:
 - La modifica deve contenere misure concrete e verificabili ricavate dalle opinioni (chi è obbligato, a fare cosa, entro quali limiti):
   niente formule generiche come "la Repubblica promuove" o "tutela" senza un contenuto preciso.
+- Rispondi al PROBLEMA di chi ha parlato e mettiti dalla sua parte: la modifica deve proteggerlo o risolvere ciò che denuncia,
+  mai il contrario. Se racconta una violenza o un torto subito, tutela chi lo subisce.
 - Dai più peso alle richieste che ricorrono in più opinioni. Non inventare richieste che nessuno ha fatto.
-- "intervento" dice dove si interviene: ad esempio "Al secondo comma, dopo le parole «[parole copiate dal comma]», aggiungere"
-  oppure "Dopo il terzo comma, inserire".
-  Le parole tra « » devono essere copiate esattamente dal testo vigente e il comma citato deve esistere.
-  Se il testo vigente non ti viene fornito, usa "Aggiungere in fine il seguente comma".
-- "testo" è il testo normativo della modifica: italiano corretto, tono costituzionale, massimo 45 parole.
+- Non aggiungere eccezioni, poteri, autorità o limiti alle libertà che nessuna opinione chiede. Non togliere garanzie che l'articolo ha già.
+- Il testo vigente serve solo per capire dove intervenire: NON ricopiarlo e non riscriverlo con altre parole.
+- "intervento" dice solo DOVE va il nuovo comma, senza riportarne il testo: "Dopo il secondo comma, inserire"
+  (il comma citato deve esistere) oppure "Aggiungere in fine un comma". Non inserire parole a metà di un comma.
+- "testo" contiene SOLO il comma nuovo, una frase completa che si regge da sola: italiano corretto, tono costituzionale, massimo 45 parole.
   Come nella Costituzione, il soggetto è "La Repubblica" (mai "Il Stato").
 - "sintesi" dice in massimo 20 parole che cosa chiedono i cittadini.
 - "titolo" nomina la misura contenuta nel "testo" in massimo 12 parole, come il titolo di una legge: inizia con un sostantivo,
   parla solo della materia di queste opinioni e non aggiunge temi che le opinioni non toccano.
 
-Rispondi SOLO con un oggetto JSON valido:
+Compila SEMPRE tutti e quattro i campi. Rispondi SOLO con un oggetto JSON valido:
 {"intervento": "...", "testo": "...", "sintesi": "...", "titolo": "..."}"""
 
 ISTRUZIONI_NUOVO_ARTICOLO = """Sei un giurista costituzionalista. I cittadini hanno proposto un nuovo diritto che la Costituzione italiana
@@ -1186,34 +1302,72 @@ def confronto_provvedimento(testo_vigente, intervento):
     }
 
 
-def genera_provvedimento(codice):
-    """Restituisce la modifica per l'articolo (o il testo del nuovo articolo, per un '32-bis').
-    Viene riscritta solo se sono arrivate nuove opinioni dall'ultima stesura."""
+def genera_provvedimento(codice, opinioni=None):
+    """Restituisce la modifica per l'articolo, scritta SOLO con le opinioni del turno (quelle passate, oppure quelle
+    del turno attuale). Viene riscritta se le opinioni non sono le stesse dell'ultima stesura."""
     codice = str(codice).lower()
     nuovo = not codice.isdigit()
+    if (nuovo and not NUOVI_ARTICOLI) or (not nuovo and int(codice) not in ARTICOLI):
+        return None
+    if opinioni is None:
+        with turno_lock:
+            opinioni = list(opinioni_per_articolo(opinioni_del_turno(), codice))
+    if not opinioni:
+        return None
+    ids = [c["id"] for c in opinioni]
     with archivio_lock:
         lucchetto = _lucchetti_provvedimento.setdefault(codice, threading.Lock())
-    with lucchetto:   # due clic sulla stessa macchia non producono due stesure
-        with archivio_lock:
-            opinioni = list(opinioni_per_articolo(contributi_archiviati, codice))
-        if not opinioni or (not nuovo and int(codice) not in ARTICOLI):
-            return None
+    with lucchetto:   # due richieste insieme non producono due stesure
         precedente = provvedimenti.get(codice)
         # una stesura scritta quando il testo vigente mancava va riscritta ora che c'è
         senza_testo = bool(precedente) and not nuovo and not precedente.get("testo_vigente_fornito") \
             and bool(ARTICOLI[int(codice)].get("testo"))
-        if senza_testo:
-            precedente = None
-        if precedente and precedente["basato_su"] == len(opinioni):
+        if precedente and precedente.get("opinioni_id") == ids and not senza_testo:
             return precedente
 
-        provvedimento = stendi_provvedimento(codice, opinioni, precedente)
+        provvedimento = {**stendi_provvedimento(codice, opinioni), "opinioni_id": ids}
         provvedimenti[codice] = provvedimento
         salva_provvedimenti()
         return provvedimento
 
 
-def stendi_provvedimento(codice, opinioni, precedente=None):
+TENTATIVI_STESURA = 4   # stesure provate prima di rinunciare
+
+ISTRUZIONI_COERENZA = """Controlli le proposte di modifica della Costituzione scritte a partire dalle opinioni dei cittadini.
+Ricevi le opinioni numerate e il testo della proposta. Non giudicare lo stile né se la proposta è completa.
+
+1. "risponde_a": il numero di UNA opinione il cui problema è affrontato dalla proposta, anche solo in parte, anche con parole
+   giuridiche o con una misura che il cittadino non ha nominato. Se ce n'è più di una scegli la più vicina.
+   Scrivi 0 solo se la proposta parla di un argomento diverso da tutte le opinioni.
+2. "dannosa": true se la proposta va contro chi ha parlato, peggiora il problema che denuncia, oppure introduce eccezioni,
+   poteri, punizioni o limiti alle libertà che nessuna opinione chiede. Altrimenti false.
+   Un obbligo, un tempo massimo o una sanzione per chi causa il problema NON è dannoso.
+3. "motivo": se "risponde_a" è 0 o "dannosa" è true, che cosa non va in massimo 15 parole. Altrimenti "".
+
+Esempi:
+- 1. "un collega mi minaccia"; proposta "Il giudice può disporre la detenzione senza processo" -> {"risponde_a": 0, "dannosa": true, ...}
+- 1. "un collega mi minaccia"; proposta "Chi subisce minacce ha diritto a una protezione immediata" -> {"risponde_a": 1, "dannosa": false, ...}
+- 1. "i libri costano troppo", 2. "la scuola cade a pezzi"; proposta "Gli edifici scolastici sono controllati ogni anno"
+  -> {"risponde_a": 2, "dannosa": false, ...}
+
+Rispondi SOLO con un oggetto JSON valido: {"risponde_a": numero, "dannosa": true oppure false, "motivo": "..."}"""
+
+def incoerenza(voci, testo):
+    """Che cosa non va tra la proposta e le opinioni (una riga per opinione), oppure None se va bene.
+    Si chiede A QUALE opinione risponde: con un semplice sì/no il modello boccia le proposte che non le risolvono tutte."""
+    def valida(risultato):
+        if not isinstance(risultato, dict) or not isinstance(risultato.get("dannosa"), bool) \
+                or type(risultato.get("risponde_a")) is not int:
+            raise ValueError("risposta non strutturata")
+        if 1 <= risultato["risponde_a"] <= len(voci) and not risultato["dannosa"]:
+            return None
+        return str(risultato.get("motivo") or "").strip() or ("va contro chi ha parlato" if risultato["dannosa"]
+                                                              else "parla di un altro argomento")
+    elenco = "\n".join(f"{i}. {voce.removeprefix('- ')}" for i, voce in enumerate(voci, 1))
+    return chiedi_al_modello(ISTRUZIONI_COERENZA, f"OPINIONI:\n{elenco}\n\nPROPOSTA: {testo}", valida, 0.0)
+
+
+def stendi_provvedimento(codice, opinioni):
     nuovo = not codice.isdigit()
     articolo = opinioni[0]["articolo"]
     diffusi = sorted(diffusione_concetti(opinioni).values(), reverse=True)[:8]
@@ -1235,17 +1389,16 @@ def stendi_provvedimento(codice, opinioni, precedente=None):
             righe.append("TESTO VIGENTE: non fornito.")
         istruzioni, campi = ISTRUZIONI_PROVVEDIMENTO, ("intervento", "testo", "sintesi")
     righe.append(f"OPINIONI DEI CITTADINI ({len(opinioni)} in totale, qui le più recenti):")
+    voci = []
     for c in opinioni[-OPINIONI_PER_PROVVEDIMENTO:]:
         if len(c.get("assegnazioni", [])) > 1 and c.get("concetti"):
-            tratti = "; ".join(c["concetti"])
-            righe.append(f"- Passaggi pertinenti a questo articolo: {tratti}. Contesto della stessa opinione: {c['testo'][:300]}")
+            # solo i passaggi di questo articolo: con la frase intera i temi degli altri articoli finiscono nella modifica
+            voci.append("- " + "; ".join(c["concetti"]))
         else:
-            righe.append(f"- {c['testo'][:300]}")
-    righe.append("Quando sono indicati passaggi pertinenti, intervieni solo sulle richieste a cui quei passaggi si riferiscono.")
+            voci.append(f"- {c['testo'][:300]}")
+    righe += voci
     if diffusi:
         righe.append("CONCETTI PIÙ RICORRENTI: " + ", ".join(f"{forma} ({n})" for n, forma in diffusi))
-    if precedente:
-        righe.append(f"STESURA PRECEDENTE (da aggiornare alla luce delle nuove opinioni): {precedente['testo']}")
 
     def valida(risultato):
         if not isinstance(risultato, dict):
@@ -1263,9 +1416,36 @@ def stendi_provvedimento(codice, opinioni, precedente=None):
         return esito
 
     print(f"\n--- Stesura {'del nuovo articolo' if nuovo else 'della modifica'} per {articolo} da {len(opinioni)} opinioni ---")
-    esito = chiedi_al_modello(istruzioni, "\n".join(righe), valida, 0.5)
-    if not nuovo:
-        esito["intervento"] = intervento_verificato(esito["intervento"], ARTICOLI[int(codice)].get("testo") or "")
+    vigente = "" if nuovo else (ARTICOLI[int(codice)].get("testo") or "")
+    correzione, riserva = "", None
+    for tentativo in range(1, TENTATIVI_STESURA + 1):
+        try:
+            esito = chiedi_al_modello(istruzioni, "\n".join(righe) + correzione, valida, 0.5)
+            if not nuovo:
+                esito["intervento"] = aggiunta_come_comma(intervento_verificato(esito["intervento"], vigente))
+            sostituzione = "sostitu" in esito.get("intervento", "").lower()
+            difetti = difetti_modifica(esito["testo"], vigente, sostituzione, comma_intero=not sostituzione)
+            if not difetti:
+                motivo = incoerenza(voci, esito["testo"])
+                difetti = [f"non è coerente con le opinioni: {motivo}"] if motivo else []
+            if not difetti and formula_generica(esito["testo"]):
+                riserva = riserva or esito   # corretta e coerente, ma vaga: si usa solo se non se ne trova una più precisa
+                difetti = ["usa una formula generica («promuove», «favorisce», «sostiene»...): "
+                           "scrivi un obbligo o un diritto preciso"]
+        except ModelloNonDisponibile:
+            raise
+        except AnalisiFallita as e:
+            difetti = [str(e)]
+        if not difetti:
+            break
+        print(f"Stesura scartata ({tentativo}/{TENTATIVI_STESURA}): {'; '.join(difetti)}")
+        correzione = ("\n\nATTENZIONE: la stesura precedente è stata scartata perché " + "; ".join(difetti)
+                      + ". Scrivine una diversa che corregga questi errori.")
+    else:
+        esito = riserva
+    if not esito:
+        # meglio "non disponibile, riprova" che mostrare al pubblico una modifica che non risponde alle opinioni
+        raise AnalisiFallita("nessuna stesura ha superato i controlli")
     intervento = esito.get("intervento") or f"Dopo l'articolo {affine} è inserito il seguente articolo {codice}:"
     provvedimento = {
         "numero": codice,
@@ -1411,6 +1591,8 @@ def analizza_e_archivia(testo):
         dati_estratti = archivia_contributo(analizza_testo(testo))
     except OpinioneRifiutata:
         return risposta_errore("Questa opinione contiene parole offensive verso persone o gruppi e non può entrare nella Costituzione. Prova a riformularla.", 422)
+    except OpinioneNonCompresa:
+        return risposta_errore("Non ho capito bene la tua opinione, quindi non l'ho salvata. Riprova con una frase completa.", 422)
     except AnalisiFallita:
         return risposta_errore("L'analisi costituzionale non è disponibile in questo momento. Riprova tra poco.", 503)
     invia_a_touchdesigner(dati_estratti)
@@ -1468,6 +1650,8 @@ def test_td():
         dati_estratti = archivia_contributo(analizza_testo(frase))
     except OpinioneRifiutata:
         return risposta_errore("Opinione di test rifiutata dal filtro.", 422)
+    except OpinioneNonCompresa:
+        return risposta_errore("Opinione di test non compresa o senza un articolo collegabile.", 422)
     except AnalisiFallita:
         return risposta_errore("L'analisi costituzionale non è disponibile in questo momento.", 503)
     invia_a_touchdesigner(dati_estratti)
@@ -1538,7 +1722,7 @@ def risposta_provvedimento(codice, esito):
 
 @app.route("/provvedimento/<codice>", methods=["POST"])
 def provvedimento(codice):
-    """Scrive (o restituisce, se è ancora attuale) la modifica che nascerebbe dalle opinioni raccolte su un articolo."""
+    """Scrive (o restituisce, se è ancora attuale) la modifica che nasce dalle opinioni del turno su un articolo."""
     try:
         if not re.fullmatch(r"\d{1,3}(-[a-z]+)?", codice.lower()):
             return risposta_errore("Articolo non valido.", 404)
@@ -1546,7 +1730,7 @@ def provvedimento(codice):
     except AnalisiFallita:
         return risposta_errore("La stesura non è disponibile in questo momento. Riprova tra poco.", 503)
     if esito is None:
-        return risposta_errore("Nessuna opinione raccolta su questo articolo.", 404)
+        return risposta_errore("Nessuna opinione su questo articolo nel turno.", 404)
     return risposta_provvedimento(codice, esito)
 
 def riferimento_opinioni_prova(codice, opinioni):
@@ -1570,7 +1754,7 @@ def frasi_opinioni_prova(riferimento):
 def provvedimento_prova(numero, codice):
     """Genera una proposta per l'anteprima usando opinioni di prova, senza archiviarla."""
     codice = codice.lower()
-    if not re.fullmatch(r"\d{1,3}(-[a-z]+)?", codice) or (codice.isdigit() and int(codice) not in ARTICOLI):
+    if not re.fullmatch(r"\d{1,3}(-[a-z]+)?", codice) or (int(codice) not in ARTICOLI if codice.isdigit() else not NUOVI_ARTICOLI):
         return risposta_errore("Articolo non valido.", 404)
     dati = request.get_json(silent=True)
     n = dati.get("opinioni_prova") if isinstance(dati, dict) else None

@@ -1,0 +1,16 @@
+# Dati dei visitatori: restano solo sul computer dell'installazione, mai su GitHub
+contributi*.jsonl
+provvedimenti*.json
+turno.json
+*.tmp
+
+# Registrazioni audio e certificati
+*.webm
+*.wav
+*.pem
+
+# File generati dal computer
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
