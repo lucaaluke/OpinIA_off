@@ -34,8 +34,10 @@
             <img class="tondo-aura a1" src="/interfaccia/tondo/aura1.svg" alt="">
             <img class="tondo-aura a2" src="/interfaccia/tondo/aura2.svg" alt="">
             <img class="tondo-anello" id="tondoAnello" src="/interfaccia/tondo/anello.svg" alt="">
-            <p class="tondo-tempo" id="tondoTempo">1:00</p>
-            <p class="tondo-stato" id="tondoStato"></p>
+            <div class="tondo-registrazione">
+                <p class="tondo-tempo" id="tondoTempo">1:00</p>
+                <p class="tondo-stato" id="tondoStato"></p>
+            </div>
             <p class="tondo-elabora" id="tondoElabora" role="status"></p>
             <p class="tondo-frase" id="tondoFrase"></p>
             <svg class="tondo-grafico" id="tondoGrafico" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
@@ -44,6 +46,7 @@
                 <button class="azione primaria" id="btnConferma" type="button">CONFERMA E INVIA</button>
                 <button class="azione" id="btnRiregistra" type="button">RIPROVA</button>
                 <button class="azione primaria" id="btnRiprova" type="button">RIPROVA</button>
+                <button class="azione primaria" id="btnContinua" type="button" hidden>VEDI IL GRAFICO</button>
             </div>
             <div class="tondo-decisione" id="tondoDecisione">
                 <div class="dec-attesa" id="decAttesa">
@@ -161,6 +164,9 @@
     <div class="turno-prova">
         <p class="turno-prova-stato" id="statoOpinioniProva" role="status"></p>
         <p class="turno-indicazione" id="indicazioneRegistrazione">Clicca per registrare</p>
+        <button id="btnEsitoTurno" type="button" hidden>Vedi l’esito del turno</button>
+        <p class="turno-prova-stato" id="statoArduino" role="status"></p>
+        <button id="btnArduino" type="button" hidden>Collega Arduino</button>
         <button id="btnAddOpinion" type="button" title="Aggiunge un’opinione di prova al grafico" disabled>Add opinion</button>
     </div>
 

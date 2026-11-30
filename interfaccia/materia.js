@@ -1,5 +1,5 @@
 /* OpinIA — logica dell'interfaccia
- * Fasi: panoramica -> ascolto -> trascrizione -> conferma -> analisi -> concetti -> esito -> panoramica
+ * Fasi della voce: grafico -> pronto -> ascolto -> trascrizione -> conferma -> analisi -> concetti -> grafico
  *       panoramica <-> dettaglio (clic su un organismo, sul registro o sugli articoli più discussi)
  * Le rotte del server sono le stesse di sempre: /trascrivi, /analizza, /dati, /provvedimento/<codice>, /provvedimenti,
  * /test_td, /azzera, più /articoli (titolo e argomento breve di ogni articolo).
@@ -27,11 +27,11 @@
 
     // ==================================================================== fasi
     const GRUPPI = {
-        inizio: 'inizio', panoramica: 'riposo', ascolto: 'voce', trascrizione: 'voce', conferma: 'voce', avviso: 'voce',
+        inizio: 'inizio', panoramica: 'riposo', pronto: 'voce', ascolto: 'voce', trascrizione: 'voce', conferma: 'voce', avviso: 'voce',
         analisi: 'lettura', concetti: 'lettura', esito: 'esito', dettaglio: 'dettaglio'
     };
     const TESTI_CERCHIO = {
-        inizio: ['INIZIA A', 'PARLARE'], panoramica: ['INIZIA A', 'PARLARE'], ascolto: ['TOCCA PER', 'FINIRE'], trascrizione: ['TRASCRIVO'],
+        inizio: ['INIZIA A', 'PARLARE'], pronto: ['INIZIA A', 'PARLARE'], panoramica: ['INIZIA A', 'PARLARE'], ascolto: ['TOCCA PER', 'FINIRE'], trascrizione: ['TRASCRIVO'],
         conferma: ['È GIUSTO?'], avviso: ['RIPROVA'], analisi: [''], concetti: [''], esito: ['PARLA', 'ANCORA'], dettaglio: ['INIZIA A', 'PARLARE']
     };
     let fase = 'inizio';
@@ -39,6 +39,7 @@
     let sequenza = 0;                  // annulla le animazioni di un percorso interrotto
 
     function impostaFase(nuova, mantieniGrafico = false) {
+        if (nuova !== 'concetti') proseguiDaiConcetti?.();
         fase = nuova;
         document.body.dataset.fase = nuova;
         document.body.dataset.gruppo = GRUPPI[nuova];
@@ -55,6 +56,7 @@
             pulisciTondo(mantieniGrafico);
             if (!mantieniGrafico) mostraRiposo();
         }
+        aggiornaLedAzioneArduino();
     }
     function impostaGruppo(i) {
         gruppoAperto = i;
@@ -703,7 +705,16 @@
     let registratore = null, flussoMic = null, contestoAudio = null, analizzatore = null, datiLivello = null;
     let riconoscimento = null, testoLive = '', testoDaConfermare = null;
     let inizioAscolto = 0, durataAscolto = 0, timerFine = 0, cicloLivello = 0;
-    const ETICHETTA_ASCOLTO = 'TI ASCOLTO  ·  TOCCA IL CERCHIO PER FINIRE';
+    let avvioAscoltoInCorso = false, ascoltoDaArduino = false;
+    let arduinoCollegato = false, pulsanteRegistrazionePremuto = false;
+    let proseguiDaiConcetti = null;
+    let scrittoreArduino = null, statoLedAzioneArduino = null;
+    let paginaArduinoAttiva = true;
+    const codificaArduino = new TextEncoder();
+
+    function etichettaAscolto() {
+        return ascoltoDaArduino ? 'TI ASCOLTO  ·  RILASCIA IL PULSANTE PER FINIRE' : 'TI ASCOLTO  ·  TOCCA IL CERCHIO PER FINIRE';
+    }
 
     // ---------------------------------------------------------------- il tondo
     let paroleMostrate = [];
@@ -888,8 +899,18 @@
     }
 
     function puoParlare() { return !ffInCorso && (!turnoStato || turnoStato.stato === 'aperto'); }
+    function mostraIstruzioniRegistrazione() {
+        $('tondoStato').textContent = arduinoCollegato ? 'TIENI PREMUTO IL PULSANTE PER ESSERE ASCOLTATO' : 'Clicca il cerchio o premi Spazio per registrare';
+    }
+    function apriRegistrazione() {
+        if (fase !== 'inizio' || !puoParlare()) return;
+        pulisciTondo();
+        impostaFase('pronto');
+        mostraIstruzioniRegistrazione();
+    }
     function premiCerchio() {
-        if ((fase === 'inizio' || fase === 'avviso') && puoParlare()) avviaAscolto();
+        if (fase === 'inizio') apriRegistrazione();
+        else if ((fase === 'pronto' || fase === 'avviso') && puoParlare()) avviaAscolto();
         else if (fase === 'ascolto') fermaAscolto();
     }
 
@@ -905,20 +926,33 @@
         timerFase = setTimeout(() => { if (fase === 'avviso') tornaInizio(); }, SECONDI_AVVISO * 1000);
     }
 
-    async function avviaAscolto() {
-        sequenza++;
+    async function avviaAscolto(daArduino = false) {
+        if (avvioAscoltoInCorso || !puoParlare()) return;
+        avvioAscoltoInCorso = true;
+        const percorso = ++sequenza;
+        const faseIniziale = fase;
+        let flusso;
+        try {
+            flusso = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (e) {
+            if (percorso === sequenza && fase === faseIniziale && (!daArduino || pulsanteRegistrazionePremuto)) {
+                avvisa('Microfono non disponibile: controlla che sia collegato e consentito.');
+            }
+            return;
+        } finally {
+            avvioAscoltoInCorso = false;
+        }
+        if (percorso !== sequenza || fase !== faseIniziale || !puoParlare() || (daArduino && !pulsanteRegistrazionePremuto)) {
+            flusso.getTracks().forEach((t) => t.stop());
+            return;
+        }
         $('volo').replaceChildren();
         rilasciaOpinioneInAttesa();
         focus = null;
         testoDaConfermare = null;
-        try {
-            flussoMic = await navigator.mediaDevices.getUserMedia({ audio: true });
-        } catch (e) {
-            avvisa('Microfono non disponibile: controlla che sia collegato e consentito.');
-            return;
-        }
         const pezzi = [];
-        registratore = new MediaRecorder(flussoMic);
+        flussoMic = flusso;
+        registratore = new MediaRecorder(flusso);
         registratore.ondataavailable = (e) => { if (e.data && e.data.size) pezzi.push(e.data); };
         const questo = registratore;
         registratore.onstop = () => {
@@ -927,19 +961,21 @@
             trascrivi(new Blob(pezzi, { type: questo.mimeType || 'audio/webm' }));
         };
         registratore.start();
+        ascoltoDaArduino = daArduino;
         inizioAscolto = performance.now();
         durataAscolto = 0;
         arcoPrec = -1;
         pulisciTondo();
         impostaFase('ascolto');
         $('anello').classList.remove('gira');
-        scriviAnello(ETICHETTA_ASCOLTO, '');
+        scriviAnello(etichettaAscolto(), '');
         avviaLivello(flussoMic);
         avviaParoleLive();
         timerFine = setTimeout(() => { if (fase === 'ascolto') fermaAscolto(); }, DURATA_MAX_SECONDI * 1000);
     }
 
     function chiudiMicrofono() {
+        ascoltoDaArduino = false;
         clearTimeout(timerFine);
         fermaParoleLive();
         fermaLivello();
@@ -960,6 +996,109 @@
         if (registratore) registratore.annullato = true;
         chiudiMicrofono();
         tornaInizio();
+    }
+
+    function azioneArduino() {
+        if (fase === 'conferma' && testoDaConfermare) return confermaInvio;
+        if (fase === 'concetti') return proseguiDaiConcetti;
+        if (fase === 'inizio' && turnoStato && !ffInCorso) return avantiVeloce;
+        return null;
+    }
+
+    async function aggiornaLedAzioneArduino(acceso = paginaArduinoAttiva && Boolean(azioneArduino()), reinvia = false) {
+        const scrittore = scrittoreArduino;
+        if (!scrittore || (!reinvia && acceso === statoLedAzioneArduino)) return;
+        if (reinvia && scrittore.desiredSize <= 0) return;
+        statoLedAzioneArduino = acceso;
+        try {
+            await scrittore.write(codificaArduino.encode(acceso ? 'L2:1\n' : 'L2:0\n'));
+        } catch {
+            if (scrittoreArduino === scrittore && statoLedAzioneArduino === acceso) statoLedAzioneArduino = null;
+        }
+    }
+
+    function gestisciPulsanteArduino(segnale) {
+        // Lo sketch numera i pin 2, 3 e 4 come pulsanti 1, 2 e 3.
+        if (/^P[1-3]$/.test(segnale)) {
+            $('statoArduino').textContent = 'Arduino collegato · ultimo pulsante: pin ' + (Number(segnale[1]) + 1);
+        }
+        switch (segnale) {
+            case 'P1': apriRegistrazione(); break;
+            case 'P2':
+                if (pulsanteRegistrazionePremuto) break;
+                pulsanteRegistrazionePremuto = true;
+                if ((fase === 'pronto' || fase === 'avviso' || fase === 'conferma') && puoParlare()) avviaAscolto(true);
+                break;
+            case 'R2':
+                pulsanteRegistrazionePremuto = false;
+                if (ascoltoDaArduino && fase === 'ascolto') fermaAscolto();
+                break;
+            case 'P3': azioneArduino()?.(); break;
+        }
+    }
+
+    async function collegaArduino(porta) {
+        const pulsante = $('btnArduino');
+        const stato = $('statoArduino');
+        const indicazione = $('indicazioneRegistrazione');
+        if (pulsante.disabled) return;
+        pulsante.disabled = true;
+        stato.textContent = '';
+        let reader, writer, timerAvvioArduino, timerLedArduino;
+        try {
+            porta ??= await navigator.serial.requestPort();
+            await porta.open({ baudRate: 115200 });
+            reader = porta.readable.getReader();
+            writer = porta.writable?.getWriter();
+            arduinoCollegato = true;
+            pulsante.hidden = true;
+            stato.textContent = 'Arduino collegato';
+            indicazione.textContent = 'Premi il pulsante di accesso per registrare';
+            if (fase === 'pronto') mostraIstruzioniRegistrazione();
+            if (writer) {
+                // Dopo il riavvio, ripeti lo stato per recuperare eventuali comandi persi.
+                timerAvvioArduino = setTimeout(() => {
+                    scrittoreArduino = writer;
+                    aggiornaLedAzioneArduino();
+                    timerLedArduino = setInterval(() => aggiornaLedAzioneArduino(undefined, true), 1000);
+                }, 1200);
+            }
+
+            const decodifica = new TextDecoder();
+            let rigaIncompleta = '';
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                const righe = (rigaIncompleta + decodifica.decode(value, { stream: true })).split('\n');
+                rigaIncompleta = righe.pop();
+                for (const riga of righe) gestisciPulsanteArduino(riga.trim());
+            }
+        } catch (e) {
+            if (!reader && e.name !== 'NotFoundError') {
+                stato.textContent = 'Porta seriale non disponibile. Chiudi il Monitor Seriale o le altre schede di OpinIA e riprova.';
+            }
+        } finally {
+            clearTimeout(timerAvvioArduino);
+            clearInterval(timerLedArduino);
+            arduinoCollegato = false;
+            pulsanteRegistrazionePremuto = false;
+            const spegnimento = aggiornaLedAzioneArduino(false);
+            scrittoreArduino = null;
+            statoLedAzioneArduino = null;
+            if (ascoltoDaArduino && fase === 'ascolto') annullaAscolto();
+            if (fase === 'pronto') mostraIstruzioniRegistrazione();
+            proseguiDaiConcetti?.();
+            if (reader) {
+                reader.releaseLock();
+                stato.textContent = 'Arduino scollegato';
+            }
+            await spegnimento;
+            writer?.releaseLock();
+            if (porta?.readable || porta?.writable) await porta.close().catch(() => {});
+            indicazione.textContent = 'Clicca per registrare';
+            pulsante.hidden = false;
+            pulsante.disabled = false;
+        }
     }
 
     // l'alone del cerchio respira con la voce
@@ -1005,7 +1144,7 @@
                 if (evento.results[i].isFinal) testoLive += evento.results[i][0].transcript + ' ';
                 else provvisorio += evento.results[i][0].transcript;
             }
-            if (fase === 'ascolto') scriviAnello(ETICHETTA_ASCOLTO, testoLive.trim(), provvisorio);
+            if (fase === 'ascolto') scriviAnello(etichettaAscolto(), testoLive.trim(), provvisorio);
         };
         riconoscimento.onerror = () => {};
         riconoscimento.onend = () => { if (fase === 'ascolto' && riconoscimento) { try { riconoscimento.start(); } catch (e) {} } };
@@ -1031,7 +1170,7 @@
                 testoDaConfermare = String(dati.testo);
                 impostaFase('conferma');
                 $('anello').classList.remove('gira');
-                scriviAnello('HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE', testoDaConfermare);
+                scriviAnello(arduinoCollegato ? 'CONTROLLA IL TESTO E PREMI IL TASTO AZIONE PER INVIARE' : 'HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE', testoDaConfermare);
             } else {
                 avvisa((dati && dati.errore) || 'Non sono riuscito a capire. Riprova.');
             }
@@ -1042,7 +1181,6 @@
 
     function riregistra() {
         if (fase !== 'conferma') return;
-        testoDaConfermare = null;
         avviaAscolto();
     }
 
@@ -1192,7 +1330,20 @@
         if (segni.length) {
             await raccogliConcetti(p, segni, vivo);
             if (!vivo()) return;
-            if (!riduci) await pausa(CONCETTI_AL_CENTRO_MS);
+        }
+        if (arduinoCollegato) {
+            $('tondoStato').textContent = 'PREMI IL TASTO AZIONE PER VEDERE IL GRAFICO';
+            const continua = $('btnContinua');
+            continua.hidden = false;
+            await new Promise((resolve) => {
+                proseguiDaiConcetti = resolve;
+                aggiornaLedAzioneArduino();
+            });
+            proseguiDaiConcetti = null;
+            continua.hidden = true;
+            aggiornaLedAzioneArduino();
+        } else if (segni.length && !riduci) {
+            await pausa(CONCETTI_AL_CENTRO_MS);
         }
         await turnoPronto;
         if (!vivo()) return;
@@ -1523,6 +1674,7 @@
 
     // ---------------------------------------------------------------- il turno di 15 minuti
     let turnoStato = null, turnoLetto = 0, ffInCorso = false, avantiFino = 0;
+    let esitoTurnoDaAprire = false;
     function applicaTurno(dati) {
         if (!Number.isInteger(dati?.numero) || !['aperto', 'concluso'].includes(dati.stato)) {
             throw new Error('Stato del turno non valido');
@@ -1531,12 +1683,15 @@
         if (prima && (dati.numero < prima.numero
                 || (dati.numero === prima.numero && (dati.adesso < prima.adesso
                     || (prima.stato === 'concluso' && dati.stato === 'aperto'))))) return;
+        if (!prima) esitoTurnoDaAprire = dati.stato === 'concluso';
+        else if (prima.numero !== dati.numero) esitoTurnoDaAprire = false;
         turnoStato = dati;
         turnoLetto = performance.now();
         const cambiati = !prima || prima.numero !== dati.numero || prima.stato !== dati.stato || prima.in_pausa !== dati.in_pausa
             || prima.vincitore !== dati.vincitore
             || JSON.stringify(prima.articoli) !== JSON.stringify(dati.articoli);
-        if (cambiati && fase === 'inizio') mostraRiposo();
+        if (fase === 'pronto' && dati.stato === 'concluso') tornaInizio();
+        else if (cambiati && fase === 'inizio') mostraRiposo();
         aggiornaPulsanteTurno();
     }
     async function leggiTurno() {
@@ -1563,13 +1718,19 @@
     }
     // la schermata di riposo (e finale): il grafico del turno, oppure il provvedimento se il turno è concluso
     function mostraRiposo() {
-        if (turnoStato && turnoStato.stato === 'concluso') mostraDecisione();
+        if (turnoStato?.stato === 'concluso' && !esitoTurnoDaAprire) mostraDecisione();
         else {
             decisioneMostrata = '';
             fermaVociFluttuanti();
             $('tondo').classList.remove('deciso', 'esito-visibile');
-            preparaSpicchi();
+            preparaSpicchi({ vince: esitoTurnoDaAprire ? String(turnoStato.vincitore || '') : '' });
         }
+    }
+    function apriEsitoTurno() {
+        if (fase !== 'inizio' || !esitoTurnoDaAprire || ffInCorso) return;
+        esitoTurnoDaAprire = false;
+        mostraRiposo();
+        aggiornaPulsanteTurno();
     }
     function aggiungiOpinioneProva() {
         if (fase !== 'inizio' || $('btnAddOpinion').disabled) return;
@@ -2066,8 +2227,11 @@
         pausa.textContent = turnoStato && turnoStato.in_pausa ? 'RIPRENDI' : 'PAUSA';
         pausa.disabled = !turnoStato || concluso || ffInCorso;
         $('indicazioneRegistrazione').hidden = !puoParlare();
+        $('btnEsitoTurno').hidden = !esitoTurnoDaAprire;
+        $('btnEsitoTurno').disabled = ffInCorso;
         $('btnAddOpinion').disabled = !turnoStato || ffInCorso || !(Object.keys(articoli).length || turnoStato.articoli?.length);
         document.body.classList.toggle('turno-in-pausa', !!(turnoStato && turnoStato.in_pausa));
+        aggiornaLedAzioneArduino();
     }
     async function alternaPausa() {
         if (!turnoStato || turnoStato.stato !== 'aperto' || ffInCorso) return;
@@ -2287,6 +2451,21 @@
     }
 
     // ==================================================================== eventi
+    if ('serial' in navigator) {
+        $('btnArduino').hidden = false;
+        $('btnArduino').addEventListener('click', () => collegaArduino());
+        navigator.serial.getPorts().then((porte) => {
+            if (porte.length === 1) collegaArduino(porte[0]);
+        }).catch(() => {});
+        window.addEventListener('pagehide', () => {
+            paginaArduinoAttiva = false;
+            aggiornaLedAzioneArduino();
+        });
+        window.addEventListener('pageshow', () => {
+            paginaArduinoAttiva = true;
+            aggiornaLedAzioneArduino();
+        });
+    }
     $('cerchio').addEventListener('click', premiCerchio);
     $('cerchio').addEventListener('pointermove', (e) => {
         const r = e.currentTarget.getBoundingClientRect();
@@ -2294,15 +2473,13 @@
         e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
     });
     $('tondoDisco').addEventListener('scroll', (e) => { e.currentTarget.scrollTop = 0; e.currentTarget.scrollLeft = 0; });
-    // dentro il tondo: all'inizio si comincia, mentre si parla si finisce, sugli articoli si passa alla panoramica
-    $('tondoDisco').addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
-        if ((fase === 'inizio' || fase === 'avviso') && puoParlare()) avviaAscolto();
-        else if (fase === 'ascolto') fermaAscolto();
-    });
+    // Il cerchio apre la registrazione dal grafico e avvia o ferma l'ascolto.
+    $('tondoDisco').addEventListener('click', (e) => { if (!e.target.closest('button')) premiCerchio(); });
     $('btnTurno').addEventListener('click', (e) => { e.currentTarget.blur(); avantiVeloce(); });
     $('btnConferma').addEventListener('click', confermaInvio);
     $('btnRiregistra').addEventListener('click', riregistra);
+    $('btnContinua').addEventListener('click', () => proseguiDaiConcetti?.());
+    $('btnEsitoTurno').addEventListener('click', apriEsitoTurno);
     $('btnPausa').addEventListener('click', alternaPausa);
     $('btnAddOpinion').addEventListener('click', aggiungiOpinioneProva);
     $('btnVediProvvedimento').addEventListener('click', () => cambiaVistaProvvedimento(true));
@@ -2314,7 +2491,7 @@
         }
     });
     $('btnTorna').addEventListener('click', tornaPanoramica);
-    $('btnParlaAncora').addEventListener('click', () => { tornaInizio(); avviaAscolto(); });
+    $('btnParlaAncora').addEventListener('click', () => { tornaInizio(); apriRegistrazione(); });
     $('btnEsplora').addEventListener('click', (e) => { e.currentTarget.blur(); if (fase === 'inizio') impostaFase('panoramica'); });
     $('btnRiprova').addEventListener('click', () => { if (fase === 'avviso') avviaAscolto(); });
     // durante l'ascolto il timer al centro è anche il comando per finire
@@ -2347,7 +2524,7 @@
     function indietro() {
         if (fase === 'dettaglio') chiudiDettaglio();
         else if (fase === 'ascolto') annullaAscolto();
-        else if (fase === 'esito' || fase === 'avviso' || fase === 'conferma') tornaInizio();
+        else if (fase === 'pronto' || fase === 'esito' || fase === 'avviso' || fase === 'conferma') tornaInizio();
         else if (fase === 'panoramica' && document.body.classList.contains('registro-aperto')) chiudiRegistro();
         else if (fase === 'panoramica' && gruppoAperto >= 0) impostaGruppo(-1);
         else if (fase === 'panoramica') impostaFase('inizio');

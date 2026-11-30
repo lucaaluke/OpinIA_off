@@ -444,8 +444,9 @@ body[data-gruppo="lettura"] .anello { transform: translateX(-30vw) scale(.9); }
     pointer-events: none;
     transition: opacity .5s ease;
 }
-body[data-fase="conferma"] .azioni, body[data-fase="avviso"] .azioni { opacity: 1; pointer-events: auto; }
-#btnRiprova, body[data-fase="avviso"] #btnConferma, body[data-fase="avviso"] #btnRiregistra { display: none; }
+body[data-fase="conferma"] .azioni, body[data-fase="avviso"] .azioni,
+body[data-fase="concetti"] .azioni:has(#btnContinua:not([hidden])) { opacity: 1; pointer-events: auto; }
+#btnRiprova, body:not([data-fase="conferma"]) #btnConferma, body:not([data-fase="conferma"]) #btnRiregistra { display: none; }
 body[data-fase="avviso"] #btnRiprova { display: inline-block; }
 /* all'inizio c'è solo il cerchio: niente cartellino, avvertenze o comandi */
 body[data-gruppo="inizio"] .cartellino,
@@ -948,6 +949,30 @@ body[data-gruppo="voce"] .tondo-tempo, body[data-gruppo="lettura"] .tondo-tempo 
     transition: opacity .4s ease;
 }
 body[data-gruppo="inizio"] .tondo-stato, body[data-gruppo="esito"] .tondo-stato, .tondo.diviso .tondo-stato { opacity: 0; }
+.tondo-registrazione { display: contents; }
+body[data-fase="pronto"] .tondo-registrazione {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: calc(var(--d) * .025);
+    pointer-events: none;
+}
+body[data-fase="pronto"] :is(.tondo-tempo, .tondo-stato) {
+    position: static;
+    color: #000;
+}
+body[data-fase="pronto"] .tondo-tempo {
+    font-size: calc(var(--d) * .10);
+    transition: opacity .3s ease;
+}
+body[data-fase="pronto"] .tondo-stato {
+    padding-inline: 12%;
+    font-size: max(15px, calc(var(--d) * .027));
+    letter-spacing: .03em;
+    text-transform: none;
+}
 /* Mentre la macchina lavora (trascrizione e analisi) la scritta grigia in basso lascia il posto a un messaggio
    più grande, che dice il passo in corso ("Sto cercando i concetti chiave…"). Un riflesso lo attraversa piano. */
 body[data-fase="trascrizione"] .tondo-stato, body[data-fase="analisi"] .tondo-stato { opacity: 0; }
