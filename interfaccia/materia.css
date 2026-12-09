@@ -1036,25 +1036,22 @@ body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase 
     z-index: 3;
     opacity: 0;
     filter: blur(var(--sfocatura-contesto));
-    will-change: opacity, filter;
+    will-change: opacity;
     transition: opacity 1.3s var(--curva-tondo);
 }
 .tondo-frase-sfocata .ck { visibility: hidden; }
 .tondo-frase-sfocata .ck::before { content: none; }
 .tondo-frase-sfocata.concetti-accesi { opacity: 1; }
-/* Poi il resto si sfoca di più e svanisce (.contesto-via, .9s come CONCETTI_SPARISCE_MS): si muove solo la copia,
-   un livello unico, quindi anche la sfocatura che cresce resta fluida. Infine i concetti si raccolgono in colonna
-   al centro del cerchio (.concetti-raccolti; lo scivolamento lo anima raccogliConcetti). */
+/* La copia sfocata svanisce in .9s, come CONCETTI_SPARISCE_MS. Poi i concetti si raccolgono al centro. */
 .tondo-frase-sfocata.contesto-via {
     opacity: 0;
-    filter: blur(calc(var(--sfocatura-contesto) * 3));
-    transition: opacity .9s var(--curva-tondo), filter .9s var(--curva-tondo);
+    transition: opacity .9s var(--curva-tondo);
 }
 @media (prefers-reduced-motion: reduce) {
     .tondo-frase .contesto-concetti, .tondo-frase-sfocata, .tondo-frase-sfocata.contesto-via { transition: none; }
 }
-/* il tratto rosa e lo scivolamento al centro su livelli propri: niente ridisegni durante l'animazione */
-.tondo-frase .ck.acceso::before { will-change: transform, opacity; }
+/* Prepara il livello del tratto rosa prima che inizi a disegnarsi. */
+.tondo-frase:not(.tondo-frase-sfocata) .ck::before { will-change: transform, opacity; }
 .tondo-frase.contesto-via .ck { will-change: transform; }
 .tondo-frase.concetti-raccolti { top: 50%; transform: translate(-50%, -50%); }
 .tondo-frase.concetti-raccolti .contesto-concetti { display: none; }
@@ -1064,7 +1061,16 @@ body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase 
 .tondo-frase .w.nuova { animation: tondo-parola .38s var(--curva-tondo) both; }
 @keyframes tondo-parola { from { opacity: 0; transform: translateY(.16em); } }
 /* i concetti: un tratto rosa sfumato si disegna sotto ogni parola, da sinistra a destra (Vector 132-137) */
-.tondo-frase .ck { position: relative; background: none !important; color: inherit !important; box-shadow: none !important; }
+.tondo-frase .ck {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    position: relative;
+    isolation: isolate;
+    background: none !important;
+    color: inherit !important;
+    box-shadow: none !important;
+}
 .tondo-frase .ck::before {
     content: "";
     position: absolute;
@@ -1079,9 +1085,11 @@ body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase 
     transform: scaleX(0);
     transform-origin: left center;
 }
-.tondo-frase .ck.acceso { isolation: isolate; }
 .tondo-frase .ck.acceso::before { animation: tondo-evidenza .9s var(--curva-tondo) var(--ritardo-evidenza, 0ms) both; }
 @keyframes tondo-evidenza { to { opacity: 1; transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+    .tondo-frase .ck.acceso::before { animation: none; opacity: 1; transform: none; }
+}
 /* Grafico a barre circolare: una barra per articolo nei 5 gruppi della Costituzione, un tassello per opinione. */
 body[data-gruppo="inizio"] .tondo-disco:hover .tondo-aura,
 .tondo.grafico-grande .tondo-anello { opacity: 0; }
@@ -1091,12 +1099,14 @@ body[data-gruppo="inizio"] .tondo-disco:hover .tondo-aura,
     inset: 0;
     width: 100%;
     height: 100%;
-    overflow: visible;
     pointer-events: none;
     opacity: 0;
     transform: scale(1);
     transition: opacity .85s var(--curva-tondo), transform .85s var(--curva-tondo);
 }
+/* L'inquadratura si muove su un livello che contiene tutto il grafico. */
+.tondo-vista { width: 100%; height: 100%; will-change: transform; }
+.tondo-vista > svg { display: block; width: 100%; height: 100%; overflow: visible; }
 body[data-gruppo="lettura"] .tondo-grafico { will-change: opacity; }
 .tondo.grafico-piccolo .tondo-grafico { opacity: 1; transform: scale(.5); }
 .tondo.grafico-grande .tondo-grafico { opacity: 1; transform: scale(1); }
@@ -1190,7 +1200,6 @@ body[data-gruppo="inizio"] .tondo.deciso ~ .tondo-pausa { opacity: 0; pointer-ev
     transform: scale(1.06);
 }
 /* la vista del grafico: si ingrandisce sulla barra che riceve un'opinione, poi torna intera */
-.sp-vista { transform-box: view-box; transform-origin: 0 0; }
 /* il timer torna solo quando la vista si è quasi allontanata (l'allontanamento dura 2,2 s e parte piano) */
 .tondo-grafico .sp-centro { transition: opacity .7s var(--curva-tondo) 1.4s; }
 .tondo .tondo-grafico.ravvicinata .sp-centro { opacity: 0; transition-duration: .25s; transition-delay: 0s; }

@@ -734,7 +734,7 @@
         $('tondoStato').textContent = '';
         $('tondo').classList.remove('diviso', 'anello-attivo', 'grafico-piccolo', 'grafico-grande', 'grafico-via');
         if (!mantieniGrafico) {
-            $('tondoGrafico').replaceChildren();
+            $('tondoSpicchi').replaceChildren();
             spicchi = null;
         }
         $('tondoTempo').textContent = tempoRestante(DURATA_MAX_SECONDI);
@@ -1245,7 +1245,7 @@
     const CONCETTI_LETTURA_MS = 900;      // la frase intera, nitida, prima che parta l'evidenziazione
     const CONCETTI_INTERVALLO_MS = 450;   // tra l'accensione di un concetto e il successivo
     const CONCETTI_SOSTA_MS = 1600;       // concetti accesi e resto sfocato
-    const CONCETTI_SPARISCE_MS = 900;     // il resto della frase si sfoca di più e svanisce (come in materia.css)
+    const CONCETTI_SPARISCE_MS = 900;     // il resto della frase svanisce (come in materia.css)
     const CONCETTI_RACCOLTA_MS = 1300;    // i concetti scivolano al centro del cerchio
     const CONCETTI_AL_CENTRO_MS = 3000;   // i concetti fermi al centro, prima del grafico
     const CLASSI_CONCETTI = ['concetti-accesi', 'contesto-via', 'concetti-raccolti'];
@@ -1282,8 +1282,9 @@
         const prima = segni.map((s) => s.getBoundingClientRect());
         togliFraseSfocata();
         p.classList.add('concetti-raccolti');
+        const dopo = segni.map((s) => s.getBoundingClientRect());
         const animazioni = segni.map((s, i) => {
-            const a = prima[i], b = s.getBoundingClientRect();
+            const a = prima[i], b = dopo[i];
             const dx = a.left + a.width / 2 - (b.left + b.width / 2);
             const dy = a.top + a.height / 2 - (b.top + b.height / 2);
             return s.animate([
@@ -1371,8 +1372,10 @@
         }
         preparaSpicchi({ nuovi: destinazioni.keys() });
         // il grafico compare già ravvicinato sulla barra che riceve l'opinione...
-        const primo = spicchi.voci.find((v) => destinazioni.has(v.codice) && v.opinioni < v.n);
-        if (primo) muoviVista(inquadratura(primo, primo.opinioni + 1), 0);
+        const primo = Array.from(destinazioni.keys())
+            .map((codice) => spicchi.voci.find((v) => v.codice === codice && v.opinioni < v.n))
+            .find(Boolean);
+        if (primo && !riduci) muoviVista(inquadratura(primo, primo.opinioni + 1), 0);
         $('tondo').classList.add('diviso', 'grafico-grande');
         if (!riduci) await finisciAnimazioni($('tondoGrafico').getAnimations());
         if (!vivo()) return;
@@ -1502,7 +1505,7 @@
     }
     // Gli articoli toccati dall'opinione partono con un tassello in meno, che entra con l'animazione.
     function preparaSpicchi(opz = {}, conteggi = conteggiGrafico()) {
-        const svg = $('tondoGrafico');
+        const grafico = $('tondoGrafico');
         const scena = document.createDocumentFragment();
         const nuovi = new Set(opz.nuovi);
         const gruppiGrafico = postiGrafico(conteggi);
@@ -1514,7 +1517,7 @@
         const raggioBanda = (k) => Math.min(SP.r1, SP.r0 + k * spessore);
         const tutte = [];
         spicchi = { voci: [], tutte, raggioBanda, spessore };
-        svg.style.setProperty('--tratto-banda', Math.min(.3, spessore * .06));
+        grafico.style.setProperty('--tratto-banda', Math.min(.3, spessore * .06));
         const defs = svgEl('defs', {}, scena);
         function gradiente(id, luce, mezzotono, ombra) {
             const g = svgEl('radialGradient', { id, gradientUnits: 'userSpaceOnUse', cx: -43, cy: -51, r: 166 }, defs);
@@ -1577,34 +1580,33 @@
             scena.appendChild(vincitore.g);
             vincitore.g.classList.toggle('si-allarga', !!opz.anima);
         }
-        svg.classList.remove('ravvicinata');
-        svg.classList.toggle('con-vincitore', !!vincitore);
-        svg.classList.toggle('anima-selezione', !!vincitore && !!opz.anima);
+        grafico.classList.remove('ravvicinata');
+        grafico.classList.toggle('con-vincitore', !!vincitore);
+        grafico.classList.toggle('anima-selezione', !!vincitore && !!opz.anima);
         const c = svgEl('g', { class: 'sp-centro' }, scena);
         spicchi.tempo = svgEl('text', { class: 'tempo', x: 0, y: -1.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, c);
         spicchi.sotto = svgEl('text', { class: 'sotto', x: 0, y: 8.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, c);
-        // tutta la scena sta in un gruppo che si può ingrandire e spostare (muoviVista)
-        const vista = svgEl('g', { class: 'sp-vista' });
-        vista.appendChild(scena);
-        spicchi.vista = vista;
-        svg.replaceChildren(vista);
+        const vista = $('tondoVista');
+        vista.getAnimations().forEach((a) => a.cancel());
+        vista.style.transform = '';
+        $('tondoSpicchi').replaceChildren(scena);
         aggiornaTimer();
     }
-    // l'inquadratura ravvicinata sulla cima della barra (dopo k blocchetti), portata appena sotto la frase
+    // Il viewBox è largo e alto 200 unità: 2 unità corrispondono all'1% del riquadro SVG.
     function inquadratura(v, k) {
         const [x, y] = polare(spicchi.raggioBanda(k) + 3, v.am);
-        return 'translate(0px, ' + SP_ZOOM_Y + 'px) scale(' + SP_ZOOM + ') translate(' + (-x).toFixed(2) + 'px, ' + (-y).toFixed(2) + 'px)';
+        return 'translateY(' + SP_ZOOM_Y / 2 + '%) scale(' + SP_ZOOM + ') translate(' + (-x / 2).toFixed(3) + '%, ' + (-y / 2).toFixed(3) + '%)';
     }
     // porta la vista a una trasformazione ('none' = il grafico intero), con un movimento fluido
     function muoviVista(verso, durata, curva = 'cubic-bezier(.45, 0, .25, 1)') {
-        const vista = spicchi?.vista;
-        if (!vista) return Promise.resolve();
-        const da = getComputedStyle(vista).transform;
+        const vista = $('tondoVista');
+        const anima = !riduci && durata > 0;
+        const da = anima ? getComputedStyle(vista).transform : null;
         vista.getAnimations().forEach((a) => a.cancel());
         vista.style.transform = verso === 'none' ? '' : verso;
         $('tondoGrafico').classList.toggle('ravvicinata', verso !== 'none');   // da vicino il timer al centro si nasconde
-        if (riduci || !durata) return Promise.resolve();
-        return vista.animate([{ transform: da }, { transform: verso }], { duration: durata, easing: curva }).finished.catch(() => {});
+        if (!anima) return Promise.resolve();
+        return vista.animate([{ transform: da }, { transform: verso }], { duration: durata, easing: curva, fill: 'backwards' }).finished.catch(() => {});
     }
     // la sagoma dell'intera barra, dalla base all'ultimo blocchetto
     function formaBarra(v) {
@@ -1645,12 +1647,12 @@
     // La barra si accende e cresce di un blocchetto mentre svaniscono i suoi concetti;
     // se è la prima opinione sull'articolo, la barra e il suo numero compaiono adesso.
     async function alimentaSpicchio(v, parole) {
-        v.g.classList.add('bersaglio');
         v.g.classList.remove('sp-vuoto');
         v.opinioni++;
         disegnaBande(v, false);
-        v.accoglienza.setAttribute('d', formaBarra(v));
-        v.contorno.setAttribute('d', formaBarra(v));
+        const sagoma = formaBarra(v);
+        v.accoglienza.setAttribute('d', sagoma);
+        v.contorno.setAttribute('d', sagoma);
         posizionaConteggio(v);   // l'etichetta va subito in cima alla barra nuova, con il conteggio aggiornato
         if (riduci) {
             parole.forEach((parola) => { parola.style.opacity = '0'; });
@@ -1669,7 +1671,6 @@
             ], { ...tempo, fill: 'forwards' }));
             await finisciAnimazioni([luce, tassello, ...dissolvenze]);
         }
-        v.g.classList.remove('bersaglio');
     }
 
     // ---------------------------------------------------------------- il turno di 15 minuti
@@ -1749,10 +1750,10 @@
     // il blocchetto di prova entra da vicino, poi la vista torna al grafico intero
     async function ravvicinaAnteprima(v) {
         if (riduci) return;
-        const vista = spicchi.vista;
+        const grafico = spicchi;
         muoviVista(inquadratura(v, v.opinioni), 0);
         await pausa(1050 + SP_SOSTA_RAVVICINATA_MS);
-        if (spicchi?.vista === vista) muoviVista('none', SP_ALLONTANA_MS, 'cubic-bezier(.55, 0, .2, 1)');
+        if (spicchi === grafico) muoviVista('none', SP_ALLONTANA_MS, 'cubic-bezier(.55, 0, .2, 1)');
     }
     function scegliVincitoreProva(conteggi) {
         const massimo = Math.max(...conteggi.values());
