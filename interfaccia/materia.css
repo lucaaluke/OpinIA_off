@@ -976,12 +976,19 @@ body[data-fase="pronto"] .tondo-stato {
 /* Mentre la macchina lavora (trascrizione e analisi) la scritta grigia in basso lascia il posto a un messaggio
    più grande, che dice il passo in corso ("Sto cercando i concetti chiave…"). Un riflesso lo attraversa piano. */
 body[data-fase="trascrizione"] .tondo-stato, body[data-fase="analisi"] .tondo-stato { opacity: 0; }
+/* L'attesa: in basso il passo in corso, con un riflesso che scorre; sopra, le tappe dell'analisi (che cosa ha capito,
+   i concetti, gli articoli vicini, l'articolo scelto e perché). Il blocco è ancorato in basso: ogni tappa nuova entra
+   sopra il passo e spinge in su le precedenti, che si attenuano; ne restano visibili tre. */
 .tondo-elabora {
     position: absolute;
     left: 50%;
-    top: 69%;
+    bottom: 23%;
     width: 64%;
     margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--d) * .011);
     transform: translateX(-50%);
     text-align: center;
     font-size: calc(var(--d) * .024);
@@ -992,7 +999,7 @@ body[data-fase="trascrizione"] .tondo-stato, body[data-fase="analisi"] .tondo-st
     transition: opacity .5s ease;
 }
 body[data-fase="trascrizione"] .tondo-elabora, body[data-fase="analisi"] .tondo-elabora { opacity: 1; }
-.tondo-elabora span {
+.elabora-passo {
     display: inline-block;
     background: linear-gradient(100deg, #19214a 0%, #19214a 38%, #8b89e8 50%, #19214a 62%, #19214a 100%);
     background-size: 250% 100%;
@@ -1000,11 +1007,28 @@ body[data-fase="trascrizione"] .tondo-elabora, body[data-fase="analisi"] .tondo-
     background-clip: text;
     color: transparent;
     animation: elabora-riflesso 2.6s linear infinite, elabora-entra .45s var(--curva-tondo) both;
+    transition: opacity .4s ease;
 }
+.elabora-passo.finito { opacity: 0; }
+/* il riflesso si ferma quando il messaggio non si vede più: altrimenti ridisegnerebbe il testo a ogni fotogramma */
+body:not([data-fase="trascrizione"]):not([data-fase="analisi"]) .elabora-passo { animation-play-state: paused; }
+.elabora-tappa {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: calc(var(--d) * .0195);
+    line-height: 1.25;
+    text-wrap: balance;
+    animation: elabora-entra .5s var(--curva-tondo) both;
+    transition: opacity .5s ease;
+}
+.elabora-tappa.passata { opacity: .42; }
+.elabora-tappa-nota { margin-top: .15em; font-size: .86em; font-weight: 300; color: #4b4f8a; }
 @keyframes elabora-riflesso { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @keyframes elabora-entra { from { opacity: 0; transform: translateY(.3em); } }
 @media (prefers-reduced-motion: reduce) {
-    .tondo-elabora span { animation: none; background: none; color: inherit; }
+    .elabora-passo { animation: none; background: none; color: inherit; }
+    .elabora-tappa { animation: none; transition: none; }
 }
 /* Le parole nuove della trascrizione emergono con una breve dissolvenza. */
 .tondo-frase {
@@ -1042,14 +1066,10 @@ body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase 
 .tondo-frase-sfocata .ck { visibility: hidden; }
 .tondo-frase-sfocata .ck::before { content: none; }
 .tondo-frase-sfocata.concetti-accesi { opacity: 1; }
-/* Poi il resto si sfoca di più e svanisce (.contesto-via, .9s come CONCETTI_SPARISCE_MS): si muove solo la copia,
-   un livello unico, quindi anche la sfocatura che cresce resta fluida. Infine i concetti si raccolgono in colonna
-   al centro del cerchio (.concetti-raccolti; lo scivolamento lo anima raccogliConcetti). */
-.tondo-frase-sfocata.contesto-via {
-    opacity: 0;
-    filter: blur(calc(var(--sfocatura-contesto) * 3));
-    transition: opacity .9s var(--curva-tondo), filter .9s var(--curva-tondo);
-}
+/* Poi il resto svanisce (.contesto-via, .9s come CONCETTI_SPARISCE_MS) mentre i concetti si raccolgono in colonna
+   al centro del cerchio (.concetti-raccolti; lo scivolamento lo anima raccogliConcetti). Svanisce solo l'opacità:
+   far crescere la sfocatura costringeva a ricalcolarla a ogni fotogramma, proprio prima dello scivolamento. */
+.tondo-frase-sfocata.contesto-via { opacity: 0; transition: opacity .9s var(--curva-tondo); }
 @media (prefers-reduced-motion: reduce) {
     .tondo-frase .contesto-concetti, .tondo-frase-sfocata, .tondo-frase-sfocata.contesto-via { transition: none; }
 }
@@ -1101,28 +1121,138 @@ body[data-gruppo="lettura"] .tondo-grafico { will-change: opacity; }
 .tondo.grafico-piccolo .tondo-grafico { opacity: 1; transform: scale(.5); }
 .tondo.grafico-grande .tondo-grafico { opacity: 1; transform: scale(1); }
 .tondo.grafico-via .tondo-grafico { opacity: 0; transform: scale(.92); transition: opacity .6s ease, transform .8s ease; }
-.sp-accoglienza { fill: url(#sp-toni-accoglienza); opacity: 0; }
-.sp-contorno { fill: none; stroke: none; }
-/* i tasselli di una barra sono separati da un filo chiaro */
-.sp-banda { fill: url(#sp-toni-bande); stroke: #fff; stroke-opacity: .85; stroke-width: var(--tratto-banda); }
-.sp-etichetta, .sp-centro { opacity: 0; }
-.sp-etichetta { text-anchor: middle; fill: var(--inchiostro); }
-.sp-conteggio { fill: var(--blu); }
-.sp-articolo { font-size: 2.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* un articolo ancora senza blocchetti (sta per ricevere il primo): numero nascosto, compare con la barra */
-.tondo-grafico .spicchio.sp-vuoto .sp-etichetta { opacity: 0; }
-.tondo-grafico .spicchio .sp-etichetta { transition: opacity .6s var(--curva-tondo); }
-.sp-cornice { pointer-events: none; }
-.sp-griglia path { fill: none; stroke: var(--filo); stroke-width: .2; stroke-dasharray: .6 .9; }
-.sp-gruppo-arco { fill: none; stroke: var(--inchiostro); stroke-width: .45; stroke-linecap: round; }
-.sp-gruppo-titolo { font-size: 2.7px; font-weight: 500; letter-spacing: .14em; fill: var(--inchiostro-2); }
-.sp-scala { font-size: 2.2px; fill: var(--inchiostro-3); font-variant-numeric: tabular-nums; }
-.tondo.grafico-grande .sp-etichetta, .tondo.grafico-grande .sp-centro { opacity: 1; }
+/* L'anello di opinioni (Figma "speculiamo"): misure del disco di 2919 px, nel viewBox da -100 a 100 (1 unità = 14,6 px Figma).
+   Cerchi vuoti in pervinca; ogni opinione è un cerchio a tre fasce con un filo blu, pieno per l'articolo più discusso. */
+.pano-cornice { pointer-events: none; }
+.pano-vuoto { fill: none; stroke: #8b89e8; stroke-opacity: .6; }
+.pano-opinione { stroke: var(--blu); stroke-opacity: .28; stroke-width: var(--tratto); transform-box: fill-box; transform-origin: center; }
+.spicchio.primo .pano-opinione, .spicchio.vince .pano-opinione { stroke-opacity: 1; stroke-width: calc(var(--tratto) * 1.5); }
+.pano-accoglienza { opacity: 0; pointer-events: none; }
+/* geometricPrecision: Chrome impagina il testo SVG una volta sola e lo scala come forma. Senza, a ogni scala nuova
+   rifà l'impaginazione e ridisegna ogni carattere, e lo zoom sull'opinione che entra (muoviVista) va a scatti:
+   con i numeri e i titoli ruotati dell'anello l'allontanamento costava 6-11 ms a fotogramma, con picchi di 80. */
+.pano-testo { opacity: 0; transition: opacity .6s var(--curva-tondo); text-rendering: geometricPrecision; }
+.pano-numero { font-size: 2.467px; font-weight: 500; fill: rgba(17, 32, 52, .6); }
+.pano-numero.forte { font-weight: 700; fill: #112034; }
+.spicchio.primo .pano-numero, .spicchio.vince .pano-numero { font-weight: 700; fill: var(--blu); }
+.pano-gruppo { font-size: 3.115px; font-weight: 500; letter-spacing: .27em; fill: rgba(17, 32, 52, .62); dominant-baseline: central; text-anchor: middle; white-space: pre; }
+.pano-legenda { fill: var(--inchiostro); }
+.pano-legenda-piccola { font-size: 2.787px; font-weight: 400; }
+.pano-legenda-grande { font-size: 4.754px; font-weight: 300; }
+.pano-oltre { font-size: 3px; font-weight: 700; fill: var(--blu); }
+.tondo.grafico-grande .pano-testo { opacity: 1; }
+/* lo sfondo del disco: gradiente della palette, velo sfumato con la grana, luce bianca al centro (tre livelli del frame "Sfondo") */
+.pano-sfondo {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 50%;
+    background:
+        url("/interfaccia/panoramica/sfondo-luce.svg") center / 100% 100% no-repeat,
+        url("/interfaccia/panoramica/sfondo-sfumato.png") center / 100% 100% no-repeat,
+        url("/interfaccia/panoramica/sfondo-gradiente.svg") center / 100% 100% no-repeat;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .9s var(--curva-tondo);
+}
+body[data-gruppo="inizio"] .pano-sfondo, .tondo.grafico-grande:not(.grafico-via) .pano-sfondo { opacity: 1; }
+.tondo.esito-visibile .pano-sfondo { opacity: 0; }
+/* la scheda centrale: conto alla rovescia, e sotto l'articolo più discusso in una pillola blu notte sfumata */
+.pano-centro {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    color: var(--inchiostro);
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .7s var(--curva-tondo) 1.4s;
+}
+.pano-centro p { margin: 0; }
+.tondo.grafico-grande .pano-centro { opacity: 1; }
+/* da vicino (opinione che entra) la scheda si nasconde; torna quando la vista si è quasi allontanata */
+.tondo .tondo-grafico.ravvicinata + .pano-centro, .tondo.grafico-piccolo .pano-centro, .tondo.grafico-via .pano-centro {
+    opacity: 0;
+    transition-duration: .25s;
+    transition-delay: 0s;
+}
+.pano-tempo {
+    position: absolute;
+    top: 33.95%;
+    left: 0;
+    right: 0;
+    font-size: calc(var(--d) * .09455);
+    font-weight: 400;
+    line-height: normal;
+    white-space: nowrap;
+}
+/* caselle fisse per le cifre: lo "0" è la più larga (.58em), i due punti .17em */
+.pano-cifra { display: inline-block; width: .58em; text-align: center; }
+.pano-due-punti { display: inline-block; width: .22em; text-align: center; }
+.pano-sotto {
+    position: absolute;
+    top: 44.23%;
+    left: 0;
+    right: 0;
+    font-size: calc(var(--d) * .01716);
+    font-weight: 300;
+    line-height: 1.1;
+}
+.pano-primo {
+    position: absolute;
+    top: 47.96%;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.pano-primo[hidden] { display: none; }
+.pano-etichetta { font-size: calc(var(--d) * .00967); font-weight: 300; line-height: 1.1; color: #112034; }
+.pano-pillola {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 33.3%;
+    height: 5.65%;
+    min-height: calc(var(--d) * .0565);
+    margin-top: calc(var(--d) * .0065) !important;
+    padding: 0 calc(var(--d) * .03);
+    isolation: isolate;
+    font-size: calc(var(--d) * .04452);
+    font-weight: 400;
+    line-height: 1.1;
+    color: #f6f7fb;
+    white-space: nowrap;
+}
+/* la pillola è sfumata (blur), il testo no: il fondo sta in un livello a parte */
+.pano-pillola::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: calc(var(--d) * .0727);
+    background: var(--inchiostro);
+    box-shadow: inset calc(var(--d) * -.00436) calc(var(--d) * -.01453) calc(var(--d) * .06056) calc(var(--d) * -.0109) rgba(139, 137, 232, .62);
+    filter: blur(calc(var(--d) * .0017));
+}
+.pano-titolo {
+    max-width: 39.9%;
+    margin-top: calc(var(--d) * .0062) !important;
+    font-size: calc(var(--d) * .02875);
+    font-weight: 400;
+    line-height: 1.1;
+    color: #112034;
+    text-wrap: balance;
+}
+.pano-titolo[hidden] { display: none; }
+.pano-conteggio { margin-top: calc(var(--d) * .0089) !important; font-size: calc(var(--d) * .01855); font-weight: 400; line-height: 1.1; color: #112034; }
 
 /* ---------------------------------------------------------------- il grafico come schermata finale e di riposo
    timer del turno al centro, tassello che entra nello spicchio, provvedimento allo scadere */
 body[data-gruppo="inizio"] .tondo-grafico { opacity: 1; transform: scale(1); }
-body[data-gruppo="inizio"] :is(.sp-etichetta, .sp-centro) { opacity: 1; }
+body[data-gruppo="inizio"] :is(.pano-testo, .pano-centro) { opacity: 1; }
 .tondo.deciso .tondo-disco { overflow: visible; cursor: default; }
 .tondo.deciso { --curva-esito: cubic-bezier(.24, .65, .35, 1); }
 .tondo.deciso .tondo-grafico { transition: opacity .9s var(--curva-esito), transform 1.05s var(--curva-esito); }
@@ -1155,9 +1285,8 @@ body[data-gruppo="inizio"] .tondo-disco::after,
 body[data-gruppo="inizio"] .tondo.esito-visibile::before { opacity: 1; }
 .tondo.esito-visibile .tondo-disco::before { opacity: 1; }
 body[data-gruppo="inizio"] .tondo.esito-visibile .tondo-grafico { opacity: 0; transform: scale(.95); }
-.sp-centro .tempo { font-size: 12.5px; fill: var(--inchiostro); font-variant-numeric: tabular-nums; }
-.sp-centro .sotto { font-size: 2.9px; letter-spacing: .1em; fill: var(--inchiostro-2); }
-.sp-centro .sotto.attivo { fill: var(--inchiostro); }
+.pano-sotto.attivo { font-weight: 400; }
+body[data-gruppo="inizio"] .tondo.esito-visibile .pano-centro { opacity: 0; transition-delay: 0s; }
 .tondo-pausa {
     position: fixed;
     z-index: 7;
@@ -1180,7 +1309,7 @@ body[data-gruppo="inizio"] .tondo-pausa { opacity: 1; pointer-events: auto; }
 .tondo-pausa:hover, .tondo-pausa:focus-visible { background: #000; color: #fff; outline: none; }
 body[data-gruppo="inizio"] .tondo-pausa:disabled { opacity: .4; pointer-events: none; }
 body[data-gruppo="inizio"] .tondo.deciso ~ .tondo-pausa { opacity: 0; pointer-events: none; }
-.tondo-grafico.con-vincitore .spicchio:not(.vince) { opacity: .48; }
+.tondo-grafico.con-vincitore .spicchio:not(.vince), .tondo-grafico.con-vincitore .pano-cornice { opacity: .48; }
 /* la barra vincitrice si stacca verso l'esterno, dal centro del tondo.
    Con transform-box: view-box l'origine 0 0 è il punto (0, 0) del viewBox, cioè il centro del tondo
    (50% 50% sarebbe il punto 100, 100: misurato in Chrome) */
@@ -1191,20 +1320,16 @@ body[data-gruppo="inizio"] .tondo.deciso ~ .tondo-pausa { opacity: 0; pointer-ev
 }
 /* la vista del grafico: si ingrandisce sulla barra che riceve un'opinione, poi torna intera */
 .sp-vista { transform-box: view-box; transform-origin: 0 0; }
-/* il timer torna solo quando la vista si è quasi allontanata (l'allontanamento dura 2,2 s e parte piano) */
-.tondo-grafico .sp-centro { transition: opacity .7s var(--curva-tondo) 1.4s; }
-.tondo .tondo-grafico.ravvicinata .sp-centro { opacity: 0; transition-duration: .25s; transition-delay: 0s; }
 .spicchio.vince.si-allarga { animation: sp-allarga .95s var(--curva-esito, ease) both; }
-.tondo-grafico.anima-selezione .spicchio:not(.vince) { animation: sp-attenua .95s var(--curva-esito, ease) both; }
+.tondo-grafico.anima-selezione :is(.spicchio:not(.vince), .pano-cornice) { animation: sp-attenua .95s var(--curva-esito, ease) both; }
 @keyframes sp-allarga { from { transform: scale(1); } }
 @keyframes sp-attenua { from { opacity: 1; } }
-.spicchio.vince .sp-contorno { stroke: var(--blu); stroke-width: .5; }
-.spicchio.vince .sp-articolo { fill: var(--blu); }
-.spicchio.vince.si-allarga .sp-contorno { animation: sp-contorno .8s var(--curva-esito, ease) both; }
-@keyframes sp-contorno { from { stroke-opacity: 0; } }
-/* il blocchetto nuovo (anteprima con Add opinion) scorre dalla base e si posa in cima alla barra */
-.sp-banda.nuova { animation: sp-entra 1.05s var(--curva-tondo) both; }
-@keyframes sp-entra { from { opacity: 0; transform: translate(var(--entra-x), var(--entra-y)); } }
+.spicchio.vince.si-allarga .pano-opinione { animation: pano-bordo .8s var(--curva-esito, ease) both; }
+@keyframes pano-bordo { from { stroke-opacity: .28; } }
+/* l'opinione nuova (anteprima con Add opinion) si riempie dal centro del suo cerchio */
+.pano-opinione.nuova { animation: pano-entra 1.05s var(--curva-tondo) both; }
+@keyframes pano-entra { from { opacity: 0; transform: scale(.2); } 70% { opacity: 1; transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .pano-opinione.nuova, .spicchio.vince.si-allarga .pano-opinione { animation: none; } }
 .tondo-decisione {
     position: absolute;
     z-index: 4;

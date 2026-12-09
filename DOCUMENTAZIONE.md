@@ -13,7 +13,7 @@ Il progetto si chiama **OpinIA** dal 24 novembre 2026; prima si chiamava MATERIA
 
 **La visualizzazione.**
 
-- Ogni opinione aggiunge un tassello alla barra del proprio articolo.
+- Ogni opinione riempie un cerchio nella colonna del proprio articolo.
 - Le opinioni sono raccolte in turni di 15 minuti.
 - Alla fine del turno l'articolo con più tasselli riceve una **modifica proposta**, scritta a partire dalle opinioni raccolte su quella materia.
 
@@ -58,19 +58,19 @@ Se ci sono `cert.pem` e `key.pem` accanto allo script, il server parte in HTTPS.
 
 Tutta l'esperienza avviene dentro **il tondo**: un grande cerchio bianco al centro dello schermo, con testo nero, ricavato dal frame Figma "final" (file "speculiamo").
 
-Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il grafico a barre circolare conta un **tassello per ogni opinione**, sull'articolo a cui è stata collegata. Allo scadere del turno, o premendo **FAST FORWARD**, l'articolo con più tasselli riceve il provvedimento. La panoramica a bolle non fa più parte dell'esperienza: il grafico è l'unica visualizzazione finale.
+Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno l'anello di opinioni conta un **cerchio per ogni opinione**, sull'articolo a cui è stata collegata. Allo scadere del turno, o premendo **FAST FORWARD**, l'articolo con più tasselli riceve il provvedimento. La panoramica a bolle non fa più parte dell'esperienza: il grafico è l'unica visualizzazione finale.
 
 | Fase | Cosa si vede nel tondo | Come si esce |
 |---|---|---|
-| **Riposo (il grafico)** | Il grafico a barre circolare del turno (vedi 7.1) mostra il **conto alla rovescia** al centro e l'indicazione **Clicca per registrare** sopra **Add opinion**. In basso a destra c'è **FAST FORWARD ▸▸**. | Un clic nel tondo o Spazio avviano l'ascolto. FAST FORWARD chiude il turno. |
+| **Riposo (il grafico)** | L'anello di opinioni del turno (vedi 7.1) mostra il **conto alla rovescia** al centro e l'indicazione **Clicca per registrare** sopra **Add opinion**. In basso a destra c'è **FAST FORWARD ▸▸**. | Un clic nel tondo o Spazio avviano l'ascolto. FAST FORWARD chiude il turno. |
 | **Ascolto** | Il grafico svanisce e sale un conto alla rovescia grigio da **1:00**. Sul bordo compare un'aura blu-lavanda-rosa che pulsa con il volume della voce. La frase si scrive **lettera per lettera** mentre si parla (anteprima del browser). In basso, piccolo: "TI ASCOLTO · TOCCA IL CERCHIO PER FINIRE". | Clic nel tondo o Spazio: fine. A zero si ferma da sola. Esc: annulla. |
 | **Trascrizione** | Appena la persona finisce di parlare, l'aura si spegne e sul bordo compare l'**anello sfumato**, che gira finché Whisper lavora e frena quando arriva il testo. Il tempo si ferma. In basso un messaggio dice che cosa sta facendo la macchina ("Sto trascrivendo la tua voce…"). Le lettere diverse dall'anteprima compaiono a loro volta. | Automatica. |
 | **Conferma** | Il testo di Whisper, "HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE" e i pulsanti CONFERMA E INVIA (pieno, blu) e RIREGISTRA (bordo sfumato). | CONFERMA E INVIA fa ripartire il gradiente rotante e avvia l'analisi. RIREGISTRA avvia un nuovo ascolto. |
 | **Avviso** | Silenzio o errore: il messaggio al posto della frase e il pulsante RIPROVA. | Clic nel tondo o RIPROVA: nuovo ascolto. Dopo 7 s: riposo. |
-| **Analisi** | La frase resta e l'anello torna a girare. In basso il messaggio segue il passo vero: "Sto elaborando il tuo pensiero…", "Sto cercando i concetti chiave…", "Sto cercando l'articolo della Costituzione…". | Automatica. |
-| **Concetti** | Sotto ogni concetto si disegna un **tratto rosa sfumato**, uno ogni mezzo secondo. Poi il resto della frase svanisce e le parole chiave vanno a disporsi **vicino al bordo** (una in alto; due in alto e in basso; tre in alto e ai due lati in basso), sempre dentro il cerchio e, se troppo lunghe, rimpicciolite. | Automatica. |
-| **Il tassello** | Il grafico compare **ravvicinato** sulla barra dell'articolo, appena sotto la frase. Le parole chiave svaniscono mentre la barra si illumina e cresce di **un blocchetto**; se l'opinione tocca due articoli la vista scorre dall'uno all'altro. Poi la vista si **allontana** piano fino alla panoramica intera, con le opinioni di tutti, e il timer ricompare. Se è la prima opinione su un articolo, la barra e la sua etichetta compaiono in quel momento. | Automatica. |
-| **Provvedimento** | Alla scadenza o con FAST FORWARD la barra vincitrice si stacca verso l'esterno, con il contorno blu, e le altre si attenuano. Durante la stesura, le voci appaiono, fluttuano e svaniscono a turno. Quando la proposta è pronta, convergono verso il centro e il testo finale si apre da solo (vedi 7.2). | **Torna alle opinioni** riapre le trascrizioni integrali del turno. **NUOVO TURNO** (o il tasto **N**) fa ripartire il ciclo. |
+| **Analisi** | La frase resta e l'anello torna a girare. In basso il messaggio segue il passo vero ("Sto cercando i concetti chiave…", "Sto cercando l'articolo della Costituzione…") e sopra compaiono le **tappe del ragionamento**: che è un'opinione e non rumore, i concetti chiave, gli articoli vicini, poi l'articolo scelto con una frase che spiega perché. L'articolo scelto resta da leggere 2,4 s, poi partono i concetti. | Automatica. |
+| **Concetti** | Appena arriva l'analisi, mentre l'anello frena, sotto ogni concetto si disegna un **tratto rosa sfumato**, uno ogni mezzo secondo, e il resto della frase si sfoca. Dopo un secondo il resto svanisce mentre le parole chiave scivolano **in colonna al centro del cerchio**, dove restano tre secondi. | Automatica. |
+| **Il cerchio** | L'anello compare **ravvicinato** sulla colonna dell'articolo, appena sotto la frase. Le parole chiave svaniscono mentre il primo cerchio libero si riempie, con un alone; se l'opinione tocca due articoli la vista scorre dall'uno all'altro. Poi la vista si **allontana** piano fino all'anello intero, con le opinioni di tutti, e la scheda centrale ricompare. | Automatica. |
+| **Provvedimento** | Alla scadenza o con FAST FORWARD le opinioni dell'articolo vincitore si staccano verso l'esterno, con il bordo blu pieno, e il resto dell'anello si attenua. Durante la stesura, le voci appaiono, fluttuano e svaniscono a turno. Quando la proposta è pronta, convergono verso il centro e il testo finale si apre da solo (vedi 7.2). | **Torna alle opinioni** riapre le trascrizioni integrali del turno. **NUOVO TURNO** (o il tasto **N**) fa ripartire il ciclo. |
 
 **Comandi per chi gestisce l'installazione**
 
@@ -163,6 +163,7 @@ Durante la trascrizione e l'analisi l'anello sfumato gira e in basso, nel tondo,
   - trascrizione: `coda` (solo se un'altra trascrizione è in corso), `trascrizione`;
   - analisi: `concetti`, `articolo`, eventualmente `nuovo_diritto`.
 - **Messaggi.** Sono in `MESSAGGI_PASSI`, in `materia.js`. Prima della prima risposta del server l'analisi mostra "Sto elaborando il tuo pensiero…".
+- **Tappe.** Durante l'analisi `/avanzamento` restituisce anche `tappe`: i risultati veri di ogni passaggio, aggiunti da `segna_tappa()` in `analizza_testo()` (opinione comprensibile, concetti e temi, articoli vicini per le parole, articolo scelto). La frase sotto l'articolo scelto è il campo `motivo` (`motivi` per più temi) che Qwen scrive nella stessa risposta in cui sceglie l'articolo, dopo il numero; `pulisci_motivo()` la riduce a una frase sola e la scarta se manca o supera 22 parole. È una spiegazione scritta dal modello, non il suo percorso interno. Il tondo mostra le tappe una alla volta (`mostraTappa()`, al massimo 3, le precedenti attenuate). L'ultima arriva insieme alla risposta, quindi il browser legge `/avanzamento` un'ultima volta e lascia `TAPPA_FINALE_MS` per leggerla.
 - **Aspetto.** Il messaggio (`#tondoElabora`, stili in `materia.css`) prende il posto della scritta grigia in basso, più grande, con un riflesso che lo attraversa. Con "riduci movimento" attivo il riflesso e la rotazione sono spenti.
 
 Tempi misurati il 26 novembre, a modelli caricati: trascrizione circa 5 s per 7,5 s di voce; concetti circa 6 s; articolo circa 1 s. La prima analisi dopo l'avvio di Ollama è molto più lenta (oltre 20 s), perché Qwen si carica in memoria.
@@ -259,17 +260,17 @@ Tutto questo è in `materia.js`: `MACRO` elenca i gruppi, `NUCLEI` le loro posiz
 | `SECONDI_AVVISO` | 7 | Quanto resta un avviso di errore. |
 | `SECONDI_INATTIVITA` | 75 | Dopo quanto la panoramica e il dettaglio tornano all'inizio. |
 
-**7.1 Il grafico a barre circolare.** È la schermata di riposo e quella finale del turno (`preparaSpicchi()` in `materia.js`, stili nel blocco "Grafico a barre circolare" di `materia.css`).
+**7.1 L'anello di opinioni.** È la schermata di riposo e quella finale del turno. Viene dal file Figma "speculiamo" (`preparaSpicchi()` in `materia.js`, stili nel blocco "L'anello di opinioni" di `materia.css`, sfondo in `interfaccia/panoramica/`).
 
-- **I 5 gruppi.** Il cerchio è diviso nei gruppi della Costituzione (`MACRO`): Principi fondamentali, Rapporti civili, etico-sociali, economici e politici. Ogni gruppo ha un arco scuro alla base e il titolo lungo il bordo; questa struttura si vede anche a turno vuoto.
-- **Gli articoli compaiono con le opinioni.** Un articolo senza opinioni non si vede. Con la prima opinione compare la sua barra, nel suo posto fisso dentro il gruppo (gli articoli 1–54 hanno ciascuno un posto, in ordine): le altre barre non si spostano.
-- **Un blocchetto per opinione.** Ogni nuova opinione aggiunge un blocchetto in cima alla barra, che entra scorrendo dalla base. Non ci sono tracce da riempire.
-- **Etichette.** Subito dopo la cima della barra: "Art. 32 · 2", con il numero di opinioni in blu.
-- **Scala.** La barra più lunga possibile vale almeno 6 opinioni e si allunga se un articolo ne ha di più. Le tacche (cerchi tratteggiati) hanno i valori nello spazio in alto.
+- **I 5 gruppi.** I 54 articoli stanno in cerchio, in senso orario, divisi nei gruppi della Costituzione (`MACRO`). Ogni gruppo ha il titolo lungo il bordo; il vuoto più largo, a destra, ospita la legenda con il totale delle opinioni.
+- **Un cerchio per opinione.** Ogni articolo ha due colonne di 6 cerchi vuoti, sempre visibili, che vanno verso l'esterno e crescono un po' a ogni fila. Ogni opinione del turno ne riempie uno, dall'interno. Oltre 12 opinioni si aggiungono al massimo 2 file; oltre 16 compare "+N".
+- **Colori.** Un'opinione è un cerchio a tre fasce, in una delle sei combinazioni della palette del file Figma. La combinazione dipende dall'articolo e dal posto, quindi non cambia ridisegnando (`stilePanoramica()`).
+- **Il più discusso.** È in blu, con il bordo pieno sulle sue opinioni; gli articoli con almeno due terzi delle sue opinioni hanno il numero in grassetto (`aggiornaRilievo()`).
+- **Al centro.** Il conto alla rovescia in minuti, secondi e centesimi, poi l'articolo più discusso in una pillola blu notte, con titolo, numero di opinioni e gruppo. A pari merito la pillola mostra tutti gli articoli primi.
 - **Nuovi diritti** (solo con `NUOVI_ARTICOLI = True`). Un nuovo articolo ("51-bis") prende un posto subito dopo il suo articolo affine, nello stesso gruppo.
-- **Misure.** Raggi (base, lunghezza massima della barra, titoli) in `SP` e spazi tra i gruppi in `SP_VUOTO_ALTO` e `SP_VUOTO_GRUPPI`, in cima alla sezione del grafico in `materia.js`.
+- **Misure.** Raggi e diametri delle file in `PANO_RAGGI` e `PANO_DIAMETRI` (pixel del disco Figma di 2919 px), spazi in `PANO_VUOTO_GRUPPI` e `PANO_VUOTO_LEGENDA`, in cima alla sezione in `materia.js`.
 
-- **Da vicino.** Quando arriva un'opinione (e con Add opinion) la vista si ingrandisce sulla barra e poi torna intera: `muoviVista()` e `inquadratura()`. Ingrandimento, posizione e tempi sono in `SP_ZOOM`, `SP_ZOOM_Y`, `SP_SOSTA_RAVVICINATA_MS`, `SP_PASSA_MS`, `SP_ALLONTANA_MS`.
+- **Da vicino.** Quando arriva un'opinione (e con Add opinion) la vista si ingrandisce sul cerchio che si riempie e poi torna intera: `muoviVista()` e `inquadratura()`. Ingrandimento, posizione e tempi sono in `SP_ZOOM`, `SP_ZOOM_Y`, `SP_SOSTA_RAVVICINATA_MS`, `SP_PASSA_MS`, `SP_ALLONTANA_MS`.
 
 **7.2 Il provvedimento finale.** In ordine di importanza:
 
@@ -281,10 +282,10 @@ Tutto questo è in `materia.js`: `MACRO` elenca i gruppi, `NUCLEI` le loro posiz
 
 **Il tondo.** HTML in `materia.html` (sezione `#tondo`), stili in `materia.css` (blocco "IL TONDO"), logica in `materia.js`:
 
-- **Funzioni:** `tondoFrase()` per le lettere; `avviaElaborazione()`, `giraAnello()` e `frenaAnello()` per l'attesa; `mostraConcetti()` e `staccaConcetti()` per tratti e parole verso il bordo; `preparaSpicchi()` e `alimentaSpicchi()` per il grafico a barre circolare (SVG `#tondoGrafico`) e il tassello; `leggiTurno()`, `aggiornaTimer()`, `mostraDecisione()` e `avantiVeloce()` per il turno, il countdown, il provvedimento e FAST FORWARD.
+- **Funzioni:** `tondoFrase()` per le lettere; `avviaElaborazione()`, `giraAnello()` e `frenaAnello()` per l'attesa; `mostraConcetti()` e `raccogliConcetti()` per i tratti e le parole che si raccolgono al centro; `preparaSpicchi()`, `alimentaSpicchi()` e `muoviVista()` per l'anello di opinioni (SVG `#tondoGrafico`), il cerchio che si riempie e lo zoom; `leggiTurno()`, `aggiornaTimer()`, `mostraDecisione()` e `avantiVeloce()` per il turno, il countdown, il provvedimento e FAST FORWARD.
 - **Misure:** sono tutte frazioni del diametro `--d` (`min(88vmin, 1400px)`, su telefono `min(94vw, 88dvh)`), come nel frame Figma di 3000 px.
 - **Grafiche:** quelle esportate da Figma (aura e anello) sono in `interfaccia/tondo/`.
-- **Tempi:** durate e curve delle animazioni vengono dal file Figma. Le scritte arrivano lettera per lettera, una ogni 31 ms. Il tratto rosa si disegna in 0,5 s. L'anello compare in 1,9 s e gira a un giro ogni 3,6 s finché la macchina lavora, poi frena in 0,6 s. Le pillole compaiono in 0,5 s ciascuna. I tempi complessivi seguono invece quelli reali: quanto parla la persona, quanto impiegano Whisper e Qwen.
+- **Tempi:** durate e curve delle animazioni vengono dal file Figma. Le scritte arrivano lettera per lettera, una ogni 31 ms. Il tratto rosa si disegna in 0,9 s. L'anello compare in 1,9 s e gira a un giro ogni 3,6 s finché la macchina lavora, poi frena in 0,6 s, mentre partono già i concetti. Le scritte dell'anello di opinioni usano `text-rendering: geometricPrecision`: senza, durante lo zoom Chrome le reimpagina e ridisegna a ogni fotogramma, e l'allontanamento va a scatti. Le pillole compaiono in 0,5 s ciascuna. I tempi complessivi seguono invece quelli reali: quanto parla la persona, quanto impiegano Whisper e Qwen.
 - **Prove:** dalla console del browser, `Materia.provaConcetti({testo, concetti, articolo, titolo_articolo, alternativa})` fa partire concetti, tassello e grafico senza registrare; `Materia.provaSpicchi('Art. 32', 'grande')` mostra il grafico del turno fermo, piccolo o grande.
 
 Le interfacce sperimentali precedenti sono state rimosse dal server: resta una sola interfaccia supportata, servita dalla cartella `interfaccia/`.
@@ -323,7 +324,7 @@ Le interfacce sperimentali precedenti sono state rimosse dal server: resta una s
 | `GET /interfaccia/<file>` | I file dell'interfaccia. |
 | `POST /trascrivi` | Audio → testo (non salva nulla). |
 | `POST /analizza` | Testo confermato (JSON `{"testo": …}`) → concetti, articolo, archiviazione. |
-| `GET /avanzamento/<chiave>` | In che passo è la trascrizione o l'analisi avviata con l'intestazione `X-Avanzamento: <chiave>`. |
+| `GET /avanzamento/<chiave>` | In che passo è la trascrizione o l'analisi avviata con l'intestazione `X-Avanzamento: <chiave>`, e le tappe dell'analisi già concluse (`tappe`: testo, nota, tipo). |
 | `GET /dati` | Tutte le opinioni archiviate. |
 | `GET /turno` | Il turno in corso: tempo che resta, tasselli per articolo, stato, vincitore. |
 | `GET /turno/<numero>/opinioni/<codice>` | Testi delle opinioni che compongono la barra indicata nel turno concluso. Con `anteprima=1` restituisce anche le frasi di prova. |

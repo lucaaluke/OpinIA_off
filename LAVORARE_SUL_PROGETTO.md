@@ -76,7 +76,7 @@ Con **F5** si avvia `macchina.py` sotto il debugger di VS Code, utile per fermar
 |---|---|
 | Aspetto dell'interfaccia: colori, misure, posizioni, animazioni CSS | `interfaccia/materia.css`, in particolare il blocco "IL TONDO" e "il grafico come schermata finale" |
 | Testi fissi e struttura della pagina | `interfaccia/materia.html` |
-| Comportamento: fasi, tempi, grafico a barre circolare, timer, FAST FORWARD | `interfaccia/materia.js`, con le costanti in cima (`DURATA_MAX_SECONDI`, `SECONDI_AVVISO`…) |
+| Comportamento: fasi, tempi, anello di opinioni, timer, FAST FORWARD | `interfaccia/materia.js`, con le costanti in cima (`DURATA_MAX_SECONDI`, `SECONDI_AVVISO`…) |
 | Durata del turno, scelta del vincitore, prompt di Qwen, Whisper | `macchina.py`: `DURATA_TURNO_SECONDI`, `concludi_turno()`, `ISTRUZIONI_…`, `WHISPER_MODELLO` |
 | Articoli, titoli, parole chiave, testo vigente | `costituzione.json` |
 | Come funziona tutto | `DOCUMENTAZIONE.md` |

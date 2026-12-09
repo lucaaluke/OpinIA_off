@@ -31,6 +31,7 @@
          Inizio -> ascolto -> trascrizione -> conferma -> concetti -> due articoli, tutto dentro un cerchio bianco. -->
     <section class="tondo" id="tondo" aria-live="polite">
         <div class="tondo-disco" id="tondoDisco">
+            <div class="pano-sfondo" aria-hidden="true"></div>
             <img class="tondo-aura a1" src="/interfaccia/tondo/aura1.svg" alt="">
             <img class="tondo-aura a2" src="/interfaccia/tondo/aura2.svg" alt="">
             <img class="tondo-anello" id="tondoAnello" src="/interfaccia/tondo/anello.svg" alt="">
@@ -41,6 +42,17 @@
             <p class="tondo-elabora" id="tondoElabora" role="status"></p>
             <p class="tondo-frase" id="tondoFrase"></p>
             <svg class="tondo-grafico" id="tondoGrafico" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+            <!-- panoramica del turno: conto alla rovescia e articolo più discusso, al centro dell'anello di opinioni -->
+            <div class="pano-centro" id="panoCentro">
+                <p class="pano-tempo" id="panoTempo" aria-hidden="true">15:00:00</p>
+                <p class="pano-sotto" id="panoSotto">AL PROVVEDIMENTO</p>
+                <div class="pano-primo" id="panoPrimo" hidden>
+                    <p class="pano-etichetta" id="panoEtichetta">ARTICOLO PIÙ DISCUSSO</p>
+                    <p class="pano-pillola"><span id="panoArticolo"></span></p>
+                    <p class="pano-titolo" id="panoTitolo"></p>
+                    <p class="pano-conteggio" id="panoConteggio"></p>
+                </div>
+            </div>
             <div class="tondo-articoli" id="tondoArticoli"></div>
             <div class="azioni" id="azioni">
                 <button class="azione primaria" id="btnConferma" type="button">CONFERMA E INVIA</button>

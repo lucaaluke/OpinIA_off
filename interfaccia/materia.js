@@ -604,6 +604,7 @@
     function frame(ora) {
         requestAnimationFrame(frame);
         aggiornaAnello(ora);
+        if (fase === 'inizio') aggiornaTimer();   // i centesimi scorrono a ogni fotogramma solo a riposo: durante le animazioni dei concetti basta il giro ogni 250 ms
         if (!DISEGNA_ORGANISMI && fase !== 'panoramica' && fase !== 'dettaglio') {
             tPrec = ora;
             return;
@@ -823,12 +824,90 @@
         rotazioneAnello = null;
     }
 
+    // il passo in corso, in basso, con il riflesso che scorre
     function scriviElaborazione(testo) {
         const p = $('tondoElabora');
-        if (p.textContent === testo) return;
+        const prima = p.querySelector('.elabora-passo');
+        if (prima && prima.textContent === testo) return;
         const s = document.createElement('span');   // un elemento nuovo: il messaggio entra di nuovo con la sua animazione
+        s.className = 'elabora-passo';
         s.textContent = testo;
-        p.replaceChildren(s);
+        if (prima) prima.replaceWith(s);
+        else p.appendChild(s);
+    }
+
+    // Le tappe dell'analisi: i risultati veri di ogni passaggio (che cosa ha capito, i concetti, gli articoli vicini,
+    // l'articolo scelto e perché), mandati dal server in /avanzamento. Compaiono una alla volta sopra il passo in corso,
+    // le precedenti salgono e si attenuano; se ne arrivano più insieme si distanziano di TAPPA_INTERVALLO_MS.
+    const TAPPE_VISIBILI = 3;
+    const TAPPA_INTERVALLO_MS = 650;
+    const TAPPA_FINALE_MS = 2400;      // l'articolo scelto e il perché: il tempo di leggerli prima dei concetti
+    const tappe = { ricevute: 0, coda: [], timer: 0 };
+    function azzeraTappe() {
+        clearTimeout(tappe.timer);
+        Object.assign(tappe, { ricevute: 0, coda: [], timer: 0 });
+    }
+    function riceviTappe(elenco) {
+        if (!Array.isArray(elenco) || elenco.length <= tappe.ricevute) return 0;
+        const nuove = elenco.slice(tappe.ricevute);
+        tappe.ricevute = elenco.length;
+        tappe.coda.push(...nuove);
+        if (!tappe.timer) prossimaTappa();
+        return nuove.length;
+    }
+    function prossimaTappa() {
+        tappe.timer = 0;
+        if (!tappe.coda.length) return;
+        mostraTappa(tappe.coda.shift());
+        tappe.timer = setTimeout(prossimaTappa, riduci ? 0 : TAPPA_INTERVALLO_MS);
+    }
+    function mostraTappa(tappa) {
+        const p = $('tondoElabora');
+        const vecchie = Array.from(p.querySelectorAll('.elabora-tappa:not(.uscita)'));
+        const prima = new Map(vecchie.map((v) => [v, v.getBoundingClientRect().top]));
+        const t = document.createElement('span');
+        t.className = 'elabora-tappa' + (tappa?.tipo === 'scelta' ? ' scelta' : '');
+        const testo = document.createElement('span');
+        testo.className = 'elabora-tappa-testo';
+        testo.textContent = String(tappa?.testo || '');
+        t.appendChild(testo);
+        if (tappa?.nota) {
+            const nota = document.createElement('span');
+            nota.className = 'elabora-tappa-nota';
+            nota.textContent = String(tappa.nota);
+            t.appendChild(nota);
+        }
+        p.insertBefore(t, p.querySelector('.elabora-passo'));
+        // si attenuano le tappe precedenti, ma non un articolo scelto quando arriva il secondo: valgono tutti e due
+        vecchie.forEach((v) => { if (!(tappa?.tipo === 'scelta' && v.classList.contains('scelta'))) v.classList.add('passata'); });
+        // le più vecchie svaniscono in cima: il blocco è ancorato in basso, quindi non spostano le altre
+        vecchie.slice(0, Math.max(0, vecchie.length + 1 - TAPPE_VISIBILI)).forEach((v) => {
+            v.classList.add('uscita');
+            if (riduci) v.remove();
+            else v.animate([{ opacity: getComputedStyle(v).opacity }, { opacity: 0 }], { duration: 350, fill: 'forwards' })
+                .finished.then(() => v.remove(), () => v.remove());
+        });
+        if (riduci) return;
+        // le altre salgono di una riga con un movimento breve invece di scattare (FLIP)
+        for (const [v, y] of prima) {
+            const dy = y - v.getBoundingClientRect().top;
+            if (dy) v.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.3, .7, .4, 1)' });
+        }
+    }
+    // Alla risposta: l'ultima tappa (l'articolo scelto) arriva insieme al risultato, quindi si legge /avanzamento un'ultima
+    // volta. Restituisce quanto aspettare perché si possa leggere, 0 se non c'era niente di nuovo.
+    async function ultimeTappe() {
+        const e = elaborazione;
+        if (!e) return 0;
+        clearTimeout(e.timer);
+        let nuove = 0;
+        try {
+            const res = await fetch('/avanzamento/' + e.chiave, { cache: 'no-store' });
+            if (res.ok) nuove = riceviTappe((await res.json()).tappe);
+        } catch (err) {}
+        if (!nuove) return 0;
+        $('tondoElabora').querySelector('.elabora-passo')?.classList.add('finito');
+        return riduci ? 0 : tappe.coda.length * TAPPA_INTERVALLO_MS + TAPPA_FINALE_MS;
     }
     function chiaveAvanzamento() {
         if (window.crypto?.randomUUID) return crypto.randomUUID();
@@ -839,6 +918,8 @@
         chiudiElaborazione();
         const e = { chiave: chiaveAvanzamento(), timer: 0 };
         elaborazione = e;
+        azzeraTappe();
+        $('tondoElabora').replaceChildren();
         scriviElaborazione(messaggio);
         giraAnello();
         const leggi = async () => {
@@ -847,6 +928,7 @@
                 const res = await fetch('/avanzamento/' + e.chiave, { cache: 'no-store' });
                 const dati = res.ok ? await res.json() : null;
                 if (elaborazione === e && MESSAGGI_PASSI[dati?.passo]) scriviElaborazione(MESSAGGI_PASSI[dati.passo]);
+                if (elaborazione === e) riceviTappe(dati?.tappe);
             } catch (err) {}
             if (elaborazione === e) e.timer = setTimeout(leggi, INTERVALLO_AVANZAMENTO_MS);
         };
@@ -1211,10 +1293,16 @@
                 testoDaConfermare = null;
                 if (attesa) attesa.testo = dati.testo;
                 const turnoPronto = leggiTurno();
-                chiudiElaborazione();
-                await frenaAnello();
-                if (!riduci) await pausa(90);
+                const lettura = await ultimeTappe();
                 if (mio !== sequenza) return;
+                chiudiElaborazione();
+                // la frase è già sullo schermo da tutta l'analisi: l'anello frena mentre si legge l'articolo scelto,
+                // poi partono subito i concetti
+                frenaAnello();
+                if (lettura) {
+                    await pausa(lettura);
+                    if (mio !== sequenza) return;
+                }
                 mostraConcetti(dati, mio, turnoPronto);
             } else if (res.status === 503) {
                 chiudiElaborazione();
@@ -1242,10 +1330,10 @@
     // Tempi della fase dei concetti chiave: prima si lascia leggere la frase, poi i concetti si accendono uno alla
     // volta mentre il resto si sfoca; il resto sparisce e i concetti si raccolgono al centro del cerchio, dove
     // restano un momento prima che compaia il grafico.
-    const CONCETTI_LETTURA_MS = 900;      // la frase intera, nitida, prima che parta l'evidenziazione
+    const CONCETTI_LETTURA_MS = 300;      // prima che parta l'evidenziazione: la frase nitida c'è già da tutta l'analisi
     const CONCETTI_INTERVALLO_MS = 450;   // tra l'accensione di un concetto e il successivo
-    const CONCETTI_SOSTA_MS = 1600;       // concetti accesi e resto sfocato
-    const CONCETTI_SPARISCE_MS = 900;     // il resto della frase si sfoca di più e svanisce (come in materia.css)
+    const CONCETTI_SOSTA_MS = 1000;       // concetti accesi e resto sfocato, dopo l'ultima evidenziazione
+    const CONCETTI_SPARISCE_MS = 900;     // il resto della frase svanisce mentre i concetti partono (come in materia.css)
     const CONCETTI_RACCOLTA_MS = 1300;    // i concetti scivolano al centro del cerchio
     const CONCETTI_AL_CENTRO_MS = 3000;   // i concetti fermi al centro, prima del grafico
     const CLASSI_CONCETTI = ['concetti-accesi', 'contesto-via', 'concetti-raccolti'];
@@ -1272,16 +1360,16 @@
         if (copia) copia.classList.add(classe);
     }
 
-    // Il resto della frase svanisce, poi i concetti passano dalla loro posizione nella frase a una colonna
-    // al centro del cerchio. FLIP: si misura dove sono, si cambia la disposizione, si anima la differenza.
+    // I concetti passano dalla loro posizione nella frase a una colonna al centro del cerchio, e nello stesso momento
+    // il resto della frase (la copia sfocata) svanisce: un solo movimento continuo, senza un'attesa a scena ferma tra
+    // l'evidenziazione e lo scivolamento. La copia ha una disposizione sua, quindi svanisce dov'era mentre i concetti
+    // si spostano. FLIP: si misura dove sono, si cambia la disposizione, si anima la differenza.
     async function raccogliConcetti(p, segni, vivo) {
         if (riduci) { togliFraseSfocata(); p.classList.add('contesto-via', 'concetti-raccolti'); return; }
-        statoFrase(p, 'contesto-via');
-        await pausa(CONCETTI_SPARISCE_MS);
-        if (!vivo()) return;
         const prima = segni.map((s) => s.getBoundingClientRect());
-        togliFraseSfocata();
-        p.classList.add('concetti-raccolti');
+        const copia = $('tondoFraseSfocata');
+        copia?.classList.add('contesto-via');
+        p.classList.add('contesto-via', 'concetti-raccolti');
         const animazioni = segni.map((s, i) => {
             const a = prima[i], b = s.getBoundingClientRect();
             const dx = a.left + a.width / 2 - (b.left + b.width / 2);
@@ -1291,7 +1379,10 @@
                 { transform: 'none' }
             ], { duration: CONCETTI_RACCOLTA_MS, delay: i * 110, easing: 'cubic-bezier(.37, 0, .25, 1)', fill: 'backwards' });
         });
+        const svanita = copia ? pausa(CONCETTI_SPARISCE_MS).then(() => copia.remove()) : null;
         await finisciAnimazioni(animazioni);
+        await svanita;
+        if (!vivo()) return;
     }
 
     async function mostraConcetti(dati, mio, turnoPronto = leggiTurno()) {
@@ -1395,51 +1486,33 @@
         controllaNuoviDati(true);
     }
 
-    // ---------------------------------------------------------------- il grafico a barre circolare, diviso nei 5 gruppi
-    // Tutti gli articoli 1-54 sono sempre al loro posto, in ordine, raccolti nei gruppi della Costituzione (MACRO):
-    // una barra per articolo, che cresce dalla base verso l'esterno di un tassello per ogni opinione del turno.
-    // Tra i gruppi c'è uno spazio; in alto uno più largo, con la scala. I nuovi diritti ("51-bis") seguono il loro articolo.
+    // ---------------------------------------------------------------- la panoramica del turno: l'anello di opinioni (Figma "speculiamo")
+    // I 54 articoli stanno in cerchio, in senso orario, raccolti nei 5 gruppi della Costituzione (MACRO); il vuoto più largo,
+    // a destra, ospita la legenda. Ogni articolo ha due colonne di cerchi vuoti che vanno verso l'esterno, sei file con cerchi
+    // sempre più grandi: ogni opinione del turno ne riempie uno, dall'interno. Le misure vengono dal disco Figma di 2919 px,
+    // convertite nel viewBox del tondo (da -100 a 100). I nuovi diritti ("51-bis") seguono il loro articolo.
     const SVGNS = 'http://www.w3.org/2000/svg';
-    // raggi, nelle unità del viewBox (il tondo va da -100 a 100): base delle barre, lunghezza massima delle barre,
-    // titolo del gruppo; l'arco del gruppo sta appena sotto la base, l'etichetta dell'articolo subito dopo la barra
-    const SP = { r0: 28, r1: 64, titolo: 89.5 };
-    const SP_VUOTO_ALTO = 4, SP_VUOTO_GRUPPI = 1.5;   // spazi, in larghezze di barra
+    const PANO_SCALA = 200 / 2919;
+    const PANO_RAGGI = [924, 973, 1023, 1076, 1132, 1191];          // raggio di ogni fila di cerchi
+    const PANO_DIAMETRI = [34.3, 36.1, 38.2, 40.3, 42.7, 44.9];     // diametro del cerchio vuoto, fila per fila (tratto compreso)
+    const PANO_OPINIONE = 39.17 / 34.3;    // un'opinione copre per intero il cerchio vuoto che riempie
+    const PANO_FILE_MAX = 8;               // oltre le 6 file disegnate (12 opinioni) se ne aggiungono al massimo 2
+    const PANO_NUMERI = 812, PANO_TITOLI = 1310;
+    const PANO_VUOTO_GRUPPI = .85, PANO_VUOTO_LEGENDA = 4.9;       // spazi, in larghezze di articolo
+    // le sei combinazioni di colori delle opinioni (centro, anello, bordo), con la frequenza che hanno nel file Figma
+    const PANO_STILI = [
+        [27, '#4E73F5', '#DFC2F2', '#8B89E8'], [27, '#FFDDE2', '#8B89E8', '#DFC2F2'], [19, '#112034', '#8B89E8', '#DFC2F2'],
+        [18, '#8B89E8', '#FFDDE2', '#DFC2F2'], [9, '#FFFFFF', '#4E73F5', '#8B89E8'], [8, '#DFC2F2', '#FFFFFF', '#FFDDE2']
+    ];
     const SP_SUFFISSI = ['bis', 'ter', 'quater', 'quinquies', 'sexies', 'septies', 'octies', 'novies', 'decies'];
-    // l'aggiunta di un'opinione si vede da vicino: ingrandimento, punto del tondo dove sta la barra (sotto la frase),
-    // quanto resta ravvicinata dopo l'ultimo blocchetto, durata dello spostamento tra due barre e dell'allontanamento
+    // l'aggiunta di un'opinione si vede da vicino: ingrandimento, punto del tondo dove finisce il cerchio (sotto la frase),
+    // quanto resta ravvicinata dopo l'ultimo cerchio, durata dello spostamento tra due articoli e dell'allontanamento
     const SP_ZOOM = 2.6, SP_ZOOM_Y = 34;
     const SP_SOSTA_RAVVICINATA_MS = 650, SP_PASSA_MS = 900, SP_ALLONTANA_MS = 2200;
     let spicchi = null;
     const opinioniProva = new Map();
     let numeroTurnoProva = null, sorteggioProva = null;
     function polare(r, a) { return [r * Math.sin(a), -r * Math.cos(a)]; }
-    function pathSettore(ra, rb, a0, a1, spazio = 0, angolo = 0) {
-        const apertura = a1 - a0;
-        const punto = (r, a) => polare(r, a).map((v) => v.toFixed(4)).join(' ');
-        const arco = (r, ampiezza, verso, a) => 'A' + r + ' ' + r + ' 0 ' + (ampiezza > Math.PI ? 1 : 0) + ' ' + verso + ' ' + punto(r, a);
-        if (apertura >= 2 * Math.PI - 1e-6) {
-            return 'M' + punto(rb, 0) + arco(rb, Math.PI, 1, Math.PI) + arco(rb, Math.PI, 1, 0) + 'Z'
-                + 'M' + punto(ra, 0) + arco(ra, Math.PI, 0, Math.PI) + arco(ra, Math.PI, 0, 0) + 'Z';
-        }
-        if (!angolo) {
-            return 'M' + punto(ra, a0) + 'L' + punto(rb, a0) + arco(rb, apertura, 1, a1)
-                + 'L' + punto(ra, a1) + arco(ra, apertura, 0, a0) + 'Z';
-        }
-        // Lo scarto angolare varia con il raggio per mantenere paralleli i bordi tra gli spicchi.
-        const da = Math.asin(spazio / ra), db = Math.asin(spazio / rb);
-        const smusso = Math.min(angolo, (rb - ra) * .44, ra * (apertura / 2 - da) * .8);
-        const sa = smusso / ra, sb = smusso / rb;
-        const inizio = a0 + db + sb, fine = a1 - db - sb;
-        const raggioLato = (r, spostamento) => Math.hypot(Math.sqrt(r * r - spazio * spazio) + spostamento, spazio);
-        const vicinoInterno = raggioLato(ra, smusso), vicinoEsterno = raggioLato(rb, -smusso);
-        const lato = (r, a, segno) => punto(r, a + segno * Math.asin(spazio / r));
-        return 'M' + lato(vicinoInterno, a0, 1) + 'L' + lato(vicinoEsterno, a0, 1)
-            + 'Q' + lato(rb, a0, 1) + ' ' + punto(rb, inizio) + arco(rb, fine - inizio, 1, fine)
-            + 'Q' + lato(rb, a1, -1) + ' ' + lato(vicinoEsterno, a1, -1) + 'L' + lato(vicinoInterno, a1, -1)
-            + 'Q' + lato(ra, a1, -1) + ' ' + punto(ra, a1 - da - sa)
-            + arco(ra, apertura - 2 * (da + sa), 0, a0 + da + sa)
-            + 'Q' + lato(ra, a0, 1) + ' ' + lato(vicinoInterno, a0, 1) + 'Z';
-    }
     function svgEl(tag, attributi, padre) {
         const e = document.createElementNS(SVGNS, tag);
         for (const k in attributi) e.setAttribute(k, attributi[k]);
@@ -1481,97 +1554,105 @@
         return 'M' + x0.toFixed(3) + ' ' + y0.toFixed(3) + 'A' + r + ' ' + r + ' 0 ' + (Math.abs(a1 - a0) > Math.PI ? 1 : 0)
             + ' ' + verso + ' ' + x1.toFixed(3) + ' ' + y1.toFixed(3);
     }
-    // testo disposto lungo il raggio, che si legge sempre da sinistra a destra
+    // testo disposto lungo il raggio e centrato sul punto, che si legge sempre da sinistra a destra
     function radiale(el, r, a) {
         const [x, y] = polare(r, a);
-        const gradi = a * 180 / Math.PI, sinistra = a > Math.PI;
+        const gradi = a * 180 / Math.PI, sinistra = (a % (2 * Math.PI)) > Math.PI;
         el.setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') rotate(' + (sinistra ? gradi + 90 : gradi - 90).toFixed(2) + ')');
-        el.setAttribute('text-anchor', sinistra ? 'end' : 'start');
     }
-    // l'etichetta subito dopo la cima della barra: "Art. 32 · 2", con il numero di opinioni
-    function posizionaConteggio(v) {
-        v.conteggio.textContent = ' · ' + v.opinioni;
-        radiale(v.testo, spicchi.raggioBanda(v.opinioni) + 1.6, v.am);
+    // la fila k (da 0, dall'interno): raggio e diametro del cerchio vuoto, in unità del grafico.
+    // Oltre la sesta fila raggi e diametri continuano a crescere come nelle ultime file disegnate.
+    function filaPanoramica(k) {
+        const ultima = PANO_RAGGI.length - 1;
+        const oltre = Math.max(0, k - ultima);
+        const passo = PANO_RAGGI[ultima] - PANO_RAGGI[ultima - 1];
+        const r = k <= ultima ? PANO_RAGGI[k] : PANO_RAGGI[ultima] + oltre * passo + oltre * (oltre + 1) * 1.5;
+        const d = k <= ultima ? PANO_DIAMETRI[k] : PANO_DIAMETRI[ultima] + oltre * 2.3;
+        return { r: r * PANO_SCALA, d: d * PANO_SCALA };
     }
-    // una scala leggibile: da 2 a 4 tacche
-    function tacche(massimo) {
-        const passo = [1, 2, 5, 10, 20, 50, 100].find((p) => massimo / p <= 4) || Math.ceil(massimo / 4);
-        const elenco = [];
-        for (let t = passo; t <= massimo; t += passo) elenco.push(t);
-        return elenco;
+    // il posto della k-esima opinione di un articolo (da 0): due per fila, prima la colonna che viene prima in senso orario
+    function postoPanoramica(v, k) {
+        const fila = filaPanoramica(Math.floor(k / 2));
+        const [x, y] = polare(fila.r, v.am + (k % 2 ? 1 : -1) * spicchi.unita / 4);
+        return { x, y, d: fila.d };
     }
-    // Gli articoli toccati dall'opinione partono con un tassello in meno, che entra con l'animazione.
+    // ogni opinione ha la sua combinazione di colori, sempre la stessa: dipende dall'articolo e dal posto, non dall'ordine di disegno
+    function stilePanoramica(codice, k) {
+        let h = 2166136261;
+        for (const c of codice + ':' + k) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+        let resto = (h >>> 0) % PANO_STILI.reduce((somma, s) => somma + s[0], 0);
+        return PANO_STILI.findIndex((s) => (resto -= s[0]) < 0);
+    }
+    // Gli articoli toccati dall'opinione partono con un'opinione in meno, che entra con l'animazione.
     function preparaSpicchi(opz = {}, conteggi = conteggiGrafico()) {
         const svg = $('tondoGrafico');
         const scena = document.createDocumentFragment();
         const nuovi = new Set(opz.nuovi);
         const gruppiGrafico = postiGrafico(conteggi);
         const posti = gruppiGrafico.reduce((somma, g) => somma + g.codici.length, 0);
-        const unita = 2 * Math.PI / (posti + SP_VUOTO_ALTO + SP_VUOTO_GRUPPI * (gruppiGrafico.length - 1));
-        const margine = unita * .13;
-        const massimo = Math.max(6, ...conteggi.values());
-        const spessore = (SP.r1 - SP.r0) / massimo;
-        const raggioBanda = (k) => Math.min(SP.r1, SP.r0 + k * spessore);
+        const unita = 2 * Math.PI / (posti + PANO_VUOTO_GRUPPI * (gruppiGrafico.length - 1) + PANO_VUOTO_LEGENDA);
         const tutte = [];
-        spicchi = { voci: [], tutte, raggioBanda, spessore };
-        svg.style.setProperty('--tratto-banda', Math.min(.3, spessore * .06));
+        spicchi = { voci: [], tutte, unita };
         const defs = svgEl('defs', {}, scena);
-        function gradiente(id, luce, mezzotono, ombra) {
-            const g = svgEl('radialGradient', { id, gradientUnits: 'userSpaceOnUse', cx: -43, cy: -51, r: 166 }, defs);
-            svgEl('stop', { offset: 0, 'stop-color': luce }, g);
-            svgEl('stop', { offset: .54, 'stop-color': mezzotono }, g);
-            svgEl('stop', { offset: 1, 'stop-color': ombra }, g);
-        }
-        gradiente('sp-toni-bande', '#f5d4ec', '#cab9ec', '#a19ce4');
-        gradiente('sp-toni-accoglienza', '#fff0f6', '#f9d5eb', '#eeb2dd');
-        // la cornice: griglia della scala, arco e titolo di ogni gruppo, tacche nello spazio in alto
-        const cornice = svgEl('g', { class: 'sp-etichetta sp-cornice' }, scena);
-        const griglia = svgEl('g', { class: 'sp-griglia' }, cornice);
-        const scala = tacche(massimo);
-        let cursore = unita * SP_VUOTO_ALTO / 2;
+        PANO_STILI.forEach(([, centro, anello, bordo], i) => {
+            const g = svgEl('radialGradient', { id: 'pano-stile-' + i }, defs);
+            [[0, centro], [.26, centro], [.3, anello], [.54, anello], [.58, bordo], [1, bordo]]
+                .forEach(([offset, colore]) => svgEl('stop', { offset, 'stop-color': colore }, g));
+        });
+        const alone = svgEl('radialGradient', { id: 'pano-alone' }, defs);
+        [[0, '#ffffff', .95], [.45, '#dfc2f2', .7], [1, '#dfc2f2', 0]]
+            .forEach(([offset, colore, opacita]) => svgEl('stop', { offset, 'stop-color': colore, 'stop-opacity': opacita }, alone));
+        const cornice = svgEl('g', { class: 'pano-cornice' }, scena);
+        const vuoti = svgEl('g', { class: 'pano-vuoti' }, cornice);
+        // il primo articolo viene subito dopo il vuoto della legenda, centrato a destra (a = 90°)
+        let cursore = Math.PI / 2 + unita * (PANO_VUOTO_LEGENDA / 2 + .5);
         gruppiGrafico.forEach((g, i) => {
-            g.a0 = cursore;
+            const a0 = cursore;
             for (const codice of g.codici) {
                 const n = conteggi.get(codice) || 0;
-                const v = { codice, n, vince: codice === opz.vince, a0: cursore, a1: cursore + unita, am: cursore + unita / 2 };
-                v.b0 = v.a0 + margine;
-                v.b1 = v.a1 - margine;
+                const v = { codice, n, vince: codice === opz.vince, am: cursore, gruppo: g };
+                v.opinioni = nuovi.has(codice) ? Math.max(0, n - 1) : n;
                 tutte.push(v);
                 cursore += unita;
             }
-            g.a1 = cursore;
-            cursore += unita * SP_VUOTO_GRUPPI;
-            for (const t of scala) svgEl('path', { d: pathArco(raggioBanda(t), g.a0, g.a1) }, griglia);
-            svgEl('path', { class: 'sp-gruppo-arco', d: pathArco(SP.r0 - 2.4, g.a0 + margine, g.a1 - margine) }, cornice);
-            // in basso il titolo segue l'arco al contrario, per restare dritto
-            const sotto = (g.a0 + g.a1) / 2 > Math.PI / 2 && (g.a0 + g.a1) / 2 < 3 * Math.PI / 2;
-            const id = 'sp-titolo-' + i;
-            svgEl('path', { id, d: sotto ? pathArco(SP.titolo + 2.4, g.a1 + unita, g.a0 - unita) : pathArco(SP.titolo, g.a0 - unita, g.a1 + unita) }, defs);
-            const titolo = svgEl('text', { class: 'sp-gruppo-titolo' }, cornice);
+            const a1 = cursore - unita;
+            cursore += unita * PANO_VUOTO_GRUPPI;
+            // il titolo del gruppo segue il cerchio; in basso il percorso va al contrario, per restare dritto
+            const centro = (a0 + a1) / 2, ampiezza = 1.05;
+            const sotto = centro > Math.PI / 2 && centro < 3 * Math.PI / 2;
+            const id = 'pano-titolo-' + i;
+            const r = PANO_TITOLI * PANO_SCALA;
+            svgEl('path', { id, d: sotto ? pathArco(r, centro + ampiezza, centro - ampiezza) : pathArco(r, centro - ampiezza, centro + ampiezza) }, defs);
+            const titolo = svgEl('text', { class: 'pano-testo pano-gruppo' }, cornice);
             const percorso = svgEl('textPath', { href: '#' + id, startOffset: '50%' }, titolo);
-            percorso.textContent = g.nome.toUpperCase();
+            percorso.textContent = g.nome.toUpperCase().split(' ').join(' ');
         });
-        scala.forEach((t) => {
-            const tacca = svgEl('text', { class: 'sp-scala', x: 0, y: -raggioBanda(t), 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, cornice);
-            tacca.textContent = t;
-        });
-        // gli articoli senza opinioni non si disegnano: il loro posto resta vuoto finché non arriva la prima
         for (const v of tutte) {
-            if (!v.n) continue;
-            v.opinioni = nuovi.has(v.codice) ? Math.max(0, v.n - 1) : v.n;
-            v.g = svgEl('g', { class: 'spicchio' + (v.vince ? ' vince' : '') + (v.opinioni ? '' : ' sp-vuoto') }, scena);
+            for (let k = 0; k < PANO_RAGGI.length * 2; k++) {
+                const p = postoPanoramica(v, k);
+                const tratto = p.d * .0813;
+                svgEl('circle', { class: 'pano-vuoto', cx: p.x.toFixed(3), cy: p.y.toFixed(3), r: ((p.d - tratto) / 2).toFixed(3), 'stroke-width': tratto.toFixed(3) }, vuoti);
+            }
+            v.g = svgEl('g', { class: 'spicchio' + (v.vince ? ' vince' : '') }, scena);
+            v.accoglienza = svgEl('circle', { class: 'pano-accoglienza', r: 0, fill: 'url(#pano-alone)' }, v.g);
             v.bande = svgEl('g', {}, v.g);
             v.mostrate = 0;
-            disegnaBande(v, false);
-            v.accoglienza = svgEl('path', { class: 'sp-accoglienza', d: formaBarra(v) }, v.g);
-            v.contorno = svgEl('path', { class: 'sp-contorno', d: formaBarra(v) }, v.g);
-            v.etichetta = svgEl('g', { class: 'sp-etichetta' }, v.g);
-            v.testo = svgEl('text', { class: 'sp-articolo', 'dominant-baseline': 'middle' }, v.etichetta);
-            v.testo.textContent = 'Art. ' + v.codice;
-            v.conteggio = svgEl('tspan', { class: 'sp-conteggio' }, v.testo);
-            posizionaConteggio(v);
-            spicchi.voci.push(v);
+            disegnaOpinioni(v);
+            v.numero = svgEl('text', { class: 'pano-testo pano-numero', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, v.g);
+            v.numero.textContent = v.codice;
+            radiale(v.numero, PANO_NUMERI * PANO_SCALA, v.am);
+            if (v.n) spicchi.voci.push(v);
         }
+        // la legenda, nel vuoto a destra
+        const legenda = svgEl('g', { class: 'pano-testo pano-legenda' }, cornice);
+        const riga = (testo, y, classe) => {
+            const t = svgEl('text', { x: (754.5 * PANO_SCALA).toFixed(2), y: (y * PANO_SCALA).toFixed(2), class: classe }, legenda);
+            t.textContent = testo;
+            return t;
+        };
+        riga('COSTITUZIONE ITALIANA', -73.8, 'pano-legenda-piccola');
+        spicchi.totale = riga('', 10.6, 'pano-legenda-grande');
+        riga('Ogni cerchio è un’opinione', 93.2, 'pano-legenda-piccola');
         const vincitore = tutte.find((v) => v.vince);
         if (vincitore) {
             scena.appendChild(vincitore.g);
@@ -1580,20 +1661,41 @@
         svg.classList.remove('ravvicinata');
         svg.classList.toggle('con-vincitore', !!vincitore);
         svg.classList.toggle('anima-selezione', !!vincitore && !!opz.anima);
-        const c = svgEl('g', { class: 'sp-centro' }, scena);
-        spicchi.tempo = svgEl('text', { class: 'tempo', x: 0, y: -1.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, c);
-        spicchi.sotto = svgEl('text', { class: 'sotto', x: 0, y: 8.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, c);
         // tutta la scena sta in un gruppo che si può ingrandire e spostare (muoviVista)
         const vista = svgEl('g', { class: 'sp-vista' });
         vista.appendChild(scena);
         spicchi.vista = vista;
         svg.replaceChildren(vista);
+        aggiornaRilievo();
         aggiornaTimer();
     }
-    // l'inquadratura ravvicinata sulla cima della barra (dopo k blocchetti), portata appena sotto la frase
+    // Il più discusso (in blu, con il bordo pieno sulle sue opinioni) e quelli vicini al primo (numero in grassetto);
+    // al centro l'articolo più discusso, nella legenda il totale. Si aggiorna anche mentre entrano le opinioni nuove.
+    function aggiornaRilievo() {
+        if (!spicchi) return;
+        const massimo = Math.max(0, ...spicchi.tutte.map((v) => v.opinioni));
+        const primi = spicchi.tutte.filter((v) => massimo && v.opinioni === massimo);
+        for (const v of spicchi.tutte) {
+            const primo = primi.includes(v);
+            v.g.classList.toggle('primo', primo);
+            v.numero.classList.toggle('forte', !primo && v.opinioni >= 2 && v.opinioni >= Math.ceil(massimo * 2 / 3));
+        }
+        const totale = spicchi.tutte.reduce((somma, v) => somma + v.opinioni, 0);
+        spicchi.totale.textContent = totale + (totale === 1 ? ' opinione' : ' opinioni');
+        $('panoPrimo').hidden = !primi.length;
+        if (!primi.length) return;
+        const titolo = (v) => (articoli[v.codice] && articoli[v.codice].titolo) || '';
+        $('panoEtichetta').textContent = primi.length > 1 ? 'ARTICOLI PIÙ DISCUSSI' : 'ARTICOLO PIÙ DISCUSSO';
+        $('panoArticolo').textContent = 'Art. ' + primi.slice(0, 3).map((v) => v.codice).join(' · ') + (primi.length > 3 ? ' …' : '');
+        $('panoTitolo').textContent = primi.length > 1 ? '' : titolo(primi[0]);
+        $('panoTitolo').hidden = primi.length > 1 || !titolo(primi[0]);
+        const quante = massimo + (massimo === 1 ? ' opinione' : ' opinioni');
+        $('panoConteggio').textContent = primi.length > 1 ? quante + ' ciascuno' : quante + ' · ' + primi[0].gruppo.nome;
+    }
+    // l'inquadratura ravvicinata sul cerchio della k-esima opinione, portata appena sotto la frase
     function inquadratura(v, k) {
-        const [x, y] = polare(spicchi.raggioBanda(k) + 3, v.am);
-        return 'translate(0px, ' + SP_ZOOM_Y + 'px) scale(' + SP_ZOOM + ') translate(' + (-x).toFixed(2) + 'px, ' + (-y).toFixed(2) + 'px)';
+        const p = postoPanoramica(v, Math.max(0, Math.min(k, PANO_FILE_MAX * 2) - 1));
+        return 'translate(0px, ' + SP_ZOOM_Y + 'px) scale(' + SP_ZOOM + ') translate(' + (-p.x).toFixed(2) + 'px, ' + (-p.y).toFixed(2) + 'px)';
     }
     // porta la vista a una trasformazione ('none' = il grafico intero), con un movimento fluido
     function muoviVista(verso, durata, curva = 'cubic-bezier(.45, 0, .25, 1)') {
@@ -1602,28 +1704,29 @@
         const da = getComputedStyle(vista).transform;
         vista.getAnimations().forEach((a) => a.cancel());
         vista.style.transform = verso === 'none' ? '' : verso;
-        $('tondoGrafico').classList.toggle('ravvicinata', verso !== 'none');   // da vicino il timer al centro si nasconde
+        $('tondoGrafico').classList.toggle('ravvicinata', verso !== 'none');   // da vicino il centro si nasconde
         if (riduci || !durata) return Promise.resolve();
         return vista.animate([{ transform: da }, { transform: verso }], { duration: durata, easing: curva }).finished.catch(() => {});
     }
-    // la sagoma dell'intera barra, dalla base all'ultimo blocchetto
-    function formaBarra(v) {
-        return pathSettore(SP.r0, spicchi.raggioBanda(v.opinioni), v.b0, v.b1);
-    }
-    // un blocchetto per opinione, impilati dalla base verso l'esterno. Ogni blocchetto sa da dove entra:
-    // scorre lungo il raggio dalla cima della barra precedente (--entra-x, --entra-y, in unità del grafico)
-    function disegnaBande(v, nuova) {
-        const raggio = spicchi.raggioBanda;
-        const [ux, uy] = polare(spicchi.spessore * .9, v.am);
-        while (v.mostrate < v.opinioni) {
+    // un cerchio pieno per opinione, dall'interno verso l'esterno; oltre l'ultima fila possibile resta un "+N"
+    function disegnaOpinioni(v) {
+        const posti = PANO_FILE_MAX * 2;
+        while (v.mostrate < Math.min(v.opinioni, posti)) {
             const k = v.mostrate++;
-            const blocco = svgEl('path', {
-                class: 'sp-banda' + (nuova ? ' nuova' : ''),
-                d: pathSettore(raggio(k), raggio(k + 1), v.b0, v.b1)
+            const p = postoPanoramica(v, k);
+            const d = p.d * PANO_OPINIONE;
+            const cerchio = svgEl('circle', {
+                class: 'pano-opinione', cx: p.x.toFixed(3), cy: p.y.toFixed(3), r: (d / 2).toFixed(3),
+                fill: 'url(#pano-stile-' + stilePanoramica(v.codice, k) + ')'
             }, v.bande);
-            blocco.style.setProperty('--entra-x', (-ux).toFixed(3) + 'px');
-            blocco.style.setProperty('--entra-y', (-uy).toFixed(3) + 'px');
+            cerchio.style.setProperty('--tratto', (d * .105).toFixed(3) + 'px');
         }
+        const oltre = v.opinioni - posti;
+        if (oltre > 0 && !v.oltre) {
+            v.oltre = svgEl('text', { class: 'pano-testo pano-oltre', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, v.g);
+            radiale(v.oltre, filaPanoramica(PANO_FILE_MAX).r + 1.5, v.am);
+        }
+        if (v.oltre) v.oltre.textContent = oltre > 0 ? '+' + oltre : '';
     }
     async function alimentaSpicchi(destinazioni, vivo, ravvicinata = false) {
         const voci = new Map(spicchi?.voci.map((v) => [v.codice, v]));
@@ -1642,32 +1745,32 @@
         }
     }
 
-    // La barra si accende e cresce di un blocchetto mentre svaniscono i suoi concetti;
-    // se è la prima opinione sull'articolo, la barra e il suo numero compaiono adesso.
+    // Il cerchio dell'opinione si riempie, con un alone che si accende e si spegne, mentre svaniscono i suoi concetti.
     async function alimentaSpicchio(v, parole) {
         v.g.classList.add('bersaglio');
-        v.g.classList.remove('sp-vuoto');
         v.opinioni++;
-        disegnaBande(v, false);
-        v.accoglienza.setAttribute('d', formaBarra(v));
-        v.contorno.setAttribute('d', formaBarra(v));
-        posizionaConteggio(v);   // l'etichetta va subito in cima alla barra nuova, con il conteggio aggiornato
+        disegnaOpinioni(v);
+        aggiornaRilievo();
         if (riduci) {
             parole.forEach((parola) => { parola.style.opacity = '0'; });
         } else {
             const tempo = { duration: 1180, easing: 'ease-in-out' };
+            const p = postoPanoramica(v, Math.min(v.opinioni, PANO_FILE_MAX * 2) - 1);
+            v.accoglienza.setAttribute('cx', p.x.toFixed(3));
+            v.accoglienza.setAttribute('cy', p.y.toFixed(3));
+            v.accoglienza.setAttribute('r', (p.d * 1.9).toFixed(3));
             const luce = v.accoglienza.animate([
-                { opacity: 0 }, { opacity: .64, offset: .43 }, { opacity: 0 },
+                { opacity: 0 }, { opacity: .8, offset: .43 }, { opacity: 0 },
             ], tempo);
-            const blocco = v.bande.lastElementChild;
-            const entra = 'translate(' + blocco.style.getPropertyValue('--entra-x') + ', ' + blocco.style.getPropertyValue('--entra-y') + ')';
-            const tassello = blocco.animate([
-                { opacity: 0, transform: entra }, { opacity: 0, transform: entra, offset: .12 }, { opacity: 1, transform: 'none' },
-            ], tempo);
+            const cerchio = v.opinioni <= PANO_FILE_MAX * 2 ? v.bande.lastElementChild : null;
+            const entra = cerchio ? cerchio.animate([
+                { opacity: 0, transform: 'scale(.2)' }, { opacity: 0, transform: 'scale(.2)', offset: .12 },
+                { opacity: 1, transform: 'scale(1.12)', offset: .7 }, { opacity: 1, transform: 'none' },
+            ], tempo) : null;
             const dissolvenze = parole.map((parola) => parola.animate([
                 { opacity: 1 }, { opacity: 1, offset: .16 }, { opacity: 0 },
             ], { ...tempo, fill: 'forwards' }));
-            await finisciAnimazioni([luce, tassello, ...dissolvenze]);
+            await finisciAnimazioni([luce, entra, ...dissolvenze].filter(Boolean));
         }
         v.g.classList.remove('bersaglio');
     }
@@ -1707,14 +1810,34 @@
         if (avantiFino) resta = Math.min(resta, Math.max(0, (avantiFino - performance.now()) / 1000) * resta / 1.4);
         return Math.max(0, resta);
     }
+    // il conto alla rovescia al centro della panoramica: minuti, secondi e centesimi ("11:27:00").
+    // Ogni cifra sta in una casella di larghezza fissa: il carattere non ha cifre tabellari (lo "0" è largo quasi il doppio
+    // dell'"1") e il timer è centrato, quindi con il testo semplice ogni cifra nuova lo farebbe saltare avanti e indietro.
+    function scriviTempo(el, testo) {
+        if (el.dataset.testo === testo) return;
+        if (el.children.length !== testo.length) {
+            el.replaceChildren(...Array.from(testo, (c) => {
+                const casella = document.createElement('span');
+                casella.className = c === ':' ? 'pano-due-punti' : 'pano-cifra';
+                return casella;
+            }));
+        }
+        Array.from(testo).forEach((c, i) => { if (el.children[i].textContent !== c) el.children[i].textContent = c; });
+        el.dataset.testo = testo;
+    }
+    function tempoPanoramica(secondi) {
+        const centesimi = Math.max(0, Math.ceil(secondi * 100));
+        return due(Math.floor(centesimi / 6000)) + ':' + due(Math.floor(centesimi / 100) % 60) + ':' + due(centesimi % 100);
+    }
     function aggiornaTimer() {
-        if (!spicchi || !spicchi.tempo) return;
+        if (!spicchi) return;
         const deciso = turnoStato && turnoStato.stato === 'concluso';
-        const testo = tempoRestante(deciso ? 0 : secondiRestanti());
-        if (spicchi.tempo.textContent !== testo) spicchi.tempo.textContent = testo;
+        const testo = tempoPanoramica(deciso ? 0 : secondiRestanti());
+        const tempo = $('panoTempo'), sottoEl = $('panoSotto');
+        scriviTempo(tempo, testo);
         const sotto = deciso ? (opinioniProva.size ? 'ESITO DI PROVA' : (turnoStato.vincitore ? 'PROVVEDIMENTO IN CORSO' : 'TURNO CONCLUSO'))
             : (turnoStato && turnoStato.in_pausa ? 'TIMER IN PAUSA' : 'AL PROVVEDIMENTO');
-        if (spicchi.sotto.textContent !== sotto) { spicchi.sotto.textContent = sotto; spicchi.sotto.classList.toggle('attivo', deciso); }
+        if (sottoEl.textContent !== sotto) { sottoEl.textContent = sotto; sottoEl.classList.toggle('attivo', deciso); }
     }
     // la schermata di riposo (e finale): il grafico del turno, oppure il provvedimento se il turno è concluso
     function mostraRiposo() {
@@ -2586,6 +2709,7 @@
         articoli = a || {};
         aggiornaDiscussi();
         aggiornaPulsanteTurno();
+        aggiornaRilievo();   // il titolo dell'articolo più discusso, al centro della panoramica
     }).catch(() => {});
     controllaNuoviDati(true);
     setInterval(controllaNuoviDati, INTERVALLO_DATI_MS);

@@ -133,3 +133,19 @@ def aggiunta_come_comma(intervento):
         return intervento
     comma = re.search(r"\b(\w+)\s+comma\b", re.sub(r'[«"“][^»"”]*[»"”]', "", intervento), re.IGNORECASE)
     return f"Dopo il {comma[1].lower()} comma, inserire il seguente:" if comma else "Aggiungere in fine il seguente comma:"
+
+
+MOTIVO_MAX_PAROLE = 22   # chiediamo al modello 15 parole: oltre 22 la frase è un'altra cosa e non si mostra
+
+
+def pulisci_motivo(testo):
+    """La frase con cui Qwen spiega perché ha scelto un articolo, pronta da mostrare: una sola frase, con la maiuscola
+    iniziale e il punto finale. "" se non c'è niente di utile."""
+    if not isinstance(testo, str):
+        return ""
+    t = re.sub(r"\s+", " ", testo).strip().strip('"“”«»\'').strip()
+    t = re.sub(r"^(perch[eé]|poich[eé]|in quanto)\s+", "", t, flags=re.IGNORECASE)
+    t = re.split(r"(?<=[.!?;])\s", t, maxsplit=1)[0].rstrip(" .;:!?,")
+    if not 3 <= len(t.split()) <= MOTIVO_MAX_PAROLE or t.count(",") >= 3:
+        return ""   # troppo corta, troppo lunga, o un elenco (il modello a volte ricopia gli argomenti dell'indice)
+    return t[0].upper() + t[1:] + "."

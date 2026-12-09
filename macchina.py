@@ -22,7 +22,7 @@ from flask import Flask, request, jsonify
 from faster_whisper import WhisperModel
 from opinia_core import (aggiunta_come_comma, assegnazioni_contributo, codice_articolo, difetti_modifica,
                          formula_generica, indirizzo_loopback, opinioni_per_articolo, scegli_vincitore, separa_materie_distinte,
-                         solo_una_parola_ripetuta)
+                         pulisci_motivo, solo_una_parola_ripetuta)
 
 # Fix di compatibilita per Python 3.14 e PyAV (INVARIATO)
 _original_av_open = av.open
@@ -164,6 +164,8 @@ trascrizione_lock = threading.Lock()   # una trascrizione alla volta: con due in
 # AVANZAMENTO: in che passo è il lavoro di una richiesta, per il messaggio che il tondo mostra durante l'attesa.
 # Il browser manda una chiave (intestazione X-Avanzamento) e intanto legge /avanzamento/<chiave>.
 # Passi: "coda" (un'altra trascrizione in corso), "trascrizione"; poi "concetti", "articolo", "nuovo_diritto".
+# Durante l'analisi si aggiungono anche le "tappe": i risultati veri di ogni passaggio (che cosa ha capito, i concetti,
+# gli articoli vicini, l'articolo scelto e perché), che il tondo mostra uno dopo l'altro mentre si aspetta.
 # ==============================================================================
 CHIAVE_AVANZAMENTO = re.compile(r"[A-Za-z0-9-]{8,64}")
 _avanzamenti = {}
@@ -177,7 +179,7 @@ def avanzamento_richiesta():
     if not CHIAVE_AVANZAMENTO.fullmatch(chiave):
         yield
         return
-    voce = {"passo": None, "finito": False, "aggiornato": time.time()}
+    voce = {"passo": None, "finito": False, "aggiornato": time.time(), "tappe": [], "motivi": {}}
     with _avanzamenti_lock:
         limite = time.time() - 120
         for vecchia in [k for k, v in _avanzamenti.items() if v["aggiornato"] < limite]:
@@ -195,6 +197,21 @@ def segna_passo(nome):
     voce = _avanzamento_corrente.get()
     if voce is not None:
         voce.update(passo=nome, aggiornato=time.time())
+
+def segna_tappa(testo, nota="", tipo=""):
+    """Un risultato dell'analisi da mostrare durante l'attesa (tipo "scelta": l'articolo scelto, che resta in evidenza).
+    Come segna_passo, fuori da una richiesta non fa nulla."""
+    voce = _avanzamento_corrente.get()
+    if voce is not None:
+        voce["tappe"].append({"testo": testo, "nota": nota, "tipo": tipo})
+        voce["aggiornato"] = time.time()
+
+def segna_motivo(numero, motivo):
+    """La frase con cui il modello spiega la scelta di un articolo: si mostra solo se l'articolo resta quello scelto."""
+    voce = _avanzamento_corrente.get()
+    motivo = pulisci_motivo(motivo)
+    if voce is not None and numero and motivo:
+        voce["motivi"][numero] = motivo
 
 print("==================================================")
 print(f"Avvio di Whisper (modello {WHISPER_MODELLO}, {WHISPER_CORE} core)...")
@@ -667,12 +684,14 @@ Il testo è trascritto automaticamente da un vocale e può contenere errori: int
 Scegli in base al PROBLEMA che la persona denuncia, non al contesto in cui lo vive: in "la biblioteca del quartiere
 chiude alle sei e io esco dal lavoro alle sette" la materia è la cultura, non il lavoro.
 {REGOLA_NESSUN_ARTICOLO}
+"motivo": una frase completa, con un verbo, di massimo 15 parole: perché l'articolo scelto risponde al problema del cittadino.
+Collega ciò che chiede a ciò di cui si occupa l'articolo, con parole tue: non copiare gli argomenti dell'indice.
 
 INDICE DEGLI ARTICOLI (numero | contenuto | argomenti tipici):
 {INDICE_ARTICOLI}
 
 Rispondi SOLO con un oggetto JSON valido:
-{{"articolo": numero, "alternativa": numero}}"""
+{{"articolo": numero, "alternativa": numero, "motivo": "..."}}"""
 
 ISTRUZIONI_CONCETTI = """Ricevi l'opinione di un cittadino, trascritta automaticamente da un vocale (può contenere errori di trascrizione).
 Individua fino a 3 concetti chiave: i problemi o le richieste CONCRETE. Se il cittadino parla di temi distinti,
@@ -762,9 +781,11 @@ le istituzioni (Parlamento, Presidente, Governo, Regioni e Comuni, giustizia), s
 Se un articolo dell'elenco tratta la materia anche solo in parte, SCEGLILO: ad esempio "gli stipendi sono troppo bassi" -> l'articolo
 che parla di retribuzione. Rispondi con "articolo": 0 SOLO se la richiesta è del tutto estranea a ogni articolo dell'elenco
 (ad esempio "caramelle per tutti", "pizza gratis il venerdì").
+"motivo": una frase completa, con un verbo, di massimo 15 parole: perché l'articolo scelto risponde al problema del cittadino.
+Collega ciò che chiede a ciò di cui si occupa l'articolo, con parole tue: non copiare gli argomenti dell'indice.
 
 Rispondi SOLO con un oggetto JSON valido:
-{"articolo": numero, "alternativa": numero}"""
+{"articolo": numero, "alternativa": numero, "motivo": "..."}"""
 
 def scegli_articoli(testo, etichette):
     """(articolo, alternativa): l'articolo su cui si posa l'opinione e un secondo articolo vicino, da mostrare accanto.
@@ -786,7 +807,9 @@ def scegli_articoli(testo, etichette):
                 raise ValueError("risposta non strutturata")
             scelto = numero_articolo_valido(risultato.get("articolo"))
             proposta = risultato.get("alternativa")
-            if scelto not in candidati:
+            if scelto in candidati:
+                segna_motivo(scelto, risultato.get("motivo"))
+            else:
                 scelto, proposta = numero_articolo_valido(risultato.get("alternativa")), None
             if scelto in candidati:
                 return scelto, alternativa_per(scelto, proposta)
@@ -805,6 +828,8 @@ def scegli_articoli(testo, etichette):
         if str(risultato.get("articolo")).strip() in ("0", "None", "null", ""):
             return 0, None   # nessun articolo tratta la materia: nascerà un nuovo diritto, se NUOVI_ARTICOLI lo permette
         scelto = numero_articolo_valido(risultato.get("articolo")) or numero_articolo_valido(risultato.get("alternativa")) or 0
+        if scelto and scelto == numero_articolo_valido(risultato.get("articolo")):
+            segna_motivo(scelto, risultato.get("motivo"))
         return scelto, (alternativa_per(scelto, risultato.get("alternativa")) if scelto else None)
 
     numero, alternativa = chiedi_al_modello(ISTRUZIONI_ARTICOLO, f'Opinione del cittadino: "{testo}"', valida, 0.2)
@@ -854,8 +879,10 @@ Esempi:
 Per le istituzioni fuori dall'indice (articoli 1-54) scegli il principio più vicino. """ + (
 "Usa 0 solo per una richiesta\nnuova che nessuna voce dell'indice tratta." if NUOVI_ARTICOLI else
 "Non usare mai 0: anche per una\nrichiesta nuova o insolita scegli la voce dell'indice più vicina.") + """ Non proporre modifiche o alternative.
-Restituisci solo JSON nella forma {"articoli":[numero,numero,...]}, nell'ordine delle materie ricevute, con un numero
-per ciascuna materia. Ripeti il numero quando serve, senza eliminare posizioni."""
+Restituisci solo JSON nella forma {"articoli":[numero,numero,...], "motivi":["...","...",...]}, nell'ordine delle materie
+ricevute, con un numero per ciascuna materia. Ripeti il numero quando serve, senza eliminare posizioni.
+Per ogni materia, nello stesso ordine, un motivo: una frase completa, con un verbo, di massimo 15 parole, che dice perché
+l'articolo scelto risponde a quel problema, con parole tue (non copiare gli argomenti dell'indice)."""
 
 
 def scegli_articoli_concetti(testo, concetti, etichette, gruppi):
@@ -873,6 +900,10 @@ def scegli_articoli_concetti(testo, concetti, etichette, gruppi):
             raise ValueError("serve un articolo per ciascuna materia")
         if any(type(n) is not int or (n not in ARTICOLI and (n or not NUOVI_ARTICOLI)) for n in numeri):
             raise ValueError(f"articoli non validi: {numeri!r}")
+        motivi = risposta.get("motivi")
+        if isinstance(motivi, list) and len(motivi) == len(numeri):
+            for numero, motivo in zip(numeri, motivi):
+                segna_motivo(numero, motivo)
         return numeri
 
     return chiedi_al_modello(ISTRUZIONI_ASSEGNAZIONI, richiesta, valida, 0.1)
@@ -1072,6 +1103,31 @@ def finalizza_nuovi_diritti(contributo):
     if principale["nuovo_diritto"]:
         contributo["alternativa"] = principale["affine"]
 
+def segna_tappa_candidati(testo, concetti, etichette, gruppi):
+    """Gli articoli che le parole dell'opinione avvicinano, gli stessi che poi il modello vede come candidati o suggerimenti."""
+    if len(gruppi) > 1:
+        vicini = []
+        for indici in gruppi:
+            termini = " ".join(concetti[i] + " " + etichette[i] for i in indici)
+            vicini += [n for n in (articoli_candidati(termini) or [])[:4] if n not in vicini]
+    else:
+        vicini = articoli_candidati(testo + " " + " ".join(etichette)) or []
+    if vicini:
+        segna_tappa("Articoli vicini per le parole: " + ", ".join(str(n) for n in vicini[:5]), "Ora scelgo quello giusto.")
+    else:
+        segna_tappa("Nessun articolo vicino per le parole.", "Cerco in tutta la Costituzione.")
+
+def segna_tappe_scelta(assegnazioni):
+    """L'ultima tappa: l'articolo scelto per ogni tema, con la frase del modello che spiega perché, se l'ha data."""
+    voce = _avanzamento_corrente.get()
+    motivi = voce["motivi"] if voce is not None else {}
+    for a in assegnazioni:
+        if a["nuovo_diritto"]:
+            segna_tappa(f"Propongo un nuovo articolo: {a['titolo_articolo']}", tipo="scelta")
+            continue
+        numero = numero_articolo_valido(a["articolo"])
+        segna_tappa(f"Scelgo l'{a['articolo']} · {a['titolo_articolo']}", motivi.get(numero, ""), "scelta")
+
 def analizza_testo(testo_grezzo):
     """Estrae i concetti e li associa agli articoli nel contesto dell'opinione completa."""
     print(f"\n--- Analisi Costituzionale LLM in corso per: '{testo_grezzo}' ---")
@@ -1081,6 +1137,7 @@ def analizza_testo(testo_grezzo):
     if not comprensibile(testo_grezzo):
         print("Opinione non archiviata: sembra rumore")
         raise OpinioneNonCompresa()
+    segna_tappa("È un'opinione comprensibile, non rumore.")
     concetti, etichette, materie, offensivo = estrai_concetti(testo_grezzo, con_materie=True)
     if offensivo:
         raise OpinioneRifiutata()
@@ -1101,6 +1158,9 @@ def analizza_testo(testo_grezzo):
         if separati:
             print(f"Materie separate dalle parole dei concetti: {separati}")
             gruppi = separati
+    segna_tappa("Concetti chiave: " + " · ".join(etichette),
+                f"{len(gruppi)} temi distinti: li colloco uno per uno." if len(gruppi) > 1 else "")
+    segna_tappa_candidati(testo_grezzo, concetti, etichette, gruppi)
     if len(gruppi) > 1:
         try:
             numeri = scegli_articoli_concetti(testo_grezzo, concetti, etichette, gruppi)
@@ -1136,6 +1196,7 @@ def analizza_testo(testo_grezzo):
         assegnazioni.append({"articolo": articolo, "titolo_articolo": titolo, "tema": ARTICOLI[numero or affine]["area"],
                              "nuovo_diritto": not numero, "affine": affine, "indici_concetti": indici})
     assegnazioni = unisci_assegnazioni(assegnazioni)
+    segna_tappe_scelta(assegnazioni)
     principale = assegnazioni[0]
     modifica_proposta = ""   # campo mantenuto per compatibilità (TouchDesigner): la modifica ora è per articolo
 
@@ -1637,7 +1698,7 @@ def get_avanzamento(chiave):
         voce = _avanzamenti.get(chiave)
     if voce is None:
         return risposta_errore("Nessun lavoro in corso con questa chiave.", 404)
-    risposta = jsonify({"passo": voce["passo"], "finito": voce["finito"]})
+    risposta = jsonify({"passo": voce["passo"], "finito": voce["finito"], "tappe": voce["tappe"]})
     risposta.headers["Cache-Control"] = "no-store"
     return risposta
 
