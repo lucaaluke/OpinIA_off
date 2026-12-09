@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from opinia_core import (aggiunta_come_comma, difetti_modifica, formula_generica, indirizzo_loopback, opinioni_per_articolo, parole_ricopiate,
-                         scegli_vincitore, separa_materie_distinte, solo_una_parola_ripetuta)
+                         pulisci_motivo, scegli_vincitore, separa_materie_distinte, solo_una_parola_ripetuta)
 
 
 class SicurezzaTest(unittest.TestCase):
@@ -140,6 +140,18 @@ class DifettiModificaTest(unittest.TestCase):
     def test_parole_ricopiate_ignora_maiuscole_e_punteggiatura(self):
         self.assertEqual(parole_ricopiate("Ogni ATTO motivato, dall'autorità", self.VIGENTE),
                          ["atto", "motivato", "dall", "autorità"])
+
+
+class MotivoTest(unittest.TestCase):
+    def test_la_motivazione_diventa_una_frase_pulita(self):
+        self.assertEqual(pulisci_motivo('  "perché la salute è un diritto di tutti"  '), "La salute è un diritto di tutti.")
+        self.assertEqual(pulisci_motivo("Tutela la libertà di muoversi. Inoltre parla dei trasporti."),
+                         "Tutela la libertà di muoversi.")
+
+    def test_motivazioni_inutili_non_si_mostrano(self):
+        for vuota in (None, "", "salute", " ".join(["parola"] * 30), 32,
+                      "Stipendi, salario minimo, costo della vita, orario di lavoro, ferie."):
+            self.assertEqual(pulisci_motivo(vuota), "")
 
 
 if __name__ == "__main__":
