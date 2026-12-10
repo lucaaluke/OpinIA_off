@@ -22,51 +22,84 @@ export function sfumaTestoAccesso(contesto, testo, cambia, completa) {
     });
 }
 
-export function avviaContatoreAccesso(contesto, numero, intervalloMs) {
-    const aggiorna = () => { numero.textContent = String(Number(numero.textContent) + 1); };
-    if (riduciMovimento()) {
-        const timer = setInterval(aggiorna, intervalloMs);
-        return () => clearInterval(timer);
-    }
+// Contatore dimostrativo: cresce a ritmo costante, una persona ogni intervalloMs, senza dissolvenze.
+// Il valore si calcola dal tempo trascorso, così il ritmo resta lo stesso anche se un fotogramma salta.
+export function avviaContatoreAccesso(numero, intervalloMs) {
+    const partenza = Number(numero.textContent);
+    const inizio = performance.now();
+    const scrivi = (valore) => numero.replaceChildren(...Array.from(valore, (cifra) => {
+        const cella = document.createElement('span');
+        cella.className = 'accesso-cifra';
+        cella.textContent = cifra;
+        return cella;
+    }));
+    const aggiorna = () => {
+        const valore = String(partenza + Math.floor((performance.now() - inizio) / intervalloMs));
+        if (valore !== numero.textContent) scrivi(valore);
+    };
+    gsap.ticker.add(aggiorna);
+    return () => gsap.ticker.remove(aggiorna);
+}
 
-    let timeline;
-    contesto.add(() => {
-        const stile = getComputedStyle(numero);
-        const duration = durataAccesso(stile) / 2;
-        const intervallo = intervalloMs / 1000;
-        timeline = gsap.timeline({
-            defaults: { duration, ease: curvaAccesso(stile) },
-            delay: intervallo - duration,
-            repeat: -1,
-            repeatDelay: intervallo - 2 * duration,
-        });
-        timeline.to(numero, { opacity: 0 }).call(aggiorna).to(numero, { opacity: 1 });
-    });
-    return () => timeline.pause();
+// La parentesi di tessera.svg, in unità del disco da 838 (le stesse del viewBox delle tracce):
+// raggio del bordo esterno, spessore e ampiezza dell'arco (in centesimi di giro, come pathLength="100").
+const PARENTESI = { raggio: 89.67, spessore: 21.82, arco: 42.8 };
+
+// Dove si trova la parentesi, nelle coordinate della traccia: da lì parte l'anello.
+function partenzaTraccia(traccia, parentesi, sinistra) {
+    const riquadro = traccia.getBoundingClientRect();
+    const forma = parentesi.getBoundingClientRect();
+    const unita = riquadro.width / traccia.viewBox.baseVal.width;
+    const bordo = ((sinistra ? forma.left : forma.right) - riquadro.left) / unita;
+    return {
+        cx: bordo + (sinistra ? PARENTESI.raggio : -PARENTESI.raggio),
+        cy: (forma.top + forma.height / 2 - riquadro.top) / unita,
+        r: PARENTESI.raggio - PARENTESI.spessore / 2,
+        'stroke-width': PARENTESI.spessore,
+        'stroke-dasharray': `${PARENTESI.arco} ${100 - PARENTESI.arco}`,
+        // l'arco resta centrato sul lato esterno e si chiude verso l'interno, tra i due cerchi
+        'stroke-dashoffset': sinistra ? PARENTESI.arco / 2 - 50 : PARENTESI.arco / 2,
+    };
 }
 
 export function mostraCerchiAccesso(contesto, accesso, completa) {
     const scritte = accesso.querySelectorAll('.accesso-indicazione');
     const parentesi = accesso.querySelectorAll('.accesso-parentesi');
-    const cerchi = accesso.querySelectorAll('.accesso-anello-scuro');
-    const gradienti = accesso.querySelectorAll('.accesso-anello-gradiente');
+    const tracce = accesso.querySelectorAll('.accesso-traccia');
+    const scure = accesso.querySelectorAll('.accesso-traccia-scura');
+    const sfumate = accesso.querySelectorAll('.accesso-traccia-sfumata');
+    const pieni = accesso.querySelectorAll('.accesso-anello-pieno');
 
     contesto.add(() => {
+        const stile = getComputedStyle(accesso);
+        // la variabile vive su .accesso-disco: si legge dal cerchio, che la eredita
+        const opacita = Number.parseFloat(getComputedStyle(pieni[0]).getPropertyValue('--opacita-cerchio-accesso'));
         if (riduciMovimento()) {
-            gsap.set(parentesi, { opacity: 0 });
-            gsap.set([gradienti, scritte], { opacity: 1 });
+            gsap.set([parentesi, scure], { opacity: 0 });
+            gsap.set([sfumate, pieni], { opacity: opacita });
+            gsap.set(scritte, { opacity: 1 });
             completa();
             return;
         }
-        const stile = getComputedStyle(accesso);
-        const duration = durataAccesso(stile) / 2;
+        const durata = durataAccesso(stile);
+        const dissolvenza = durata / 2;
         const ease = curvaAccesso(stile);
-        gsap.timeline({ defaults: { duration, ease }, onComplete: completa })
-            .to(parentesi, { opacity: 0 })
-            .to(cerchi, { opacity: 1 }, '<')
-            .addLabel('cerchiCompleti')
-            .to(scritte, { opacity: 1 }, 'cerchiCompleti')
-            .to(gradienti, { opacity: 1 }, 'cerchiCompleti+=0.1');
+        // tracce e cerchi pieni su livelli propri finché si muovono: il disco sotto non si ridisegna a ogni fotogramma
+        const livelli = [...tracce, ...pieni];
+        const timeline = gsap.timeline({ defaults: { duration: durata, ease }, onComplete: completa });
+        timeline.set(livelli, { willChange: 'transform, opacity' }, 0);
+        // ogni parentesi diventa la traccia scura nello stesso punto, che cresce e si chiude nel cerchio
+        tracce.forEach((traccia, indice) => {
+            timeline.from(traccia.querySelectorAll('circle'), { attr: partenzaTraccia(traccia, parentesi[indice], indice === 0) }, 0);
+        });
+        timeline
+            .to(parentesi, { opacity: 0, duration: dissolvenza / 2 }, 0)
+            // mentre si chiude, il bordo passa dal blu notte del logo al gradiente
+            .to(scure, { opacity: 0, duration: durata * .75 }, durata * .25)
+            .to(sfumate, { opacity: opacita, duration: durata * .75 }, durata * .25)
+            .to(pieni, { opacity: opacita, duration: dissolvenza }, durata * .6)
+            .to(scritte, { opacity: 1, duration: dissolvenza }, durata)
+            .set(livelli, { clearProps: 'willChange' });
     });
 }
 

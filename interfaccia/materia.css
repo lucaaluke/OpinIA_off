@@ -871,10 +871,17 @@ body[data-fase="panoramica"][data-livello="articoli"] .sezione { opacity: 1; tra
     /* Misure dei frame Figma, in proporzione al disco di riferimento da 838 px. */
     --diametro-accesso: min(100vw, 100dvh);
     --larghezza-simbolo: calc(var(--diametro-accesso) * 166 / 838);
-    --diametro-cerchio-accesso: calc(var(--diametro-accesso) * 201 / 838);
-    --larghezza-riquadro: calc(var(--diametro-accesso) * 758 / 838);
-    --quota-cerchio-accesso: calc(var(--diametro-accesso) * 4 / 838);
+    /* Cerchi delle informazioni: frame "5". */
+    --diametro-cerchio-accesso: calc(var(--diametro-accesso) * 349 / 838);
+    --larghezza-riquadro: calc(var(--diametro-accesso) * 752 / 838);
+    --quota-cerchio-accesso: calc(var(--diametro-accesso) * -5.5 / 838);
+    --larghezza-testo-accesso: calc(var(--diametro-accesso) * 245 / 838);
     --bordo-riquadro: calc(var(--diametro-accesso) * 10 / 838);
+    /* Nessun token per opacità e ombre: valori del frame "5" (opacità 50%, ombra interna 16 / 8 px).
+       In Figma l'ombra parte dal bordo esterno, sotto il tratto da 10: in CSS parte dal bordo interno,
+       quindi alla diffusione si toglie lo spessore del tratto (8 - 10). */
+    --opacita-cerchio-accesso: .5;
+    --ombra-cerchio-accesso: inset 0 0 calc(var(--diametro-accesso) * 16 / 838) calc(var(--diametro-accesso) * (8 - 10) / 838) var(--color-neutral-b);
     position: relative;
     display: grid;
     place-items: center;
@@ -960,16 +967,29 @@ body[data-accesso="saluto"] .accesso-messaggio { visibility: visible; }
 body[data-accesso="cerchi"] .accesso-cerchi { visibility: visible; }
 body[data-accesso="cerchi"] .accesso:has(#btnAccessoRegistra:enabled) { cursor: pointer; }
 .accesso-anelli, .accesso-indicazioni { position: absolute; inset: 0; display: flex; justify-content: space-between; }
-.accesso-anelli > :first-child, .accesso-indicazioni > :first-child { transform: translateY(var(--quota-cerchio-accesso)); }
-.accesso-anelli > :last-child, .accesso-indicazioni > :last-child { transform: translateY(calc(-1 * var(--quota-cerchio-accesso))); }
+/* Nel frame "5" i cerchi stanno appena sopra il centro del disco, i testi al centro. */
+.accesso-anelli { transform: translateY(var(--quota-cerchio-accesso)); }
 .accesso-anello { position: relative; width: var(--diametro-cerchio-accesso); }
-.accesso-anello img {
+/* Riempimento e ombra interna; il bordo sfumato è la traccia SVG, che resta sopra. */
+.accesso-anello-pieno {
     position: absolute;
     inset: 0;
-    width: var(--diametro-cerchio-accesso);
+    border: var(--bordo-riquadro) solid transparent;
+    border-radius: 50%;
+    background: var(--color-neutral-100) padding-box;
+    box-shadow: var(--ombra-cerchio-accesso);
     opacity: 0;
-    transition-property: none;
 }
+.accesso-traccia {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+}
+.accesso-traccia-scura { stroke: var(--color-neutral-b); }
+.accesso-traccia-sfumata { stroke: url(#accessoTracciaGradiente); opacity: 0; }
 .accesso-stop-blu { stop-color: var(--blu); }
 .accesso-stop-pervinca { stop-color: var(--pervinca); }
 .accesso-stop-lavanda { stop-color: var(--lavanda); }
@@ -978,16 +998,21 @@ body[data-accesso="cerchi"] .accesso:has(#btnAccessoRegistra:enabled) { cursor: 
     display: block;
     align-content: center;
     width: var(--diametro-cerchio-accesso);
-    padding: var(--space-xs) min(var(--space-s), calc(var(--diametro-cerchio-accesso) * 16 / 201));
+    padding: var(--space-xs) calc((var(--diametro-cerchio-accesso) - var(--larghezza-testo-accesso)) / 2);
     border: 0;
     border-radius: 50%;
     background: transparent;
     opacity: 0;
-    font-size: clamp(var(--font-size-1), calc(var(--diametro-cerchio-accesso) * 18 / 175), var(--font-size-3));
+    /* 24 px sul disco da 838, ridotto in proporzione sugli schermi piccoli */
+    font-size: clamp(var(--font-size-1), calc(var(--diametro-accesso) * 24 / 838), var(--font-size-5));
     font-weight: var(--font-weight-medium);
+    line-height: normal;
     text-align: center;
 }
-.accesso-indicazione strong { font-weight: var(--font-weight-bold); }
+.accesso-indicazione strong { font-weight: var(--font-weight-bold); white-space: nowrap; }
+/* Neue Haas Display non ha cifre tabellari: ogni cifra del contatore sta in una cella larga quanto lo "0",
+   la più larga, così il numero cresce senza far ballare la riga. */
+.accesso-cifra { display: inline-block; width: 1ch; text-align: center; }
 .accesso-indicazione:enabled { pointer-events: auto; cursor: pointer; }
 .accesso-indicazione:focus-visible { outline-offset: calc(-1 * var(--bordo-riquadro)); }
 body[data-accesso] :is(.testata, .turno-indicazione) { visibility: hidden; }

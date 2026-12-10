@@ -45,19 +45,35 @@
                 </button>
             </div>
             <div class="accesso-cerchi">
+                <!-- frame Figma "5": ogni parentesi del logo si chiude nel suo cerchio (la traccia parte dalla forma
+                     della parentesi, vedi mostraCerchiAccesso); qui c'è la forma finale -->
                 <div class="accesso-anelli" aria-hidden="true">
                     <div class="accesso-anello">
-                        <img class="accesso-anello-scuro" src="/interfaccia/accesso/cerchio-scuro.svg" alt="">
-                        <img class="accesso-anello-gradiente" src="/interfaccia/accesso/cerchio-gradiente.svg" alt="">
+                        <span class="accesso-anello-pieno"></span>
+                        <svg class="accesso-traccia" viewBox="0 0 349 349">
+                            <defs>
+                                <linearGradient id="accessoTracciaGradiente" x2=".85">
+                                    <stop class="accesso-stop-blu" offset="0"/>
+                                    <stop class="accesso-stop-pervinca" offset=".5"/>
+                                    <stop class="accesso-stop-lavanda" offset=".75"/>
+                                    <stop class="accesso-stop-rosa" offset="1"/>
+                                </linearGradient>
+                            </defs>
+                            <circle class="accesso-traccia-scura" cx="174.5" cy="174.5" r="169.5" stroke-width="10" pathLength="100" stroke-dasharray="100 0" stroke-dashoffset="0"/>
+                            <circle class="accesso-traccia-sfumata" cx="174.5" cy="174.5" r="169.5" stroke-width="10" pathLength="100" stroke-dasharray="100 0" stroke-dashoffset="0"/>
+                        </svg>
                     </div>
                     <div class="accesso-anello">
-                        <img class="accesso-anello-scuro" src="/interfaccia/accesso/cerchio-scuro.svg" alt="">
-                        <img class="accesso-anello-gradiente" src="/interfaccia/accesso/cerchio-gradiente.svg" alt="">
+                        <span class="accesso-anello-pieno"></span>
+                        <svg class="accesso-traccia" viewBox="0 0 349 349">
+                            <circle class="accesso-traccia-scura" cx="174.5" cy="174.5" r="169.5" stroke-width="10" pathLength="100" stroke-dasharray="100 0" stroke-dashoffset="50"/>
+                            <circle class="accesso-traccia-sfumata" cx="174.5" cy="174.5" r="169.5" stroke-width="10" pathLength="100" stroke-dasharray="100 0" stroke-dashoffset="50"/>
+                        </svg>
                     </div>
                 </div>
                 <div class="accesso-indicazioni" id="accessoIndicazioni">
-                    <button class="accesso-indicazione" id="btnAccessoRegistra" type="button" disabled><strong>Un minuto</strong> per dire<br>la tua opinione</button>
-                    <p class="accesso-indicazione" title="Contatore dimostrativo"><strong id="accessoPartecipanti">10300123</strong> persone<br>stanno parlando ora</p>
+                    <button class="accesso-indicazione" id="btnAccessoRegistra" type="button" disabled><strong>Un minuto</strong> per dire la tua opinione</button>
+                    <p class="accesso-indicazione" title="Contatore dimostrativo"><strong id="accessoPartecipanti"><span class="accesso-cifra">1</span><span class="accesso-cifra">0</span><span class="accesso-cifra">3</span><span class="accesso-cifra">0</span><span class="accesso-cifra">0</span><span class="accesso-cifra">1</span><span class="accesso-cifra">2</span><span class="accesso-cifra">3</span></strong> stanno votando ora</p>
                 </div>
             </div>
         </div>

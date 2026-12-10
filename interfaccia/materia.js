@@ -18,6 +18,7 @@ import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione, sfu
     const SECONDI_INATTIVITA = 75;     // la panoramica e il dettaglio, se nessuno li tocca, tornano all'inizio
     const INTERVALLO_DATI_MS = 3000;
     const INTERVALLO_TURNO_MS = 3000;
+    const INTERVALLO_PARTECIPANTI_MS = 150;   // contatore dimostrativo dell'accesso: una persona in più ogni 150 ms
     const MAX_VOCI_FLUSSO = 240;
     const COLORI = [['#4e73f5', '#ffffff'], ['#ffdde2', '#19214a'], ['#dfc2f2', '#19214a'], ['#8b89e8', '#ffffff']];
     const riduci = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -1025,7 +1026,8 @@ import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione, sfu
         fermaAnimazioneAccesso();
     }
     function apriRegistrazione() {
-        if (fase !== 'inizio' || !puoParlare()) return;
+        if (fase !== 'inizio') return;
+        // l'accesso (tessera, saluto, cerchi) va avanti anche a turno chiuso: il turno si riapre sui cerchi
         if (document.body.dataset.accesso) {
             if (document.body.dataset.accesso !== 'attesa') return;
             const prosegui = $('btnProseguiAccesso');
@@ -1039,6 +1041,7 @@ import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione, sfu
             });
             return;
         }
+        if (!puoParlare()) return;
         pulisciTondo();
         impostaFase('pronto');
         mostraIstruzioniRegistrazione();
@@ -2429,16 +2432,20 @@ import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione, sfu
             aggiornaPulsanteTurno();
         }
     }
+    // NUOVO TURNO: dal pulsante del turno o dall'accesso, quando il turno precedente è scaduto
+    async function apriNuovoTurno() {
+        ffInCorso = true; aggiornaPulsanteTurno();
+        try { await fetch('/turno/nuovo', { method: 'POST' }); } catch (e) {}
+        decisioneMostrata = '';
+        await leggiTurno();
+        ffInCorso = false; aggiornaPulsanteTurno();
+    }
     // FAST FORWARD: il countdown corre fino a zero in poco più di un secondo, poi il turno si chiude
     async function avantiVeloce() {
         if (ffInCorso || !turnoStato) return;
         chiudiAccesso();
         if (turnoStato.stato === 'concluso') {
-            ffInCorso = true; aggiornaPulsanteTurno();
-            try { await fetch('/turno/nuovo', { method: 'POST' }); } catch (e) {}
-            decisioneMostrata = '';
-            await leggiTurno();
-            ffInCorso = false; aggiornaPulsanteTurno();
+            await apriNuovoTurno();
             if (fase === 'inizio') mostraRiposo();
             return;
         }
@@ -2673,7 +2680,7 @@ import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione, sfu
                 document.body.dataset.accesso = 'cerchi';
                 mostraCerchiAccesso(contestoAccesso, $('accesso'), () => {
                     registra.disabled = false;
-                    fermaContatoreAccesso = avviaContatoreAccesso(contestoAccesso, $('accessoPartecipanti'), INTERVALLO_DATI_MS);
+                    fermaContatoreAccesso = avviaContatoreAccesso($('accessoPartecipanti'), INTERVALLO_PARTECIPANTI_MS);
                     if (avevaFocus && document.activeElement === document.body) registra.focus();
                 });
             });
@@ -2684,7 +2691,11 @@ import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione, sfu
         if (evento.target.closest('#btnProseguiAccesso') || document.body.dataset.accesso !== 'cerchi' || registra.disabled) return;
         registra.disabled = true;
         fermaContatoreAccesso?.();
-        sfumaTestoAccesso(contestoAccesso, $('accessoIndicazioni'), () => {
+        sfumaTestoAccesso(contestoAccesso, $('accessoIndicazioni'), async () => {
+            if (turnoStato?.stato === 'concluso' && !ffInCorso) {
+                await apriNuovoTurno();
+                if (document.body.dataset.accesso !== 'cerchi') return;   // nel frattempo si è tornati indietro
+            }
             chiudiAccesso();
             apriRegistrazione();
         });
