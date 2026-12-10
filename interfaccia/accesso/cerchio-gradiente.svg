@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="201" height="201" viewBox="0 0 201 201" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle id="Ellipse 25" cx="100.5" cy="100.5" r="95.5" stroke-width="10" stroke="url(#paint0_linear_0_4)"/>
+<defs>
+<linearGradient id="paint0_linear_0_4" x1="2.20677" y1="176.332" x2="168.359" y2="176.332" gradientUnits="userSpaceOnUse">
+<stop stop-color="#4E73F5"/>
+<stop offset="0.5" stop-color="#8B89E8"/>
+<stop offset="0.75" stop-color="#DFC2F2"/>
+<stop offset="1" stop-color="#FFDDE2"/>
+</linearGradient>
+</defs>
+</svg>

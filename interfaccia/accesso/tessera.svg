@@ -1,0 +1,22 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="166" height="176" viewBox="0 0 166 176" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icona NFC">
+<g id="Union" filter="url(#filter0_i_0_4)">
+<path d="M93.1793 0C138.399 4.67777 166 40.6702 166 88C166 135.33 138.399 171.322 93.1793 176V157.075C126.464 152.377 144.183 124.326 144.183 88C144.183 51.6742 126.464 23.4262 93.1793 18.6932V0Z" fill="#112034"/>
+<path d="M72.0263 18.8113C39.2541 23.8781 21.8171 51.9643 21.8171 88C21.8171 124.036 39.254 151.928 72.0263 156.958V175.915C27.278 170.9 0 135.052 0 88C2.58293e-05 40.948 27.278 5.10039 72.0263 0.0853008V18.8113Z" fill="#112034"/>
+<path d="M92.1438 99.7385H72.9352V76.0075H92.1438V99.7385Z" fill="#112034"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_i_0_4" x="0" y="0" width="166" height="176" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feMorphology radius="21" operator="erode" in="SourceAlpha" result="effect1_innerShadow_0_4"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="30"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+<feBlend mode="normal" in2="shape" result="effect1_innerShadow_0_4"/>
+</filter>
+</defs>
+</svg>

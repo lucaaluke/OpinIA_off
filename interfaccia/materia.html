@@ -6,7 +6,7 @@
     <title>OpinIA</title>
     <link rel="stylesheet" href="/interfaccia/materia.css">
 </head>
-<body data-fase="inizio" data-gruppo="inizio" data-livello="gruppi">
+<body data-fase="inizio" data-gruppo="inizio" data-livello="gruppi" data-accesso="attesa">
     <canvas class="materia" id="materia" aria-hidden="true"></canvas>
     <div class="etichette" id="etichette" aria-hidden="true">
         <div class="cavita" id="cavita"><p class="micro" id="cavitaEtichetta">POSSIBILE PROVVEDIMENTO:</p><p class="cavita-testo" id="cavitaTesto"></p></div>
@@ -27,9 +27,45 @@
         <p class="sezione-nome" id="sezioneNome"></p>
     </nav>
 
+    <section class="accesso" id="accesso" aria-label="Accesso a OpinIA">
+        <div class="accesso-disco">
+            <img class="accesso-superficie" src="/interfaccia/accesso/superficie.svg" alt="">
+            <button class="accesso-invito" id="btnTessera" type="button">
+                <span class="accesso-simbolo" aria-hidden="true">
+                    <img class="accesso-parentesi sinistra" src="/interfaccia/accesso/tessera.svg" alt="">
+                    <img class="accesso-parentesi destra" src="/interfaccia/accesso/tessera.svg" alt="">
+                    <img class="accesso-quadrato" src="/interfaccia/accesso/tessera.svg" alt="">
+                </span>
+                <span class="accesso-istruzione">appoggia la tessera</span>
+            </button>
+            <div class="accesso-messaggio">
+                <button class="accesso-saluto" id="btnProseguiAccesso" type="button" disabled>
+                    <span id="accessoSaluto">Buongiorno</span>
+                    <span id="accessoVoce" hidden>Ogni voce dà forma</span>
+                </button>
+            </div>
+            <div class="accesso-cerchi">
+                <div class="accesso-anelli" aria-hidden="true">
+                    <div class="accesso-anello">
+                        <img class="accesso-anello-scuro" src="/interfaccia/accesso/cerchio-scuro.svg" alt="">
+                        <img class="accesso-anello-gradiente" src="/interfaccia/accesso/cerchio-gradiente.svg" alt="">
+                    </div>
+                    <div class="accesso-anello">
+                        <img class="accesso-anello-scuro" src="/interfaccia/accesso/cerchio-scuro.svg" alt="">
+                        <img class="accesso-anello-gradiente" src="/interfaccia/accesso/cerchio-gradiente.svg" alt="">
+                    </div>
+                </div>
+                <div class="accesso-indicazioni" id="accessoIndicazioni">
+                    <button class="accesso-indicazione" id="btnAccessoRegistra" type="button" disabled><strong>Un minuto</strong> per dire<br>la tua opinione</button>
+                    <p class="accesso-indicazione" title="Contatore dimostrativo"><strong id="accessoPartecipanti">10300123</strong> persone<br>stanno parlando ora</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <!-- IL TONDO: la scena della voce (dal file Figma "final").
          Inizio -> ascolto -> trascrizione -> conferma -> concetti -> due articoli, tutto dentro un cerchio bianco. -->
-    <section class="tondo" id="tondo" aria-live="polite">
+    <section class="tondo" id="tondo" aria-live="polite" inert>
         <div class="tondo-disco" id="tondoDisco">
             <div class="pano-sfondo" aria-hidden="true"></div>
             <img class="tondo-aura a1" src="/interfaccia/tondo/aura1.svg" alt="">
@@ -37,10 +73,30 @@
             <img class="tondo-anello" id="tondoAnello" src="/interfaccia/tondo/anello.svg" alt="">
             <div class="tondo-registrazione">
                 <p class="tondo-tempo" id="tondoTempo">1:00</p>
+                <p id="recTempoResiduo" aria-hidden="true">1:00:00</p>
                 <p class="tondo-stato" id="tondoStato"></p>
+                <p class="tondo-frase" id="tondoFrase"></p>
+                <p class="tondo-elabora" id="tondoElabora" role="status"></p>
+                <p class="rec-grazie">Grazie del contributo.</p>
+                <button class="rec-comando" id="btnRec" type="button">Play</button>
+                <div class="azioni" id="azioni">
+                    <button class="azione primaria" id="btnConferma" type="button">Conferma e vai all’elaborazione</button>
+                    <button class="azione" id="btnRiregistra" type="button">Riprova</button>
+                    <button class="azione primaria" id="btnRiprova" type="button">RIPROVA</button>
+                    <button class="azione primaria" id="btnContinua" type="button" hidden>VEDI IL GRAFICO</button>
+                </div>
             </div>
-            <p class="tondo-elabora" id="tondoElabora" role="status"></p>
-            <p class="tondo-frase" id="tondoFrase"></p>
+            <svg class="rec-anello" id="recAnello" viewBox="0 0 838 838" aria-hidden="true">
+                <defs>
+                    <linearGradient id="recGradiente">
+                        <stop class="accesso-stop-blu" offset="0"/>
+                        <stop class="accesso-stop-pervinca" offset=".333333"/>
+                        <stop class="accesso-stop-lavanda" offset=".666667"/>
+                        <stop class="accesso-stop-rosa" offset="1"/>
+                    </linearGradient>
+                </defs>
+                <circle cx="419" cy="419" r="407" stroke-width="24"/>
+            </svg>
             <div class="tondo-grafico" id="tondoGrafico" aria-hidden="true">
                 <div class="tondo-vista" id="tondoVista">
                     <svg id="tondoSpicchi" viewBox="-100 -100 200 200"></svg>
@@ -58,12 +114,6 @@
                 </div>
             </div>
             <div class="tondo-articoli" id="tondoArticoli"></div>
-            <div class="azioni" id="azioni">
-                <button class="azione primaria" id="btnConferma" type="button">CONFERMA E INVIA</button>
-                <button class="azione" id="btnRiregistra" type="button">RIPROVA</button>
-                <button class="azione primaria" id="btnRiprova" type="button">RIPROVA</button>
-                <button class="azione primaria" id="btnContinua" type="button" hidden>VEDI IL GRAFICO</button>
-            </div>
             <div class="tondo-decisione" id="tondoDecisione">
                 <div class="dec-attesa" id="decAttesa">
                     <p class="dec-articolo" id="decArticolo"></p>
@@ -194,7 +244,18 @@
         <p class="avviso">LE MODIFICHE SONO SCRITTE DA UN MODELLO LINGUISTICO A PARTIRE DALLE OPINIONI: NON SONO TESTI UFFICIALI.</p>
     </footer>
 
+    <script type="importmap">
+        {
+            "imports": {
+                "gsap": "/interfaccia/vendor/gsap/index.js",
+                "gsap/Flip": "/interfaccia/vendor/gsap/Flip.js",
+                "gsap/MorphSVGPlugin": "/interfaccia/vendor/gsap/MorphSVGPlugin.js",
+                "gsap/SplitText": "/interfaccia/vendor/gsap/SplitText.js",
+                "gsap/CustomEase": "/interfaccia/vendor/gsap/CustomEase.js"
+            }
+        }
+    </script>
     <script src="/interfaccia/organismi.js"></script>
-    <script src="/interfaccia/materia.js"></script>
+    <script type="module" src="/interfaccia/materia.js"></script>
 </body>
 </html>

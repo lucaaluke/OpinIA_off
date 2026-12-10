@@ -1,0 +1,27 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="166" height="176" viewBox="0 0 166 176" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Union">
+<path d="M93.1793 0C138.399 4.67777 166 40.6702 166 88C166 135.33 138.399 171.322 93.1793 176V157.075C126.464 152.377 144.183 124.326 144.183 88C144.183 51.6742 126.464 23.4262 93.1793 18.6932V0Z" fill="url(#paint0_linear_0_4)" fill-opacity="0.5"/>
+<path d="M72.0263 18.8113C39.2541 23.8781 21.8171 51.9643 21.8171 88C21.8171 124.036 39.254 151.928 72.0263 156.958V175.915C27.278 170.9 0 135.052 0 88C2.58293e-05 40.948 27.278 5.10039 72.0263 0.0853008V18.8113Z" fill="url(#paint1_linear_0_4)" fill-opacity="0.5"/>
+<path d="M92.1438 99.7385H72.9352V76.0075H92.1438V99.7385Z" fill="url(#paint2_linear_0_4)" fill-opacity="0.5"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_4" x1="-92" y1="154.5" x2="166" y2="154.5" gradientUnits="userSpaceOnUse">
+<stop stop-color="#4E73F5"/>
+<stop offset="0.5" stop-color="#8B89E8"/>
+<stop offset="0.75" stop-color="#DFC2F2"/>
+<stop offset="1" stop-color="#FFDDE2"/>
+</linearGradient>
+<linearGradient id="paint1_linear_0_4" x1="-92" y1="154.5" x2="166" y2="154.5" gradientUnits="userSpaceOnUse">
+<stop stop-color="#4E73F5"/>
+<stop offset="0.5" stop-color="#8B89E8"/>
+<stop offset="0.75" stop-color="#DFC2F2"/>
+<stop offset="1" stop-color="#FFDDE2"/>
+</linearGradient>
+<linearGradient id="paint2_linear_0_4" x1="-92" y1="154.5" x2="166" y2="154.5" gradientUnits="userSpaceOnUse">
+<stop stop-color="#4E73F5"/>
+<stop offset="0.5" stop-color="#8B89E8"/>
+<stop offset="0.75" stop-color="#DFC2F2"/>
+<stop offset="1" stop-color="#FFDDE2"/>
+</linearGradient>
+</defs>
+</svg>

@@ -25,15 +25,34 @@
     font-weight: 700;
 }
 :root {
+    --color-neutral-b: #112034;
+    --color-neutral-100: #f6f7fb;
+    --color-blue-500: #4e73f5;
+    --color-pervinca: #8b89e8; /* Figma COLOR3 */
+    --color-lavanda: #dfc2f2; /* Figma COLOR4 */
+    --color-rosa: #ffdde2; /* Figma COLOR5 */
+    --font-size-1: 14px;
+    --font-size-2: 16px;
+    --font-size-3: 18px;
+    --font-size-5: 24px;
+    --font-size-7: 32px;
+    --font-size-9: 48px;
+    --font-weight-light: 300;
+    --font-weight-medium: 400;
+    --font-weight-bold: 500;
+    --space-xs: 8px;
+    --space-s: 16px;
+    --space-xxl: 48px;
+    --space-m: 24px;
     --crema: #f4f2ec;
     --inchiostro: #19214a;
     --inchiostro-2: rgba(25, 33, 74, .7);
     --inchiostro-3: rgba(25, 33, 74, .5);
     --filo: rgba(25, 33, 74, .13);
-    --blu: #4e73f5;
-    --pervinca: #8b89e8;
-    --lavanda: #dfc2f2;
-    --rosa: #ffdde2;
+    --blu: var(--color-blue-500);
+    --pervinca: var(--color-pervinca);
+    --lavanda: var(--color-lavanda);
+    --rosa: var(--color-rosa);
     --font-ui: "Neue Haas Grotesk Display Pro", "Helvetica Neue", Arial, sans-serif;
     --sx: clamp(250px, 22vw, 330px);
     --dx: clamp(290px, 26vw, 390px);
@@ -41,6 +60,7 @@
     --cerchio: 100px;
     --anello: min(40vw, 64vh, 560px);
     --curva: cubic-bezier(.22, .8, .24, 1);
+    --curva-tondo: cubic-bezier(.37, 0, .25, 1);
     --lento: .9s;
 }
 
@@ -838,12 +858,151 @@ body[data-fase="panoramica"][data-livello="articoli"] .sezione { opacity: 1; tra
     white-space: nowrap;
 }
 
+/* ------------------------------------------------------------------ accesso con tessera */
+.accesso:not([hidden]) {
+    position: fixed;
+    z-index: 4;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--color-neutral-b);
+}
+.accesso-disco {
+    /* Misure dei frame Figma, in proporzione al disco di riferimento da 838 px. */
+    --diametro-accesso: min(100vw, 100dvh);
+    --larghezza-simbolo: calc(var(--diametro-accesso) * 166 / 838);
+    --diametro-cerchio-accesso: calc(var(--diametro-accesso) * 201 / 838);
+    --larghezza-riquadro: calc(var(--diametro-accesso) * 758 / 838);
+    --quota-cerchio-accesso: calc(var(--diametro-accesso) * 4 / 838);
+    --bordo-riquadro: calc(var(--diametro-accesso) * 10 / 838);
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--diametro-accesso);
+    aspect-ratio: 1;
+    color: var(--color-neutral-b);
+}
+.accesso-superficie {
+    position: absolute;
+    width: var(--diametro-accesso);
+    pointer-events: none;
+}
+.accesso-invito {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font-size: var(--font-size-7);
+    font-weight: var(--font-weight-light);
+    cursor: pointer;
+}
+.accesso-simbolo {
+    display: grid;
+    width: var(--larghezza-simbolo);
+}
+.accesso-simbolo img {
+    grid-area: 1 / 1;
+    width: var(--larghezza-simbolo);
+    display: block;
+    transition-property: none;
+}
+.accesso-istruzione {
+    position: absolute;
+    top: calc(100% + var(--space-m));
+    left: 50%;
+    width: max-content;
+    max-width: calc(var(--diametro-accesso) - 2 * var(--space-s));
+    transform: translateX(-50%);
+    text-align: center;
+}
+.accesso-parentesi.sinistra { clip-path: inset(0 56.3% 0 0); }
+.accesso-parentesi.destra { clip-path: inset(0 0 0 56%); }
+.accesso-quadrato { clip-path: inset(0 44% 0 43.6%); }
+.accesso-messaggio {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: max-content;
+    max-width: calc(var(--diametro-accesso) - 2 * var(--space-s));
+    visibility: hidden;
+    pointer-events: none;
+}
+body[data-accesso="saluto"] .accesso-messaggio { visibility: visible; }
+.accesso-saluto {
+    position: relative;
+    display: grid;
+    padding: var(--space-m) clamp(var(--space-m), calc(var(--diametro-accesso) * 48 / 838), var(--space-xxl));
+    border: 0;
+    border-radius: var(--diametro-accesso);
+    background: transparent;
+    opacity: 0;
+    font-size: var(--font-size-7);
+    font-weight: var(--font-weight-medium);
+    text-align: center;
+}
+.accesso-saluto > span { grid-area: 1 / 1; align-self: center; }
+.accesso-saluto > [hidden] { display: block; visibility: hidden; }
+.accesso-saluto:enabled { pointer-events: auto; cursor: pointer; }
+.accesso-saluto:focus-visible {
+    outline: none;
+    text-decoration: underline var(--blu);
+    text-underline-offset: var(--space-xs);
+}
+.accesso-cerchi {
+    position: absolute;
+    width: var(--larghezza-riquadro);
+    height: var(--diametro-cerchio-accesso);
+    visibility: hidden;
+    pointer-events: none;
+}
+body[data-accesso="cerchi"] .accesso-cerchi { visibility: visible; }
+body[data-accesso="cerchi"] .accesso:has(#btnAccessoRegistra:enabled) { cursor: pointer; }
+.accesso-anelli, .accesso-indicazioni { position: absolute; inset: 0; display: flex; justify-content: space-between; }
+.accesso-anelli > :first-child, .accesso-indicazioni > :first-child { transform: translateY(var(--quota-cerchio-accesso)); }
+.accesso-anelli > :last-child, .accesso-indicazioni > :last-child { transform: translateY(calc(-1 * var(--quota-cerchio-accesso))); }
+.accesso-anello { position: relative; width: var(--diametro-cerchio-accesso); }
+.accesso-anello img {
+    position: absolute;
+    inset: 0;
+    width: var(--diametro-cerchio-accesso);
+    opacity: 0;
+    transition-property: none;
+}
+.accesso-stop-blu { stop-color: var(--blu); }
+.accesso-stop-pervinca { stop-color: var(--pervinca); }
+.accesso-stop-lavanda { stop-color: var(--lavanda); }
+.accesso-stop-rosa { stop-color: var(--rosa); }
+.accesso-indicazione {
+    display: block;
+    align-content: center;
+    width: var(--diametro-cerchio-accesso);
+    padding: var(--space-xs) min(var(--space-s), calc(var(--diametro-cerchio-accesso) * 16 / 201));
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    opacity: 0;
+    font-size: clamp(var(--font-size-1), calc(var(--diametro-cerchio-accesso) * 18 / 175), var(--font-size-3));
+    font-weight: var(--font-weight-medium);
+    text-align: center;
+}
+.accesso-indicazione strong { font-weight: var(--font-weight-bold); }
+.accesso-indicazione:enabled { pointer-events: auto; cursor: pointer; }
+.accesso-indicazione:focus-visible { outline-offset: calc(-1 * var(--bordo-riquadro)); }
+body[data-accesso] :is(.testata, .turno-indicazione) { visibility: hidden; }
+body[data-accesso] :is(.turno-prova-stato, .comando) {
+    background: var(--color-neutral-100);
+    color: var(--color-neutral-b);
+    padding-inline: var(--space-xs);
+}
+body[data-accesso]:not([data-accesso="attesa"]) .accesso-invito { outline-color: transparent; }
+
 /* ------------------------------------------------------------------ IL TONDO (fase iniziale, dal file Figma "final")
    tutte le misure sono frazioni del diametro --d, come nel frame Figma di 3000 px:
    invito 100 px, tempo 200 px, frase 90 px larga 1889 px, pillole 100 px larghe 1896 px con bordo di 16 px */
 .tondo {
     --d: min(88vmin, 1400px);
-    --curva-tondo: cubic-bezier(.37, 0, .25, 1);
     --ombra-sfera:
         0 calc(var(--d) * .021) calc(var(--d) * .055) rgba(53, 39, 87, .16),
         0 calc(var(--d) * .004) calc(var(--d) * .013) rgba(53, 39, 87, .11);
@@ -950,29 +1109,6 @@ body[data-gruppo="voce"] .tondo-tempo, body[data-gruppo="lettura"] .tondo-tempo 
 }
 body[data-gruppo="inizio"] .tondo-stato, body[data-gruppo="esito"] .tondo-stato, .tondo.diviso .tondo-stato { opacity: 0; }
 .tondo-registrazione { display: contents; }
-body[data-fase="pronto"] .tondo-registrazione {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: calc(var(--d) * .025);
-    pointer-events: none;
-}
-body[data-fase="pronto"] :is(.tondo-tempo, .tondo-stato) {
-    position: static;
-    color: #000;
-}
-body[data-fase="pronto"] .tondo-tempo {
-    font-size: calc(var(--d) * .10);
-    transition: opacity .3s ease;
-}
-body[data-fase="pronto"] .tondo-stato {
-    padding-inline: 12%;
-    font-size: max(15px, calc(var(--d) * .027));
-    letter-spacing: .03em;
-    text-transform: none;
-}
 /* Mentre la macchina lavora (trascrizione e analisi) la scritta grigia in basso lascia il posto a un messaggio
    più grande, che dice il passo in corso ("Sto cercando i concetti chiave…"). Un riflesso lo attraversa piano. */
 body[data-fase="trascrizione"] .tondo-stato, body[data-fase="analisi"] .tondo-stato { opacity: 0; }
@@ -1707,6 +1843,119 @@ body[data-gruppo="inizio"] .tondo-articoli { opacity: 0; }
     color: #fff;
 }
 .tondo .azione:hover { transform: translateY(-1px); }
+
+/* ------------------------------------------------------------------ registrazione */
+#recTempoResiduo, .rec-grazie, .rec-comando, .rec-anello { display: none; }
+body[data-rec] { background: var(--color-neutral-b); }
+body[data-rec]::after, body[data-rec] .testata { display: none; }
+body[data-rec] .tondo { --d: min(100vw, 100dvh); }
+body[data-rec] .tondo-disco {
+    background: var(--color-neutral-100);
+    color: var(--color-neutral-b);
+    box-shadow: inset 0 0 calc(var(--d) * 60 / 838) calc(var(--d) * 21 / 838)
+        color-mix(in srgb, var(--color-neutral-b) 25%, transparent);
+}
+body[data-rec] .tondo-disco::before, body[data-rec] .tondo-disco::after,
+body[data-rec] :is(.tondo-aura, .tondo-anello, .pano-centro, .tondo-grafico) { display: none; }
+body[data-rec] .rec-anello {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    pointer-events: none;
+    fill: none;
+    stroke: url(#recGradiente);
+}
+body[data-fase="conferma"] .rec-anello { clip-path: none !important; }
+body[data-rec] .tondo-registrazione {
+    position: absolute;
+    z-index: 3;
+    inset: 12% 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: min(var(--space-m), calc(var(--d) * 24 / 838));
+    text-align: center;
+    pointer-events: none;
+}
+body[data-rec] :is(#tondoTempo, #tondoStato, #tondoElabora), body[data-rec] .azioni { display: none; }
+body[data-fase="pronto"] #tondoStato:not(:empty), body[data-fase="trascrizione"] #tondoElabora:not(:empty) { display: block; }
+body:is([data-fase="pronto"], [data-fase="ascolto"]) #recTempoResiduo {
+    display: block;
+    font-size: clamp(var(--font-size-7), calc(var(--d) * 48 / 838), var(--font-size-9));
+    font-weight: var(--font-weight-medium);
+}
+body[data-rec] .tondo-registrazione :is(#tondoStato, #tondoFrase, #tondoElabora) {
+    position: static;
+    transform: none;
+    transition: none;
+    padding: 0;
+    color: inherit;
+    font-weight: var(--font-weight-medium);
+    letter-spacing: normal;
+    text-transform: none;
+}
+body[data-rec] #tondoFrase {
+    width: min(76%, max(calc(var(--d) * 376 / 838), 24ch));
+    max-height: 48%;
+    min-height: 0;
+    overflow: auto;
+    pointer-events: auto;
+    overflow-wrap: anywhere;
+    font-size: clamp(var(--font-size-2), calc(var(--d) * 24 / 838), var(--font-size-5));
+    line-height: normal;
+}
+body[data-rec] #tondoFrase:empty { display: none; }
+body[data-rec] .tondo-registrazione :is(#tondoStato, #tondoElabora, .rec-grazie) {
+    font-size: clamp(var(--font-size-2), calc(var(--d) * 24 / 838), var(--font-size-5));
+}
+body[data-fase="trascrizione"] .tondo-registrazione .elabora-passo {
+    animation: none;
+    background: none;
+    color: inherit;
+}
+body[data-fase="conferma"] .rec-grazie {
+    display: block;
+    font-weight: var(--font-weight-bold);
+}
+body:is([data-fase="pronto"], [data-fase="ascolto"]) .rec-comando {
+    display: block;
+    border: calc(var(--d) * 2 / 838) solid var(--blu);
+    border-radius: var(--d);
+    background: var(--color-neutral-100);
+    padding: var(--space-xs) var(--space-m);
+    font-size: var(--font-size-2);
+    pointer-events: auto;
+    cursor: pointer;
+}
+body[data-rec]:is([data-fase="conferma"], [data-fase="avviso"]) .tondo .azioni {
+    display: flex;
+    position: static;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-xs);
+    width: min(78%, 295px);
+    transform: none;
+    transition: none;
+}
+body[data-fase="conferma"] .tondo .azione {
+    padding: var(--space-xs) var(--space-s);
+    font-size: var(--font-size-2);
+    letter-spacing: normal;
+    white-space: normal;
+    transition: none;
+}
+body[data-fase="conferma"] .tondo #btnConferma {
+    width: 100%;
+    min-height: calc(var(--d) * 90 / 838);
+    border-width: calc(var(--d) * 10 / 838);
+    background:
+        linear-gradient(var(--color-neutral-100), var(--color-neutral-100)) padding-box,
+        linear-gradient(90deg, var(--blu), var(--pervinca), var(--lavanda), var(--rosa)) border-box;
+    color: var(--color-neutral-b);
+}
+body[data-fase="conferma"] .tondo #btnRiregistra { background: transparent; }
 /* la vecchia scena della voce non si usa più: il cerchio scuro resta solo nella panoramica */
 .anello, .lettura, .esito, .volo { display: none !important; }
 body:not([data-gruppo="riposo"]) .voce { opacity: 0; pointer-events: none; }

@@ -4,10 +4,14 @@
  * Le rotte del server sono le stesse di sempre: /trascrivi, /analizza, /dati, /provvedimento/<codice>, /provvedimenti,
  * /test_td, /azzera, più /articoli (titolo e argomento breve di ogni articolo).
  */
+import { animaAccesso, avviaContatoreAccesso, mostraCerchiAccesso, sfumaTestoAccesso } from './accesso/animazione.js';
+import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione, sfumaParoleRegistrazione } from './registrazione.js';
+
 (function () {
     'use strict';
 
     const $ = (id) => document.getElementById(id);
+    const aggiornaIndicatoreRegistrazione = creaIndicatoreRegistrazione($('recAnello'));
     const DURATA_MAX_SECONDI = 60;     // una registrazione si ferma da sola dopo un minuto
     const SECONDI_ESITO = 15;          // i due articoli restano tanto, poi si passa alla panoramica
     const SECONDI_AVVISO = 7;
@@ -35,14 +39,23 @@
         conferma: ['È GIUSTO?'], avviso: ['RIPROVA'], analisi: [''], concetti: [''], esito: ['PARLA', 'ANCORA'], dettaglio: ['INIZIA A', 'PARLARE']
     };
     let fase = 'inizio';
+    let contestoRegistrazione = null;
     let timerFase = 0;
     let sequenza = 0;                  // annulla le animazioni di un percorso interrotto
 
     function impostaFase(nuova, mantieniGrafico = false) {
         if (nuova !== 'concetti') proseguiDaiConcetti?.();
+        contestoRegistrazione?.revert();
+        contestoRegistrazione = null;
         fase = nuova;
         document.body.dataset.fase = nuova;
         document.body.dataset.gruppo = GRUPPI[nuova];
+        const registrazione = fasiRegistrazione.has(nuova);
+        document.body.toggleAttribute('data-rec', registrazione);
+        if (registrazione) {
+            $('btnRec').textContent = nuova === 'ascolto' ? 'Ferma' : 'Play';
+            contestoRegistrazione = animaRegistrazione($('tondo'), nuova, riduci);
+        }
         if (nuova !== 'panoramica' && nuova !== 'dettaglio') document.body.classList.remove('sopra-organismo');
         clearTimeout(timerFase);
         const testo = $('cerchioTesto');
@@ -739,6 +752,8 @@
             spicchi = null;
         }
         $('tondoTempo').textContent = tempoRestante(DURATA_MAX_SECONDI);
+        scriviTempo($('recTempoResiduo'), tempoPanoramica(DURATA_MAX_SECONDI).slice(1));
+        aggiornaIndicatoreRegistrazione(0);
     }
     function tempoRestante(secondi) {
         const s = Math.max(0, Math.ceil(secondi));
@@ -754,6 +769,8 @@
         if (comune === parole.length && comune === paroleMostrate.length) return;
         while (p.childNodes.length > Math.max(0, comune * 2 - 1)) p.lastChild.remove();
         const frammento = document.createDocumentFragment();
+        const paroleRec = [];
+        const nelRec = fasiRegistrazione.has(fase);
         const nuove = parole.length - comune;
         const dissolvenzaIntera = nuove > 24;
         const passo = Math.min(42, 490 / Math.max(1, nuove));
@@ -762,14 +779,18 @@
             const w = document.createElement('span');
             w.className = 'w';
             w.textContent = parole[i];
-            if (!riduci && !dissolvenzaIntera) {
+            if (nelRec) paroleRec.push(w);
+            else if (!riduci && !dissolvenzaIntera) {
                 w.classList.add('nuova');
                 w.style.animationDelay = (i - comune) * passo + 'ms';
             }
             frammento.appendChild(w);
         }
         p.appendChild(frammento);
-        if (!riduci && dissolvenzaIntera) {
+        if (nelRec) {
+            sfumaParoleRegistrazione(contestoRegistrazione, dissolvenzaIntera ? [p] : paroleRec, passo / 1000, riduci);
+            if (fase === 'ascolto') p.scrollTop = p.scrollHeight;
+        } else if (!riduci && dissolvenzaIntera) {
             p.animate([{ opacity: comune ? .8 : 0 }, { opacity: 1 }], { duration: 620, easing: 'ease-out' });
         }
         paroleMostrate = parole;
@@ -921,7 +942,7 @@
         azzeraTappe();
         $('tondoElabora').replaceChildren();
         scriviElaborazione(messaggio);
-        giraAnello();
+        if (fase !== 'trascrizione') giraAnello();
         const leggi = async () => {
             if (elaborazione !== e) return;
             try {
@@ -962,8 +983,12 @@
         else return;
         p = limita(p, 0.004, 1);
         if (fase === 'ascolto') {
-            const resto = tempoRestante(DURATA_MAX_SECONDI - (ora - inizioAscolto) / 1000);
+            const secondiRimasti = limita(DURATA_MAX_SECONDI - (ora - inizioAscolto) / 1000, 0, DURATA_MAX_SECONDI);
+            const resto = tempoRestante(secondiRimasti);
             if (resto !== $('tondoTempo').textContent) $('tondoTempo').textContent = resto;
+            const tempoRec = riduci ? Math.ceil(secondiRimasti) : secondiRimasti;
+            scriviTempo($('recTempoResiduo'), tempoPanoramica(tempoRec).slice(1));
+            aggiornaIndicatoreRegistrazione(1 - tempoRec / DURATA_MAX_SECONDI);
         }
         if (fase === 'ascolto') {
             const trascorsi = Math.floor((ora - inizioAscolto) / 1000);
@@ -982,10 +1007,38 @@
 
     function puoParlare() { return !ffInCorso && (!turnoStato || turnoStato.stato === 'aperto'); }
     function mostraIstruzioniRegistrazione() {
-        $('tondoStato').textContent = arduinoCollegato ? 'TIENI PREMUTO IL PULSANTE PER ESSERE ASCOLTATO' : 'Clicca il cerchio o premi Spazio per registrare';
+        $('tondoStato').textContent = arduinoCollegato ? 'Tieni premuto per registrare' : '';
+    }
+    let contestoAccesso = null;
+    let fermaContatoreAccesso = null;
+    function fermaAnimazioneAccesso() {
+        fermaContatoreAccesso?.();
+        fermaContatoreAccesso = null;
+        contestoAccesso?.revert();
+        contestoAccesso = null;
+    }
+    function chiudiAccesso() {
+        if (!document.body.dataset.accesso) return;
+        delete document.body.dataset.accesso;
+        $('accesso').hidden = true;
+        $('tondo').inert = false;
+        fermaAnimazioneAccesso();
     }
     function apriRegistrazione() {
         if (fase !== 'inizio' || !puoParlare()) return;
+        if (document.body.dataset.accesso) {
+            if (document.body.dataset.accesso !== 'attesa') return;
+            const prosegui = $('btnProseguiAccesso');
+            prosegui.disabled = true;
+            $('accessoSaluto').hidden = false;
+            $('accessoVoce').hidden = true;
+            document.body.dataset.accesso = 'saluto';
+            contestoAccesso = animaAccesso($('accesso'), () => {
+                prosegui.disabled = false;
+                if (document.activeElement === $('btnTessera')) prosegui.focus();
+            });
+            return;
+        }
         pulisciTondo();
         impostaFase('pronto');
         mostraIstruzioniRegistrazione();
@@ -1067,6 +1120,7 @@
     }
     function fermaAscolto() {
         durataAscolto = (performance.now() - inizioAscolto) / 1000;
+        aggiornaIndicatoreRegistrazione(durataAscolto / DURATA_MAX_SECONDI);
         impostaFase('trascrizione');
         $('tondo').classList.add('anello-attivo');      // la persona ha finito di parlare: l'anello compare e gira
         $('anello').classList.add('gira');
@@ -1247,12 +1301,11 @@
             if (fase !== 'trascrizione') return;                     // nel frattempo si è tornati indietro
             if (res.ok && dati.testo) {
                 chiudiElaborazione();
-                await frenaAnello();
-                if (fase !== 'trascrizione') return;
                 testoDaConfermare = String(dati.testo);
                 impostaFase('conferma');
                 $('anello').classList.remove('gira');
                 scriviAnello(arduinoCollegato ? 'CONTROLLA IL TESTO E PREMI IL TASTO AZIONE PER INVIARE' : 'HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE', testoDaConfermare);
+                $('tondoFrase').scrollTop = 0;
             } else {
                 avvisa((dati && dati.errore) || 'Non sono riuscito a capire. Riprova.');
             }
@@ -1852,12 +1905,14 @@
     }
     function apriEsitoTurno() {
         if (fase !== 'inizio' || !esitoTurnoDaAprire || ffInCorso) return;
+        chiudiAccesso();
         esitoTurnoDaAprire = false;
         mostraRiposo();
         aggiornaPulsanteTurno();
     }
     function aggiungiOpinioneProva() {
         if (fase !== 'inizio' || $('btnAddOpinion').disabled) return;
+        chiudiAccesso();
         const presenti = spicchi?.voci.map((v) => v.codice) || [];
         const candidati = presenti.length && Math.random() < .5 ? presenti : Object.keys(articoli);
         const codici = candidati.length ? candidati : presenti;
@@ -2377,6 +2432,7 @@
     // FAST FORWARD: il countdown corre fino a zero in poco più di un secondo, poi il turno si chiude
     async function avantiVeloce() {
         if (ffInCorso || !turnoStato) return;
+        chiudiAccesso();
         if (turnoStato.stato === 'concluso') {
             ffInCorso = true; aggiornaPulsanteTurno();
             try { await fetch('/turno/nuovo', { method: 'POST' }); } catch (e) {}
@@ -2590,7 +2646,51 @@
             aggiornaLedAzioneArduino();
         });
     }
+    $('btnTessera').addEventListener('click', apriRegistrazione);
+    window.addEventListener('pagehide', (evento) => {
+        if (!evento.persisted) {
+            fermaAnimazioneAccesso();
+            contestoRegistrazione?.revert();
+        }
+    });
+    $('btnProseguiAccesso').addEventListener('click', (evento) => {
+        const pulsante = evento.currentTarget;
+        const voce = $('accessoVoce');
+        const avevaFocus = document.activeElement === pulsante;
+        pulsante.disabled = true;
+        if (voce.hidden) {
+            sfumaTestoAccesso(contestoAccesso, pulsante, () => {
+                $('accessoSaluto').hidden = true;
+                voce.hidden = false;
+            }, () => {
+                pulsante.disabled = false;
+                if (avevaFocus && document.activeElement === document.body) pulsante.focus();
+            });
+        } else {
+            sfumaTestoAccesso(contestoAccesso, pulsante, () => {
+                const registra = $('btnAccessoRegistra');
+                registra.disabled = true;
+                document.body.dataset.accesso = 'cerchi';
+                mostraCerchiAccesso(contestoAccesso, $('accesso'), () => {
+                    registra.disabled = false;
+                    fermaContatoreAccesso = avviaContatoreAccesso(contestoAccesso, $('accessoPartecipanti'), INTERVALLO_DATI_MS);
+                    if (avevaFocus && document.activeElement === document.body) registra.focus();
+                });
+            });
+        }
+    });
+    $('accesso').addEventListener('click', (evento) => {
+        const registra = $('btnAccessoRegistra');
+        if (evento.target.closest('#btnProseguiAccesso') || document.body.dataset.accesso !== 'cerchi' || registra.disabled) return;
+        registra.disabled = true;
+        fermaContatoreAccesso?.();
+        sfumaTestoAccesso(contestoAccesso, $('accessoIndicazioni'), () => {
+            chiudiAccesso();
+            apriRegistrazione();
+        });
+    });
     $('cerchio').addEventListener('click', premiCerchio);
+    $('btnRec').addEventListener('click', premiCerchio);
     $('cerchio').addEventListener('pointermove', (e) => {
         const r = e.currentTarget.getBoundingClientRect();
         e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
@@ -2646,7 +2746,14 @@
     // spazio (o un pulsante fisico che "preme" lo spazio) = premere il cerchio; Esc = indietro
     // un passo indietro dentro l'esperienza (Esc, o il tasto indietro del browser)
     function indietro() {
-        if (fase === 'dettaglio') chiudiDettaglio();
+        if (document.body.dataset.accesso && document.body.dataset.accesso !== 'attesa') {
+            document.body.dataset.accesso = 'attesa';
+            $('btnProseguiAccesso').disabled = true;
+            $('btnAccessoRegistra').disabled = true;
+            fermaAnimazioneAccesso();
+            $('btnTessera').focus();
+        }
+        else if (fase === 'dettaglio') chiudiDettaglio();
         else if (fase === 'ascolto') annullaAscolto();
         else if (fase === 'pronto' || fase === 'esito' || fase === 'avviso' || fase === 'conferma') tornaInizio();
         else if (fase === 'panoramica' && document.body.classList.contains('registro-aperto')) chiudiRegistro();
