@@ -62,6 +62,8 @@ export const PARAMETRI = {
         effetto: 'Ampiezza delle increspature che partono dal centro (voce, lettura, giro).' }
 };
 
+// I materiali con un nome. Per aggiungerne uno: copia qui l'oggetto "parametri" di un preset esportato dal banco di
+// prova (interfaccia/materiali.html); i parametri che mancano prendono il valore della seta.
 export const MATERIALI = {
     seta: Object.freeze(Object.fromEntries(Object.entries(PARAMETRI).map(([nome, p]) => [nome, p.predefinito])))
 };
@@ -73,8 +75,9 @@ const oggetto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 // { valido: false, errori: [spiegazioni] }, senza cambiare niente.
 export function valida(dati) {
     if (typeof dati === 'string') {
-        return Object.hasOwn(MATERIALI, dati) ? { valido: true, nome: dati, parametri: { ...MATERIALI[dati] } }
-            : { valido: false, errori: [`materiale sconosciuto: "${dati}" (disponibili: ${Object.keys(MATERIALI).join(', ')})`] };
+        if (!Object.hasOwn(MATERIALI, dati)) return { valido: false, errori: [`materiale sconosciuto: "${dati}" (disponibili: ${Object.keys(MATERIALI).join(', ')})`] };
+        const esito = valida({ ...MATERIALI[dati] });
+        return esito.valido ? { ...esito, nome: dati } : { valido: false, errori: esito.errori.map((e) => `materiale "${dati}": ${e}`) };
     }
     if (!oggetto(dati)) return { valido: false, errori: ['serve il nome di un materiale o un oggetto di parametri'] };
     const errori = [];

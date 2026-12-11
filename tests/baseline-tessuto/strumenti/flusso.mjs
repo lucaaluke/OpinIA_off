@@ -5,13 +5,14 @@
 // Con SENZA=1 il contesto WebGL del tessuto viene negato: la stessa misura senza la seta, per riferimento.
 // Con VOCE_FORTE=1 l'AnalyserNode restituisce una voce sintetica (4 sillabe al secondo, --livello da ~0,2 a ~0,8) al posto
 // del tono debole del microfono finto: il resto del percorso (materia.js, --livello, tessuto) è quello vero.
-// uso: [FOTO=1] [SENZA=1] [VOCE_FORTE=1] node flusso.mjs <porta Chrome> <server> <cartella>
+// Con RIDUCI=1 il browser chiede movimento ridotto (l'app allora non mostra la ruota: l'assegnazione non si raggiunge).
+// uso: [FOTO=1] [SENZA=1] [VOCE_FORTE=1] [RIDUCI=1] node flusso.mjs <porta Chrome> <server> <cartella>
 import fs from 'node:fs';
 import path from 'node:path';
 import { collega, pausa } from './cdp.mjs';
 
 const [porta, server, cartella] = process.argv.slice(2);
-const FOTO = !!process.env.FOTO, SENZA = !!process.env.SENZA, VOCE_FORTE = !!process.env.VOCE_FORTE;
+const FOTO = !!process.env.FOTO, SENZA = !!process.env.SENZA, VOCE_FORTE = !!process.env.VOCE_FORTE, RIDUCI = !!process.env.RIDUCI;
 fs.mkdirSync(cartella, { recursive: true });
 const cdp = await collega(porta);
 const fase = (f) => `document.body.dataset.fase === '${f}'`;
@@ -44,10 +45,14 @@ const voceForte = `const t0 = performance.now();
         const ampiezza = .05 + .18 * sillaba * (.6 + .4 * Math.sin(t * 1.3));
         for (let i = 0; i < a.length; i++) a[i] = 128 + Math.round(127 * ampiezza * Math.sin(i * .7 + t * 900));
     };`;
-const prima = (SENZA ? blocca : '') + (VOCE_FORTE ? voceForte : '');
-const nuovo = prima ? await cdp.invia('Page.addScriptToEvaluateOnNewDocument', { source: prima }) : null;
-await cdp.vai(server + '/', { attesa: 2000 });
-await cdp.valuta(registra + ' 1');
+// sempre: quanti contesti WebGL nascono sulla tela del tessuto e quanti programmi vengono creati (identità e continuità)
+const conta = `window.__conta = { contesti: 0, programmi: 0 }; { const visti = new WeakSet(), g = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (t, o) { const c = g.call(this, t, o); if (c && /webgl/.test(t) && this.id === 'tessuto' && !visti.has(c)) { visti.add(c); window.__conta.contesti++; } return c; };
+    const p = WebGLRenderingContext.prototype.createProgram; WebGLRenderingContext.prototype.createProgram = function () { window.__conta.programmi++; return p.call(this); }; }`;
+const prima = conta + (SENZA ? blocca : '') + (VOCE_FORTE ? voceForte : '');
+const nuovo = await cdp.invia('Page.addScriptToEvaluateOnNewDocument', { source: prima });
+await cdp.vai(server + '/', { attesa: 2000, riduci: RIDUCI });
+await cdp.valuta(registra + " window.__telaIniziale = document.getElementById('tessuto'); 1");
 const t0 = Date.now();
 const catture = [];
 let ordine = 0;
@@ -64,6 +69,7 @@ for (const p of PASSI) {
     const stato = await cdp.valuta(`(() => { const t = document.getElementById('tessuto'), b = document.body;
         return { fase: b.dataset.fase, accesso: b.dataset.accesso || null, rec: b.hasAttribute('data-rec'), ruota: document.getElementById('tondo').classList.contains('ruota-visibile'),
             livello: b.style.getPropertyValue('--livello') || null, dpr: devicePixelRatio,
+            stessaTela: t === window.__telaIniziale && document.querySelectorAll('canvas#tessuto, canvas.tessuto').length === 1, ...window.__conta,
             tela: { w: t.width, h: t.height, cssW: Math.round(t.getBoundingClientRect().width), genitore: t.parentElement.id || t.parentElement.className, prima: t.previousElementSibling?.className } }; })()`);
     const voce = { nome: p.nome, ordine: ++ordine, msDallInizio: Date.now() - t0, attesaMs: p.attesa || 0, ...stato };
     if (FOTO) {
@@ -72,7 +78,8 @@ for (const p of PASSI) {
         voce.file = p.nome + '.jpg';
     }
     catture.push(voce);
-    console.log(p.nome.padEnd(20), stato.fase, stato.accesso || '-', stato.ruota ? 'ruota' : '', `tela ${stato.tela.w}x${stato.tela.h} in ${stato.tela.genitore}`, 'livello', stato.livello);
+    console.log(p.nome.padEnd(20), stato.fase, stato.accesso || '-', stato.ruota ? 'ruota' : '', `tela ${stato.tela.w}x${stato.tela.h} in ${stato.tela.genitore}`, 'livello', stato.livello,
+        `stessa tela ${stato.stessaTela} contesti ${stato.contesti} programmi ${stato.programmi}`);
 }
 const ritmo = await cdp.valuta(`(() => {
     const stat = (t) => { const d = []; for (let i = 1; i < t.length; i++) d.push(t[i] - t[i - 1]); const s = d.slice().sort((a, b) => a - b);
@@ -85,9 +92,9 @@ const ritmo = await cdp.valuta(`(() => {
     return { flusso: stat(window.__t), voce: stat(window.__t.filter((t) => t >= a && t <= b)),
         livelloVoce: l.length ? { campioni: l.length, min: Math.min(...l), max: Math.max(...l), medio: +(l.reduce((x, y) => x + y, 0) / l.length).toFixed(3) } : null };
 })()`);
-const esito = { quando: new Date().toISOString(), modalita: { foto: FOTO, senzaTessuto: SENZA, voceForte: VOCE_FORTE }, server, viewport: '1206x844 @1x', catture, ritmo, errori: cdp.errori.slice() };
-fs.writeFileSync(path.join(cartella, `flusso${FOTO ? '-foto' : ''}${SENZA ? '-senza' : ''}${VOCE_FORTE ? '-voceforte' : ''}.json`), JSON.stringify(esito, null, 2) + '\n');
+const esito = { quando: new Date().toISOString(), modalita: { foto: FOTO, senzaTessuto: SENZA, voceForte: VOCE_FORTE, ridotto: RIDUCI }, server, viewport: '1206x844 @1x', catture, ritmo, errori: cdp.errori.slice() };
+fs.writeFileSync(path.join(cartella, `flusso${FOTO ? '-foto' : ''}${SENZA ? '-senza' : ''}${VOCE_FORTE ? '-voceforte' : ''}${RIDUCI ? '-ridotto' : ''}.json`), JSON.stringify(esito, null, 2) + '\n');
 console.log('ritmo', JSON.stringify(ritmo));
 console.log('errori', JSON.stringify(cdp.errori));
-if (nuovo) await cdp.invia('Page.removeScriptToEvaluateOnNewDocument', { identifier: nuovo.result.identifier });
+await cdp.invia('Page.removeScriptToEvaluateOnNewDocument', { identifier: nuovo.result.identifier });
 cdp.chiudi();

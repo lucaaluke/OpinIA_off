@@ -139,7 +139,29 @@ const CASI = {
     'm5-oggetto':          { diretto: 'invito', materiale: 'MOD', stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
     'm6-json':             { diretto: 'invito', materiale: 'MOD_JSON', stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
     'm7-seta-json':        { diretto: 'invito', materiale: 'SETA_JSON', stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
-    'g3-gpu-voce-uniform': { lato: 1600, gpu: true, diretto: 'voce', materiale: 'QUASI_SETA', stato: { fase: 'ascolto', rec: true, livello: .5 }, azioni: [{ f: 60 }] }
+    'g3-gpu-voce-uniform': { lato: 1600, gpu: true, diretto: 'voce', materiale: 'QUASI_SETA', stato: { fase: 'ascolto', rec: true, livello: .5 }, azioni: [{ f: 60 }] },
+    // API e compatibilità (dal passo 4)
+    // a1 (adattatore: la tela va dall'accesso al tondo e torna) deve coincidere con a2 (gli stessi umori, tela ferma)
+    'a1-andata-ritorno':   { stato: { accesso: 'cerchi', fase: 'inizio' }, azioni: [{ f: 120 }, { dove: 1 }, { s: { accesso: null, fase: 'pronto' } }, { f: 120 }, { dove: 1 }, { s: { accesso: 'attesa', fase: 'inizio' } }, { f: 120 }, { dove: 1 }] },
+    'a2-senza-spostamento':{ diretto: 'benvenuto', stato: { fase: 'inizio' }, azioni: [{ f: 120 }, { imposta: { fase: 'invito' } }, { f: 120 }, { imposta: { fase: 'quiete' } }, { f: 120 }] },
+    // livello dal body (p1a) o come opzione (p1b): stessi numeri, stessa immagine; 0 come opzione vale anche con il body a 0,8 (= 05b)
+    'p1a-livello-body':    { diretto: 'voce', stato: { fase: 'ascolto' }, azioni: [{ f: RIPOSO, voce }] },
+    'p1b-livello-opzione': { diretto: 'voce', stato: { fase: 'ascolto' }, azioni: [{ f: RIPOSO, voce, via: 'opzione' }] },
+    'p2-livello-zero':     { diretto: 'voce', opzioni: { livello: 0 }, stato: { fase: 'ascolto', livello: .8 }, azioni: [{ f: RIPOSO }] },
+    // override: tinta uguale a quella dell'umore (= m0), tinta 0 (diversa), pieno tolto con null (= p3e dopo l'aggancio)
+    'p3a-tinta-uguale':    { diretto: 'invito', opzioni: { tinta: .45 }, stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
+    'p3b-tinta-zero':      { diretto: 'invito', opzioni: { tinta: 0 }, stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
+    'p3d-pieno-tolto':     { diretto: 'coro', opzioni: { pieno: true }, stato: { fase: 'inizio' }, azioni: [{ imposta: { pieno: null } }, { f: 600 }] },
+    'p3e-coro-600':        { diretto: 'coro', stato: { fase: 'inizio' }, azioni: [{ f: 600 }] },
+    // movimento ridotto acceso e spento mentre gira: i disegni si fermano e ripartono
+    'p5-ridotto-dinamico': { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ f: 150 }, { imposta: { ridotto: true } }, { f: 300 }, { conta: 'disegni' }, { f: 120 }, { conta: 'disegni' }, { imposta: { ridotto: false } }, { f: 60 }, { conta: 'disegni' }] },
+    // tetto di pixel: 65 536 px → 256×256; null torna a 2,4 Mpx → 512×512, ridisegnata subito dentro imposta()
+    'p6-risoluzione':      { diretto: 'invito', opzioni: { risoluzioneMax: 65536 }, stato: { fase: 'pronto' }, azioni: [{ f: 60 }, { misura: 'prima' }, { conta: 'disegni' }, { imposta: { risoluzioneMax: null } }, { conta: 'disegni' }, { misura: 'dopo' }, { f: 1 }] },
+    // distruggi: niente più disegni, tela trasparente; poi un tessuto nuovo sulla stessa tela (stesso contesto)
+    'p7-distruggi':        { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ f: 60 }, { distruggi: true }, { f: 30 }, { conta: 'disegni' }, { doppio: false, ricrea: { fase: 'invito' } }, { f: 60 }, { conta: 'disegni' }] },
+    'p8-doppio':           { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ doppio: true }, { f: 60 }] },
+    // proprietà non valide: errore e nessun cambiamento, nemmeno parziale (= m0)
+    'p9-errori':           { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ f: 150 }, { imposta: { fase: 'pippo' } }, { imposta: { livello: 2 } }, { imposta: { pieno: 'sì' } }, { imposta: { colore: 1 } }, { imposta: { materiale: { grana: -1 } } }, { imposta: { fase: 'voce', livello: 'forte' } }, { f: 150 }] }
 };
 // i materiali di prova: uno diverso in tutto tranne la velocità, uno non valido, i preset esportati e riletti dal JSON
 const MOD = { frequenza: 8.5, inclinazione: 50, ampiezza: 1.3, direzioneLuce: 100, altezzaLuce: 50, larghezzaRaso: 2, larghezzaLucido: .5,
@@ -208,9 +230,9 @@ async function esegui() {
     const vero = Object.getPrototypeOf(performance).now.bind(performance);
     performance.__vero = vero;
     let istanza = null;
+    const { creaTessuto } = await import('/interfaccia/tessuto/Tessuto.js');
     if (caso.diretto) {
-        const { creaTessuto } = await import('/interfaccia/tessuto/Tessuto.js');
-        istanza = creaTessuto(tela, { fase: caso.diretto, ridotto: !!caso.riduci, ...(caso.materiale ? { materiale: await materialeDiProva(caso.materiale) } : {}) });
+        istanza = creaTessuto(tela, { fase: caso.diretto, ridotto: !!caso.riduci, ...(caso.materiale ? { materiale: await materialeDiProva(caso.materiale) } : {}), ...caso.opzioni });
     } else {
         const { avviaTessuto } = await import('/interfaccia/tessuto.js');
         avviaTessuto(tela, tondo, document.getElementById('bancoAccesso'), !!caso.riduci);
@@ -220,7 +242,25 @@ async function esegui() {
     const note = {};
     let catturato = null;
     for (const a of caso.azioni) {
-        if (a.f) avanza(a.f, a.voce);
+        if (a.f && a.via === 'opzione') {
+            __banco.passo(a.f, DT, (i) => { ultimoLivello = Number(a.voce(fotogrammi + i).toFixed(3)); istanza.imposta({ livello: ultimoLivello }); });
+            fotogrammi += a.f;
+        } else if (a.f) avanza(a.f, a.voce);
+        if (a.imposta) {
+            try { istanza.imposta(a.imposta); (note.imposta ||= []).push('ok'); } catch (e) { (note.imposta ||= []).push(e.message); }
+            await compito();
+        }
+        if (a.dove) (note.dove ||= []).push(tela.parentElement.id);
+        if (a.misura) note[a.misura] = tela.width + 'x' + tela.height;
+        if (a.distruggi) {
+            istanza.distruggi();
+            const p = new Uint8Array(tela.width * tela.height * 4);
+            gl.readPixels(0, 0, tela.width, tela.height, gl.RGBA, gl.UNSIGNED_BYTE, p);
+            note.alfaDopoDistruggi = p.reduce((x, y, i) => i % 4 === 3 ? x + y : x, 0);
+            note.attivoDopoDistruggi = istanza.attivo;
+        }
+        if (a.ricrea) istanza = creaTessuto(tela, a.ricrea);
+        if (a.doppio) { try { creaTessuto(tela); note.doppio = 'creato'; } catch (e) { note.doppio = e.message; } }
         if (a.s) { imposta(a.s); await compito(); }
         if (a.conta) { (note[a.conta] ||= []).push(__banco.conta.disegni); }
         if (a.materiale) {
@@ -248,7 +288,7 @@ async function esegui() {
     const esito = {
         caso: nome, stato: caso.stato, riduci: !!caso.riduci, latoCss: parseInt(getComputedStyle(document.documentElement).getPropertyValue('--lato')),
         tela: { w: tela.width, h: tela.height, genitore: tela.parentElement.id, prima: tela.previousElementSibling?.className },
-        dpr: devicePixelRatio, livelloFinale: ultimoLivello, body: { fase: b.dataset.fase, accesso: b.dataset.accesso || null, rec: b.hasAttribute('data-rec'), ruota: tondo.classList.contains('ruota-visibile') },
+        dpr: devicePixelRatio, livelloFinale: ultimoLivello, telaNelDocumento: document.querySelectorAll('canvas').length === 1 && tela.isConnected, body: { fase: b.dataset.fase, accesso: b.dataset.accesso || null, rec: b.hasAttribute('data-rec'), ruota: tondo.classList.contains('ruota-visibile') },
         istante: { fotogrammi, dtMs: +DT.toFixed(4), oraVirtualeMs: +__banco.orologio.ora.toFixed(3) },
         conteggi: { ...__banco.conta }, note
     };

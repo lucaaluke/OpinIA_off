@@ -88,6 +88,18 @@ Questi casi non hanno un'immagine di riferimento in `deterministico/`: si confro
 | m5-oggetto, m6-json | lo stesso materiale di m2, passato all'avvio come oggetto o come preset esportato e riletto dal JSON | stessa impronta di m2 (il materiale non tocca il tempo) |
 | m7-seta-json | la seta esportata e riletta dal JSON | stessa impronta di 04-pronto |
 | g3-gpu-voce-uniform | tempo GPU con gli uniform al posto dei numeri della seta | come g1 |
+| a1-andata-ritorno / a2-senza-spostamento | la tela va accesso → tondo → accesso (adattatore) / gli stessi umori con la tela ferma (API) | stessa impronta; 1 contesto, 1 programma |
+| p1a-livello-body / p1b-livello-opzione | la voce di prova letta da `--livello` / passata con `imposta({ livello })` | stessa impronta, uguale a 05-ascolto-voce |
+| p2-livello-zero | `livello: 0` come opzione con il body a 0,8 | stessa impronta di 05b-ascolto-silenzio |
+| p3a-tinta-uguale, p3b-tinta-zero | `tinta` uguale a quella dell'umore / `tinta: 0` | p3a come 04-pronto; p3b diversa |
+| p3d-pieno-tolto / p3e-coro-600 | `pieno: true` tolto subito con `null` / umore coro senza override, 600 fotogrammi | stessa impronta |
+| p5-ridotto-dinamico | `ridotto` acceso e spento mentre gira | i disegni si fermano e ripartono |
+| p6-risoluzione | `risoluzioneMax` 65 536, poi `null` | 256×256, poi 512×512 con un disegno immediato |
+| p7-distruggi | `distruggi()`, poi un tessuto nuovo sulla stessa tela | tela trasparente e nessun disegno; poi 1 contesto, 2 programmi |
+| p8-doppio | un secondo tessuto sulla stessa tela | errore con la spiegazione |
+| p9-errori | sei `imposta()` non valide, una con una proprietà valida e una no | errori; nessun cambiamento, stessa impronta di 04-pronto |
+
+Dal passo 4 `flusso.mjs` controlla anche, a ogni cattura dell'app vera, che la tela sia lo stesso nodo e conta contesti WebGL e programmi creati sulla tela del tessuto. Con `RIDUCI=1` il browser chiede movimento ridotto.
 
 ## 2. Confronto visivo
 

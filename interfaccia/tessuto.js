@@ -3,3 +3,4 @@
  * umori.js e voce.js tengono le tabelle; adattatore.js lo collega alle fasi e ai dischi di OpinIA.
  */
 export { avviaTessuto } from './tessuto/adattatore.js';
+export { creaTessuto } from './tessuto/Tessuto.js';

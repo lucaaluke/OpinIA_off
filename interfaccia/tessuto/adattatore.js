@@ -4,14 +4,16 @@
 import { creaTessuto } from './Tessuto.js';
 import { umorePer } from './umori.js';
 
+const MATERIALE = 'seta';   // il materiale dell'app: il nome di un materiale di materiali.js
+
 // tela: il canvas, nel tondo subito sopra la sua superficie (.pano-sfondo); accesso: la sezione dell'accesso, nel
 // cui disco la tela passa finché l'accesso è aperto (subito sopra .accesso-superficie)
 export function avviaTessuto(tela, tondo, accesso, riduci) {
     if (!tela) return;
     const corpo = document.body;
     const umore = () => umorePer({ accesso: corpo.dataset.accesso, fase: corpo.dataset.fase, ruota: tondo.classList.contains('ruota-visibile') });
-    const tessuto = creaTessuto(tela, { fase: umore(), ridotto: riduci });
-    if (!tessuto) return;   // senza WebGL la tela resta trasparente e il disco è quello di sempre
+    const tessuto = creaTessuto(tela, { materiale: MATERIALE, fase: umore(), ridotto: riduci });
+    if (!tessuto.attivo) return;   // senza WebGL la tela resta trasparente e il disco è quello di sempre
 
     // l'umore segue le fasi, e la tela il disco visibile: si leggono solo attributi e classi, senza ricalcolare gli stili
     const nelTondo = tela.previousElementSibling;

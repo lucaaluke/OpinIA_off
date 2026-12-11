@@ -8,10 +8,10 @@
  * Questo modulo non legge le fasi di OpinIA: lo fa adattatore.js.
  */
 import { leggiColori } from './token.js';
-import { PARAMETRI, SHADER, risolvi } from './materiali.js';
+import { PARAMETRI, SHADER, valida, risolvi } from './materiali.js';
 import { UMORI, avvicina, avvicinaUmore } from './umori.js';
 import { VOCE, RAFFICA, PIEGHE_MAX, creaVoce } from './voce.js';
-import { creaRenderer } from './renderer.js';
+import { creaRenderer, PIXEL_MAX } from './renderer.js';
 
 const TAU_PRESENZA = .9;                // s: la seta che compare alla prima accensione
 const VELOCITA_ONDE = 2.2;              // rad/s: quanto corrono le increspature (più la voce)
@@ -53,23 +53,109 @@ function uniformiDelMateriale(m) {
     return u;
 }
 
-// materiale: il nome di un materiale, un oggetto di parametri o un preset esportato (materiali.js);
-// fase: la chiave di UMORI da cui partire (già arrivata); ridotto: movimento ridotto (tempo fermo, niente raffiche,
-// onde, torsione e cupola). Restituisce null se la tela non può disegnare (niente WebGL o shader non compilati).
-export function creaTessuto(tela, { materiale = 'seta', fase = 'quiete', ridotto = false } = {}) {
-    let m = risolvi(materiale);
-    const riduci = ridotto;
+const preferenzaRidotta = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const tra0e1 = (x) => typeof x === 'number' && x >= 0 && x <= 1;
+const istanze = new WeakMap();   // tela → il suo tessuto: un solo ciclo di disegno per tela
+
+// Controlla le opzioni di creaTessuto e le proprietà di imposta prima di applicarle. Un valore undefined (o una chiave
+// assente) lascia tutto com'è; null toglie l'override e torna alla sorgente predefinita. Restituisce i valori pronti,
+// con materiale già risolto e fase/risoluzione già al predefinito se null, oppure gli errori.
+function controlla(props) {
+    if (props === null || typeof props !== 'object' || Array.isArray(props)) return { errori: ['serve un oggetto di proprietà'] };
+    const v = {}, errori = [];
+    for (const [k, x] of Object.entries(props)) {
+        if (x === undefined) continue;
+        switch (k) {
+            case 'materiale': {
+                const esito = valida(x === null ? 'seta' : x);
+                if (esito.valido) v.materiale = esito.parametri; else errori.push(...esito.errori);
+                break;
+            }
+            case 'fase':
+                if (x === null || Object.hasOwn(UMORI, x)) v.fase = x ?? 'quiete';
+                else errori.push(`fase sconosciuta: ${JSON.stringify(x)} (umori: ${Object.keys(UMORI).join(', ')})`);
+                break;
+            case 'livello': case 'tinta':
+                if (x === null || tra0e1(x)) v[k] = x; else errori.push(`${k}: serve un numero tra 0 e 1 (o null), non ${JSON.stringify(x)}`);
+                break;
+            case 'pieno': case 'ridotto':
+                if (x === null || typeof x === 'boolean') v[k] = x; else errori.push(`${k}: serve true, false o null, non ${JSON.stringify(x)}`);
+                break;
+            case 'risoluzioneMax':
+                if (x === null || (typeof x === 'number' && Number.isFinite(x) && x >= 1)) v.risoluzioneMax = x ?? PIXEL_MAX;
+                else errori.push(`risoluzioneMax: serve un numero di pixel (almeno 1) o null, non ${JSON.stringify(x)}`);
+                break;
+            default:
+                errori.push(`proprietà sconosciuta: "${k}"`);
+        }
+    }
+    return { v, errori };
+}
+
+// Il tessuto su una tela. Opzioni (tutte facoltative, le stesse di imposta):
+//   materiale       nome di un materiale, oggetto di parametri o preset esportato (materiali.js); predefinito 'seta'
+//   fase            la chiave di UMORI da cui partire, già arrivata; predefinita 'quiete', come all'avvio dell'app
+//   livello         il volume, 0-1; senza, si legge --livello dallo stile inline del body a ogni fotogramma
+//   tinta           0-1, al posto della tinta dell'umore; pieno: true/false, al posto del "pieno" dell'umore
+//   ridotto         movimento ridotto (tempo fermo, niente raffiche, onde, torsione e cupola); senza, si legge
+//                   prefers-reduced-motion quando il tessuto nasce (come faceva l'app) e quando si passa null
+//   risoluzioneMax  il tetto di pixel della tela; predefinito 2,4 milioni
+// Restituisce { imposta, distruggi, attivo }. attivo è false se la tela non può disegnare (niente WebGL o shader non
+// compilati): la tela resta trasparente e imposta non ha effetti visibili. Opzioni non valide lanciano un TypeError.
+export function creaTessuto(tela, opzioni = {}) {
+    if (!(tela instanceof HTMLCanvasElement)) throw new TypeError('Tessuto: serve un elemento <canvas>');
+    if (istanze.has(tela)) throw new Error('Tessuto: su questa tela c’è già un tessuto: usa imposta(), oppure distruggi() prima di crearne un altro');
+    const { v: iniziali, errori } = controlla(opzioni);
+    if (errori.length) throw new TypeError('Tessuto: opzioni non valide. ' + errori.join('; '));
+
+    let m = iniziali.materiale ?? risolvi('seta');
+    let fase = iniziali.fase ?? 'quiete';
+    let livelloFisso = iniziali.livello ?? null, tintaFissa = iniziali.tinta ?? null, pienoFisso = iniziali.pieno ?? null;
+    let ridottoFisso = iniziali.ridotto ?? null;
+    let riduci = ridottoFisso ?? preferenzaRidotta();
+    // l'umore verso cui andare, con gli override di tinta e pieno
+    function meta() {
+        const b = { ...UMORI[fase] };
+        if (tintaFissa !== null) b.tinta = tintaFissa;
+        if (pienoFisso !== null) b.pieno = pienoFisso ? 1 : 0;
+        return b;
+    }
+    let bersaglio = meta();
+    const stato = { ...bersaglio };
     let ridisegna = false;   // un valore visibile è cambiato: si ridisegna anche a tempo fermo
     let tempo = 40, faseOnde = 0, presenza = 0;   // tempo 40: pieghe già ben disposte
-    let bersaglio = UMORI[fase];
-    const stato = { ...bersaglio };
     const voce = creaVoce();
     const renderer = creaRenderer(tela, {
         costanti: { ...leggiColori(), ...uniformiDelMateriale(m) },
+        pixelMax: iniziali.risoluzioneMax ?? PIXEL_MAX,
         alRidimensiona: () => disegna(performance.now()),
         alRipristino: () => { presenza = 0; }
     });
-    if (!renderer) return null;
+    let distrutto = false;
+
+    function imposta(props = {}) {
+        if (distrutto) throw new Error('Tessuto: questo tessuto è stato distrutto');
+        const { v, errori: sbagli } = controlla(props);
+        if (sbagli.length) throw new TypeError('Tessuto: proprietà non valide. ' + sbagli.join('; '));
+        if ('materiale' in v) {
+            m = v.materiale;
+            renderer?.aggiorna(uniformiDelMateriale(m));
+            ridisegna = true;
+        }
+        if ('fase' in v) fase = v.fase;
+        if ('livello' in v) livelloFisso = v.livello;
+        if ('tinta' in v) tintaFissa = v.tinta;
+        if ('pieno' in v) pienoFisso = v.pieno;
+        if ('ridotto' in v) {
+            ridottoFisso = v.ridotto;
+            riduci = ridottoFisso ?? preferenzaRidotta();
+            ridisegna = true;
+        }
+        if ('risoluzioneMax' in v) renderer?.cambiaTetto(v.risoluzioneMax);
+        bersaglio = meta();
+    }
+    if (!renderer) return { imposta, distruggi() { distrutto = true; }, get attivo() { return false; } };
+    istanze.set(tela, true);
     let tPrec = performance.now();
 
     const valori = {};
@@ -94,16 +180,18 @@ export function creaTessuto(tela, { materiale = 'seta', fase = 'quiete', ridotto
         renderer.disegna(valori);
     }
 
+    let richiesta = 0;
     function frame(ora) {
-        requestAnimationFrame(frame);
+        if (distrutto) return;
+        richiesta = requestAnimationFrame(frame);
         const dt = Math.min(.05, Math.max(0, (ora - tPrec) / 1000));
         tPrec = ora;
         if (!renderer.pronto || tela.width < 2) return;
-        const livello = livelloDellaPagina();
+        const livello = livelloFisso ?? livelloDellaPagina();
         voce.passo(livello, ora, dt, riduci);
         presenza = avvicina(presenza, 1, TAU_PRESENZA, dt);
         const arrivato = avvicinaUmore(stato, bersaglio, dt);
-        // con meno movimento il tessuto sta fermo: si ridisegna solo quando cambia l'umore o la voce
+        // con meno movimento il tessuto sta fermo: si ridisegna solo quando cambia l'umore, la voce o il materiale
         if (riduci && !ridisegna && arrivato && voce.voce === livello && presenza === 1 && voce.raffica === 0) return;
         // il tempo si integra: cambiare velocità cambia il passo, non la posizione
         if (!riduci) {
@@ -113,18 +201,18 @@ export function creaTessuto(tela, { materiale = 'seta', fase = 'quiete', ridotto
         disegna(ora);
         ridisegna = false;
     }
-    requestAnimationFrame(frame);
+    richiesta = requestAnimationFrame(frame);
 
     return {
-        // fase: la chiave di UMORI verso cui andare; materiale: come in creaTessuto, cambia subito e senza ricompilare.
-        // Un materiale non valido lancia un errore e lascia tutto com'era.
-        imposta({ fase: nuova, materiale: nuovo } = {}) {
-            if (nuovo !== undefined) {
-                m = risolvi(nuovo);
-                renderer.aggiorna(uniformiDelMateriale(m));
-                ridisegna = true;
-            }
-            if (nuova !== undefined) bersaglio = UMORI[nuova];
-        }
+        imposta,
+        // ferma il ciclo, scollega observer e ascoltatori, libera programma e buffer e lascia la tela trasparente
+        distruggi() {
+            if (distrutto) return;
+            distrutto = true;
+            cancelAnimationFrame(richiesta);
+            renderer.distruggi();
+            istanze.delete(tela);
+        },
+        get attivo() { return !distrutto; }
     };
 }

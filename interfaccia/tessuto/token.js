@@ -5,8 +5,9 @@ export const TOKEN = {
 };
 
 // un colore CSS qualsiasi in [r, g, b] da 0 a 1 (il canvas 2D lo riscrive come #rrggbb)
-const pennello = document.createElement('canvas').getContext('2d');
+let pennello = null;
 export function rgb(valore) {
+    pennello ??= document.createElement('canvas').getContext('2d');
     pennello.fillStyle = '#000';
     pennello.fillStyle = valore.trim();
     const n = Number.parseInt(String(pennello.fillStyle).slice(1), 16) || 0;

@@ -15,13 +15,14 @@ function compila(gl, tipo, sorgente) {
 // costanti: gli uniform che non cambiano a ogni fotogramma (colori dei token, coefficienti del materiale): si
 // cambiano con aggiorna(), senza ricompilare, e si reimpostano da soli dopo un ripristino del contesto.
 // alRidimensiona: chiamato quando la misura cambia, per ridisegnare subito; alRipristino: quando il contesto torna.
+// pixelMax: il tetto di pixel della tela, cambiabile con cambiaTetto().
 // Restituisce null senza WebGL o se gli shader non si compilano: la tela resta trasparente.
 export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, alRidimensiona, alRipristino }) {
     const gl = tela?.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
     if (!gl) return null;   // senza WebGL la tela resta trasparente e il disco è quello di sempre
 
     const costanti = { ...iniziali };
-    let u = null;
+    let u = null, risorse = null;   // risorse: programma, shader e buffer, da liberare in distruggi()
     // un numero è un float, un array di 2 o 3 numeri un vec2 o un vec3
     function uniforme(nome, valore) {
         if (!Array.isArray(valore)) gl.uniform1f(u[nome], valore);
@@ -31,13 +32,16 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
     function prepara() {
         try {
             const p = gl.createProgram();
-            gl.attachShader(p, compila(gl, gl.VERTEX_SHADER, VERTICE));
-            gl.attachShader(p, compila(gl, gl.FRAGMENT_SHADER, FRAMMENTO));
+            const vs = compila(gl, gl.VERTEX_SHADER, VERTICE), fs = compila(gl, gl.FRAGMENT_SHADER, FRAMMENTO);
+            gl.attachShader(p, vs);
+            gl.attachShader(p, fs);
             gl.linkProgram(p);
             if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
             gl.useProgram(p);
             // un solo triangolo che copre la tela
-            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+            const buffer = gl.createBuffer();
+            risorse = { p, vs, fs, buffer };
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
             gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
             const a = gl.getAttribLocation(p, 'aPunto');
             gl.enableVertexAttribArray(a);
@@ -63,8 +67,10 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
     }
 
     // la tela segue la misura del disco in cui sta (le scale animate non contano: non cambiano la misura)
+    let misura = null;
     function adatta(w, h) {
         if (w < 1 || h < 1) return;   // disco non visibile: si tiene la misura di prima
+        misura = [w, h];
         const dpr = window.devicePixelRatio || 1;
         const scala = Math.min(dpr, Math.sqrt(pixelMax / Math.max(1, w * h)));
         const W = Math.max(1, Math.round(w * scala)), H = Math.max(1, Math.round(h * scala));
@@ -74,11 +80,19 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
         gl.viewport(0, 0, W, H);
         if (pronto) alRidimensiona();   // subito: una tela ridimensionata è vuota
     }
-    new ResizeObserver(([misura]) => adatta(misura.contentRect.width, misura.contentRect.height)).observe(tela);
+    const osserva = new ResizeObserver(([m]) => adatta(m.contentRect.width, m.contentRect.height));
+    osserva.observe(tela);
+    // un tetto nuovo vale subito, con l'ultima misura nota
+    function cambiaTetto(n) {
+        pixelMax = n;
+        if (misura) adatta(...misura);
+    }
 
     // se la scheda grafica perde il contesto la tela si svuota (resta il disco di sempre) e la seta torna appena può
-    tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); pronto = false; });
-    tela.addEventListener('webglcontextrestored', () => { pronto = prepara(); alRipristino(); });
+    const perso = (e) => { e.preventDefault(); pronto = false; };
+    const ritrovato = () => { pronto = prepara(); alRipristino(); };
+    tela.addEventListener('webglcontextlost', perso);
+    tela.addEventListener('webglcontextrestored', ritrovato);
 
     // cambia alcune costanti: subito sul programma (se il contesto c'è) e per i ripristini futuri
     function aggiorna(nuove) {
@@ -86,5 +100,22 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
         if (pronto) for (const [nome, valore] of Object.entries(nuove)) uniforme(nome, valore);
     }
 
-    return { get pronto() { return pronto; }, disegna, aggiorna };
+    // libera tutto e lascia la tela trasparente; il contesto resta alla tela (un canvas ne ha uno solo)
+    function distruggi() {
+        osserva.disconnect();
+        tela.removeEventListener('webglcontextlost', perso);
+        tela.removeEventListener('webglcontextrestored', ritrovato);
+        if (!gl.isContextLost() && risorse) {
+            gl.deleteProgram(risorse.p);
+            gl.deleteShader(risorse.vs);
+            gl.deleteShader(risorse.fs);
+            gl.deleteBuffer(risorse.buffer);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+        risorse = null;
+        pronto = false;
+    }
+
+    return { get pronto() { return pronto; }, disegna, aggiorna, cambiaTetto, distruggi };
 }
