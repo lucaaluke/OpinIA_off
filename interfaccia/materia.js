@@ -7,6 +7,7 @@
 import { animaAccesso, avviaContatoreAccesso, mostraCerchiAccesso, sfumaTestoAccesso } from './accesso/animazione.js';
 import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione, sfumaParoleRegistrazione } from './registrazione.js';
 import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js';
+import { avviaTessuto } from './tessuto.js';
 
 (function () {
     'use strict';
@@ -24,6 +25,7 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
     const COLORI = [['#4e73f5', '#ffffff'], ['#ffdde2', '#19214a'], ['#dfc2f2', '#19214a'], ['#8b89e8', '#ffffff']];
     const riduci = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (riduci) Organismi.CONFIG.MOTO = 0;
+    avviaTessuto($('tessuto'), $('tondo'), $('accesso'), riduci);   // la seta nel cerchio: segue da sola fasi e voce
 
     const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
     const finisciAnimazioni = (animazioni) => Promise.allSettled(animazioni.map((a) => a.finished));
@@ -217,6 +219,7 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         for (const a of assegnazioniDi(item)) {
             const chiave = chiaveDi(a);
             if (!chiave) continue;
+            segnaDiscusso(codiceDi(a.articolo));
             const voce = Array.isArray(a.indici_concetti) ? {
                 ...item, ...a,
                 concetti: a.indici_concetti.map((i) => item.concetti[i]),
@@ -271,6 +274,7 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         generazione++;
         for (const org of organismi) org.num.remove();
         organismi = []; perChiave = {};
+        ultimaVoce.clear();
         for (const g of gruppi) { g.celle = []; g.cellePer = {}; g.extra = 0; g.articoli = []; g.opinioni = []; g.totale = 0; g.ox = NaN; g.oy = NaN; }
         aggiornaGruppi(true);
         impostaGruppo(-1);
@@ -626,7 +630,7 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
     function frame(ora) {
         requestAnimationFrame(frame);
         aggiornaAnello(ora);
-        if (fase === 'inizio') aggiornaTimer();   // i centesimi scorrono a ogni fotogramma solo a riposo: durante le animazioni dei concetti basta il giro ogni 250 ms
+        if (fase === 'inizio') aggiornaTimer();   // l'anello del tempo avanza a ogni fotogramma solo a riposo: durante le animazioni dei concetti basta il giro ogni 250 ms
         if (!DISEGNA_ORGANISMI && fase !== 'panoramica' && fase !== 'dettaglio') {
             tPrec = ora;
             return;
@@ -1538,7 +1542,8 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         if (!vivo()) return;
     }
 
-    async function mostraAssegnazioneArticolo(dati, mio) {
+    // ruota, se c'è, è il cerchio delle voci visto da vicino su cui gira l'assegnazione (ruotaAssegnazione)
+    async function mostraAssegnazioneArticolo(dati, mio, ruota = null) {
         if (tappe.centratura) await tappe.centratura.finished.catch(() => {});
         if (mio !== sequenza || fase !== 'analisi') return;
         const codice = codiceDi(dati.articolo);
@@ -1549,24 +1554,79 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
                 titolo: chiave === codice ? dati.titolo_articolo || articoli[chiave]?.titolo : articoli[chiave]?.titolo,
             })).filter((articolo) => articolo.titolo || articolo.codice === codice);
         return animaAssegnazione($('assegnazioneArticolo'), schede, codice, riduci,
-            () => mio === sequenza && fase === 'analisi');
+            () => mio === sequenza && fase === 'analisi', ruota);
     }
-
-    async function mostraConcetti(dati, mio, turnoPronto = leggiTurno(), assorbiti = false) {
-        if (mio !== sequenza || fase !== 'analisi') return;
-        await mostraAssegnazioneArticolo(dati, mio);
-        if (mio !== sequenza || fase !== 'analisi') return;
-        const vivo = () => mio === sequenza && fase === 'concetti';
-        impostaFase('concetti');
+    // la frase con i concetti nel tondo; restituisce i segni dei concetti
+    function scriviFraseConcetti(dati, assorbiti) {
         const p = $('tondoFrase');
         p.classList.remove(...CLASSI_CONCETTI);
         scriviConEvidenze(p, dati.testo, dati, '', '');
         misuraFrase(dati.testo);
-        const segni = Array.from(p.querySelectorAll('.ck'));
         if (assorbiti) {
             p.classList.add('concetti-assorbiti');
             $('tondoStato').textContent = '';
-        } else {
+        }
+        return Array.from(p.querySelectorAll('.ck'));
+    }
+    const turnoValido = (dati) => turnoStato && turnoStato.stato === 'aperto'
+        && !('numero_turno' in dati && dati.numero_turno !== turnoStato.numero);
+    // gli articoli dove va l'opinione, ciascuno con i segni dei concetti che gli appartengono
+    function destinazioniDi(dati, segni) {
+        const assegnazioni = assegnazioniDi(dati);
+        const perIndice = new Map();
+        for (const a of assegnazioni) {
+            for (const i of a.indici_concetti || []) perIndice.set(i, codiceDi(a.articolo));
+        }
+        const destinazioni = new Map();
+        for (const segno of segni) {
+            const codice = perIndice.get(Number(segno.dataset.indice)) || codiceDi(dati.articolo);
+            if (!destinazioni.has(codice)) destinazioni.set(codice, []);
+            destinazioni.get(codice).push(segno);
+            segno.dataset.articolo = codice;
+        }
+        for (const a of assegnazioni) {
+            const codice = codiceDi(a.articolo);
+            if (!destinazioni.has(codice)) destinazioni.set(codice, []);
+        }
+        return destinazioni;
+    }
+    // dopo l'ingresso dell'opinione il grafico diventa la schermata di riposo
+    function chiudiConcetti() {
+        rilasciaOpinioneInAttesa();
+        const conteggi = conteggiGrafico();
+        const mantieniGrafico = turnoStato.stato === 'aperto' && conteggi.size === spicchi.voci.length
+            && spicchi.voci.every((v) => conteggi.get(v.codice) === v.opinioni);
+        impostaFase('inizio', mantieniGrafico);
+        controllaNuoviDati(true);
+    }
+
+    async function mostraConcetti(dati, mio, turnoPronto = leggiTurno(), assorbiti = false) {
+        if (mio !== sequenza || fase !== 'analisi') return;
+        // Con i concetti già assorbiti, e senza il tasto Arduino da aspettare, l'assegnazione gira sulla ruota vera: il cerchio
+        // delle voci visto da vicino, che alla fine si allontana fino alla panoramica (ruotaAssegnazione).
+        let ruota = null;
+        if (assorbiti && !arduinoCollegato && !riduci && codiceDi(dati.articolo)) {
+            await turnoPronto;
+            if (mio !== sequenza || fase !== 'analisi') return;
+            if (turnoValido(dati)) {
+                ruota = preparaRuota(codiceDi(dati.articolo), Array.from(destinazioniDi(dati, []).keys()), () => {
+                    impostaFase('concetti');
+                    scriviFraseConcetti(dati, true);
+                });
+            }
+        }
+        await mostraAssegnazioneArticolo(dati, mio, ruota);
+        if (ruota?.fine) {
+            await ruota.fine;
+            if (mio === sequenza && fase === 'concetti') chiudiConcetti();
+            return;
+        }
+        if (mio !== sequenza || fase !== 'analisi') return;
+        const vivo = () => mio === sequenza && fase === 'concetti';
+        impostaFase('concetti');
+        const p = $('tondoFrase');
+        const segni = scriviFraseConcetti(dati, assorbiti);
+        if (!assorbiti) {
             for (const nodo of Array.from(p.childNodes)) {
                 if (nodo.nodeType !== Node.TEXT_NODE) continue;
                 const contesto = document.createElement('span');
@@ -1613,28 +1673,12 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         }
         await turnoPronto;
         if (!vivo()) return;
-        if (!turnoStato || turnoStato.stato !== 'aperto'
-                || ('numero_turno' in dati && dati.numero_turno !== turnoStato.numero)) {
+        if (!turnoValido(dati)) {
             tornaInizio();
             controllaNuoviDati(true);
             return;
         }
-        const assegnazioni = assegnazioniDi(dati);
-        const perIndice = new Map();
-        for (const a of assegnazioni) {
-            for (const i of a.indici_concetti || []) perIndice.set(i, codiceDi(a.articolo));
-        }
-        const destinazioni = new Map();
-        for (const segno of segni) {
-            const codice = perIndice.get(Number(segno.dataset.indice)) || codiceDi(dati.articolo);
-            if (!destinazioni.has(codice)) destinazioni.set(codice, []);
-            destinazioni.get(codice).push(segno);
-            segno.dataset.articolo = codice;
-        }
-        for (const a of assegnazioni) {
-            const codice = codiceDi(a.articolo);
-            if (!destinazioni.has(codice)) destinazioni.set(codice, []);
-        }
+        const destinazioni = destinazioniDi(dati, segni);
         preparaSpicchi({ nuovi: destinazioni.keys() });
         // il grafico compare già ravvicinato sul posto della nuova opinione...
         const primo = Array.from(destinazioni.keys())
@@ -1655,37 +1699,56 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
             await pausa(500);
             if (!vivo()) return;
         }
-        rilasciaOpinioneInAttesa();
-        const conteggi = conteggiGrafico();
-        const mantieniGrafico = turnoStato.stato === 'aperto' && conteggi.size === spicchi.voci.length
-            && spicchi.voci.every((v) => conteggi.get(v.codice) === v.opinioni);
-        impostaFase('inizio', mantieniGrafico);
-        controllaNuoviDati(true);
+        chiudiConcetti();
     }
 
-    // ---------------------------------------------------------------- la panoramica del turno: l'anello di opinioni (Figma "speculiamo")
-    // I 54 articoli stanno in cerchio, in senso orario, raccolti nei 5 gruppi della Costituzione (MACRO); il vuoto più largo,
-    // a destra, ospita la legenda. Ogni articolo ha due colonne di cerchi vuoti che vanno verso l'esterno, sei file con cerchi
-    // sempre più grandi: ogni opinione del turno ne riempie uno, dall'interno. Le misure vengono dal disco Figma di 2919 px,
-    // convertite nel viewBox del tondo (da -100 a 100). I nuovi diritti ("51-bis") seguono il loro articolo.
+    // ---------------------------------------------------------------- la panoramica del turno: il cerchio delle voci (Figma "speculiamo", nodo 6423:231)
+    // I 54 articoli stanno in cerchio, in senso orario, raccolti nei 5 gruppi della Costituzione (MACRO). Ogni articolo è un raggio
+    // con un pallino per opinione, dall'interno verso l'esterno e sempre più piccolo; un articolo senza opinioni ha un cerchio vuoto.
+    // Tre cerchi tratteggiati segnano la 5ª, la 10ª e la 15ª opinione. Ogni gruppo ha il suo arco, con il nome e il totale delle
+    // opinioni; l'alone rosa sta sul gruppo dell'articolo più discusso, scritto al centro. Dentro gira l'anello del tempo del turno.
+    // Il viewBox usa i px del frame Figma (disco di 813, da -406,5 a 406,5), così i token in px valgono così come sono.
+    // I dati stanno in un livello scalato come nel file (×813/960): lì il disco misura 960 unità e i tratti 1.
+    // I nuovi diritti ("51-bis") seguono il loro articolo.
     const SVGNS = 'http://www.w3.org/2000/svg';
-    const PANO_SCALA = 200 / 2919;
-    const PANO_RAGGI = [924, 973, 1023, 1076, 1132, 1191];          // raggio di ogni fila di cerchi
-    const PANO_DIAMETRI = [34.3, 36.1, 38.2, 40.3, 42.7, 44.9];     // diametro del cerchio vuoto, fila per fila (tratto compreso)
-    const PANO_OPINIONE = 39.17 / 34.3;    // un'opinione copre per intero il cerchio vuoto che riempie
-    const PANO_FILE_MAX = 8;               // oltre le 6 file disegnate (12 opinioni) se ne aggiungono al massimo 2
-    const PANO_NUMERI = 812, PANO_TITOLI = 1310;
-    const PANO_VUOTO_GRUPPI = .85, PANO_VUOTO_LEGENDA = 4.9;       // spazi, in larghezze di articolo
-    // le sei combinazioni di colori delle opinioni (centro, anello, bordo), con la frequenza che hanno nel file Figma
-    const PANO_STILI = [
-        [27, '#4E73F5', '#DFC2F2', '#8B89E8'], [27, '#FFDDE2', '#8B89E8', '#DFC2F2'], [19, '#112034', '#8B89E8', '#DFC2F2'],
-        [18, '#8B89E8', '#FFDDE2', '#DFC2F2'], [9, '#FFFFFF', '#4E73F5', '#8B89E8'], [8, '#DFC2F2', '#FFFFFF', '#FFDDE2']
-    ];
+    const PANO_LATO = 813;
+    const PANO_SCALA_DATI = 813 / 960;
+    // angoli, in passi da un articolo al successivo (5,675° con 54 articoli): stacco tra due gruppi, stacco largo in basso
+    // (dopo i Rapporti civili) e in alto (dopo i Rapporti politici), posizione del primo articolo
+    const PANO_STACCO = 12.76 / 5.675, PANO_STACCO_LARGO = 21.8 / 5.675, PANO_PRIMO = 9.83 / 5.675;
+    const PANO_STACCHI_LARGHI = new Set([1, 4]);
+    // misure del livello dei dati (disco di 960)
+    const PANO_R_RAGGI = [214.7, 374.3];          // il raggio di ogni articolo, dall'interno all'esterno
+    const PANO_R_ETICHETTE = 385.5;               // dove comincia "art. N"
+    const PANO_R_ARCO = 440, PANO_TACCA_ARCO = 5, PANO_R_TITOLI = 461.7;
+    const PANO_ARCO_OLTRE = 2.43 * Math.PI / 180; // l'arco del gruppo sporge oltre il primo e l'ultimo articolo
+    const PANO_GUIDE = [291.3, 336.5, 362.4];     // cerchi tratteggiati, subito dopo la 5ª, la 10ª e la 15ª opinione
+    const PANO_GUIDE_APERTURA = 7 * Math.PI / 180;    // i cerchi tratteggiati si aprono in alto e in basso
+    const PANO_PUNTO = 10.57, PANO_PUNTO_MIN = 1.3, PANO_RIDUZIONE = .86, PANO_SPAZIO = 1.59;
+    const PANO_CERCHIO_VUOTO = 10.07;             // con il suo tratto di 1 è grande quanto il primo pallino
+    const PANO_PUNTI_MAX = 16;                    // oltre, il numero in più accanto all'etichetta ("+N")
+    const PANO_COLORI = ['lavanda', 'pervinca', 'blu'];   // dall'interno verso l'esterno, in parti circa uguali come nel file
+    // nei px del frame: l'alone del gruppo (distanza del centro e raggio) e l'anello del tempo (tacche, raggio, lunghezze)
+    const PANO_ALONE_DISTANZA = 322.8, PANO_ALONE_RAGGIO = 323;
+    const PANO_TACCHE = 131, PANO_R_TEMPO = 142.6, PANO_TACCA_PASSATA = 8.55, PANO_TACCA_FUTURA = 3.9;
+    // il centro e il raggio di ogni pallino lungo il raggio dell'articolo: ognuno è più piccolo del precedente
+    const PANO_POSTI = [];
+    for (let k = 0, r = PANO_R_RAGGI[0]; k < PANO_PUNTI_MAX; k++) {
+        const raggio = Math.max(PANO_PUNTO_MIN, PANO_PUNTO * PANO_RIDUZIONE ** k);
+        if (k) r += PANO_POSTI[k - 1].raggio + PANO_SPAZIO + raggio;
+        PANO_POSTI.push({ r, raggio });
+    }
     const SP_SUFFISSI = ['bis', 'ter', 'quater', 'quinquies', 'sexies', 'septies', 'octies', 'novies', 'decies'];
     // l'aggiunta di un'opinione si vede da vicino: ingrandimento, punto del tondo dove finisce il cerchio (sotto la frase),
     // quanto resta ravvicinata dopo l'ultimo cerchio, durata dello spostamento tra due articoli e dell'allontanamento
     const SP_ZOOM = 2.6, SP_ZOOM_Y = 34;
     const SP_SOSTA_RAVVICINATA_MS = 650, SP_PASSA_MS = 900, SP_ALLONTANA_MS = 2200;
+    // la ruota dell'assegnazione (ruotaAssegnazione): centro della curva degli articoli nel Figma, in % del disco (472,54 px a
+    // sinistra e 11,11 sopra il centro, su un disco di 838), scala che porta il primo pallino sulla curva (raggio 322,5),
+    // articoli che girano prima di quello scelto, durata dell'allontanamento fino alla panoramica
+    const RUOTA_CENTRO = { x: -472.54 / 838 * 100, y: -11.11 / 838 * 100 };
+    const RUOTA_SCALA = (322.5 / 838) / (PANO_R_RAGGI[0] * PANO_SCALA_DATI / PANO_LATO);
+    const RUOTA_PASSI = 8, RUOTA_ALLONTANA_MS = 2600;
     let spicchi = null;
     const opinioniProva = new Map();
     let numeroTurnoProva = null, sorteggioProva = null;
@@ -1725,40 +1788,43 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         for (const g of gruppiGrafico) g.codici.sort((x, y) => ordine(x) - ordine(y));
         return gruppiGrafico;
     }
+    // un arco da a0 ad a1; se è un giro intero, due mezzi archi
     function pathArco(r, a0, a1) {
+        if (Math.abs(a1 - a0) >= 2 * Math.PI - 1e-6) return pathArco(r, a0, a0 + Math.PI) + pathArco(r, a0 + Math.PI, a1).replace(/^M[^A]*/, '');
         const [x0, y0] = polare(r, a0), [x1, y1] = polare(r, a1);
         const verso = a1 > a0 ? 1 : 0;
         return 'M' + x0.toFixed(3) + ' ' + y0.toFixed(3) + 'A' + r + ' ' + r + ' 0 ' + (Math.abs(a1 - a0) > Math.PI ? 1 : 0)
             + ' ' + verso + ' ' + x1.toFixed(3) + ' ' + y1.toFixed(3);
     }
-    // testo disposto lungo il raggio e centrato sul punto, che si legge sempre da sinistra a destra
+    function lineaRadiale(r0, r1, a, attributi, padre) {
+        const [x1, y1] = polare(r0, a), [x2, y2] = polare(r1, a);
+        return svgEl('line', { ...attributi, x1: x1.toFixed(2), y1: y1.toFixed(2), x2: x2.toFixed(2), y2: y2.toFixed(2) }, padre);
+    }
+    // a sinistra del cerchio il testo radiale si gira, per leggersi sempre da sinistra a destra
+    const aSinistra = (a) => (a % (2 * Math.PI)) > Math.PI;
+    // testo disposto lungo il raggio a partire dal punto: a destra va verso l'esterno, a sinistra finisce sul punto
     function radiale(el, r, a) {
         const [x, y] = polare(r, a);
-        const gradi = a * 180 / Math.PI, sinistra = (a % (2 * Math.PI)) > Math.PI;
-        el.setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') rotate(' + (sinistra ? gradi + 90 : gradi - 90).toFixed(2) + ')');
+        const gradi = a * 180 / Math.PI;
+        el.setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') rotate(' + (aSinistra(a) ? gradi + 90 : gradi - 90).toFixed(2) + ')');
+        el.setAttribute('text-anchor', aSinistra(a) ? 'end' : 'start');
     }
-    // la fila k (da 0, dall'interno): raggio e diametro del cerchio vuoto, in unità del grafico.
-    // Oltre la sesta fila raggi e diametri continuano a crescere come nelle ultime file disegnate.
-    function filaPanoramica(k) {
-        const ultima = PANO_RAGGI.length - 1;
-        const oltre = Math.max(0, k - ultima);
-        const passo = PANO_RAGGI[ultima] - PANO_RAGGI[ultima - 1];
-        const r = k <= ultima ? PANO_RAGGI[k] : PANO_RAGGI[ultima] + oltre * passo + oltre * (oltre + 1) * 1.5;
-        const d = k <= ultima ? PANO_DIAMETRI[k] : PANO_DIAMETRI[ultima] + oltre * 2.3;
-        return { r: r * PANO_SCALA, d: d * PANO_SCALA };
-    }
-    // il posto della k-esima opinione di un articolo (da 0): due per fila, prima la colonna che viene prima in senso orario
+    // il posto della k-esima opinione di un articolo (da 0), nel livello dei dati: centro, raggio e diametro del pallino
     function postoPanoramica(v, k) {
-        const fila = filaPanoramica(Math.floor(k / 2));
-        const [x, y] = polare(fila.r, v.am + (k % 2 ? 1 : -1) * spicchi.unita / 4);
-        return { x, y, d: fila.d };
+        const posto = PANO_POSTI[Math.min(k, PANO_PUNTI_MAX - 1)];
+        const [x, y] = polare(posto.r, v.am);
+        return { x, y, raggio: posto.raggio, d: posto.raggio * 2 };
     }
-    // ogni opinione ha la sua combinazione di colori, sempre la stessa: dipende dall'articolo e dal posto, non dall'ordine di disegno
-    function stilePanoramica(codice, k) {
-        let h = 2166136261;
-        for (const c of codice + ':' + k) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-        let resto = (h >>> 0) % PANO_STILI.reduce((somma, s) => somma + s[0], 0);
-        return PANO_STILI.findIndex((s) => (resto -= s[0]) < 0);
+    // i colori delle opinioni di un articolo: ognuna ha il suo, sempre lo stesso (dipende dall'articolo e dal posto),
+    // poi si mettono in ordine, lavanda all'interno e blu all'esterno, come nel file Figma
+    function coloriPanoramica(codice, n) {
+        const colori = [];
+        for (let k = 0; k < n; k++) {
+            let h = 2166136261;
+            for (const c of codice + ':' + k) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+            colori.push((h >>> 0) % PANO_COLORI.length);
+        }
+        return colori.sort((x, y) => x - y);
     }
     // Gli articoli toccati dall'opinione partono con un'opinione in meno, che entra con l'animazione.
     function preparaSpicchi(opz = {}, conteggi = conteggiGrafico()) {
@@ -1767,72 +1833,81 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         const nuovi = new Set(opz.nuovi);
         const gruppiGrafico = postiGrafico(conteggi);
         const posti = gruppiGrafico.reduce((somma, g) => somma + g.codici.length, 0);
-        const unita = 2 * Math.PI / (posti + PANO_VUOTO_GRUPPI * (gruppiGrafico.length - 1) + PANO_VUOTO_LEGENDA);
+        const stacchi = gruppiGrafico.reduce((somma, g, i) => somma + (PANO_STACCHI_LARGHI.has(i) ? PANO_STACCO_LARGO : PANO_STACCO), 0);
+        const unita = 2 * Math.PI / (posti - gruppiGrafico.length + stacchi);
         const tutte = [];
-        spicchi = { voci: [], tutte, unita };
+        spicchi = { voci: [], tutte, gruppi: [], tacche: [], unita };
         const defs = svgEl('defs', {}, scena);
-        PANO_STILI.forEach(([, centro, anello, bordo], i) => {
-            const g = svgEl('radialGradient', { id: 'pano-stile-' + i }, defs);
-            [[0, centro], [.26, centro], [.3, anello], [.54, anello], [.58, bordo], [1, bordo]]
-                .forEach(([offset, colore]) => svgEl('stop', { offset, 'stop-color': colore }, g));
-        });
-        const alone = svgEl('radialGradient', { id: 'pano-alone' }, defs);
-        [[0, '#ffffff', .95], [.45, '#dfc2f2', .7], [1, '#dfc2f2', 0]]
-            .forEach(([offset, colore, opacita]) => svgEl('stop', { offset, 'stop-color': colore, 'stop-opacity': opacita }, alone));
-        const cornice = svgEl('g', { class: 'pano-cornice' }, scena);
-        const vuoti = svgEl('g', { class: 'pano-vuoti' }, cornice);
-        // il primo articolo viene subito dopo il vuoto della legenda, centrato a destra (a = 90°)
-        let cursore = Math.PI / 2 + unita * (PANO_VUOTO_LEGENDA / 2 + .5);
+        const sfumatura = (id, fermate) => {
+            const g = svgEl('radialGradient', { id }, defs);
+            fermate.forEach(([offset, classe]) => svgEl('stop', { offset, class: classe }, g));
+        };
+        sfumatura('pano-alone-gruppo', [[0, 'pano-stop-rosa'], [1, 'pano-stop-rosa-via']]);
+        sfumatura('pano-alone', [[0, 'pano-stop-chiaro'], [.45, 'pano-stop-lavanda'], [1, 'pano-stop-lavanda-via']]);
+        // nei px del frame: gli aloni dei gruppi e l'anello del tempo; sopra, il livello dei dati
+        const aloni = svgEl('g', { class: 'pano-aloni' }, scena);
+        const tempo = svgEl('g', { class: 'pano-tempo' }, scena);
+        spicchi.arcoTempo = svgEl('path', { class: 'pano-tempo-arco' }, tempo);
+        for (let i = 0; i < PANO_TACCHE; i++) {
+            spicchi.tacche.push(lineaRadiale(PANO_R_TEMPO - PANO_TACCA_FUTURA, PANO_R_TEMPO, (i + .5) * 2 * Math.PI / PANO_TACCHE, { class: 'pano-tacca' }, tempo));
+        }
+        spicchi.taccheSegnate = 0;
+        spicchi.gradiTempo = -1;
+        const dati = svgEl('g', { class: 'pano-dati', transform: 'scale(' + PANO_SCALA_DATI.toFixed(6) + ')' }, scena);
+        const cornice = svgEl('g', { class: 'pano-cornice' }, dati);
+        for (const r of PANO_GUIDE) {
+            svgEl('path', { class: 'pano-guida', d: pathArco(r, PANO_GUIDE_APERTURA, Math.PI - PANO_GUIDE_APERTURA) }, cornice);
+            svgEl('path', { class: 'pano-guida', d: pathArco(r, Math.PI + PANO_GUIDE_APERTURA, 2 * Math.PI - PANO_GUIDE_APERTURA) }, cornice);
+        }
+        let cursore = unita * PANO_PRIMO;
         gruppiGrafico.forEach((g, i) => {
+            const gruppo = { nome: g.nome, voci: [] };
+            spicchi.gruppi.push(gruppo);
             const a0 = cursore;
             for (const codice of g.codici) {
                 const n = conteggi.get(codice) || 0;
-                const v = { codice, n, vince: codice === opz.vince, am: cursore, gruppo: g };
+                const v = { codice, n, vince: codice === opz.vince, am: cursore, gruppo };
                 v.opinioni = nuovi.has(codice) ? Math.max(0, n - 1) : n;
                 tutte.push(v);
+                gruppo.voci.push(v);
                 cursore += unita;
             }
             const a1 = cursore - unita;
-            cursore += unita * PANO_VUOTO_GRUPPI;
-            // il titolo del gruppo segue il cerchio; in basso il percorso va al contrario, per restare dritto
+            cursore = a1 + unita * (PANO_STACCHI_LARGHI.has(i) ? PANO_STACCO_LARGO : PANO_STACCO);
+            // l'arco del gruppo, con una tacca a ogni estremo
+            const b0 = a0 - PANO_ARCO_OLTRE, b1 = a1 + PANO_ARCO_OLTRE;
+            svgEl('path', { class: 'pano-arco', d: pathArco(PANO_R_ARCO, b0, b1) }, cornice);
+            for (const a of [b0, b1]) lineaRadiale(PANO_R_ARCO - PANO_TACCA_ARCO, PANO_R_ARCO + PANO_TACCA_ARCO, a, { class: 'pano-arco' }, cornice);
+            // il nome segue il cerchio; in basso il percorso va al contrario, per restare dritto
             const centro = (a0 + a1) / 2, ampiezza = 1.05;
             const sotto = centro > Math.PI / 2 && centro < 3 * Math.PI / 2;
             const id = 'pano-titolo-' + i;
-            const r = PANO_TITOLI * PANO_SCALA;
-            svgEl('path', { id, d: sotto ? pathArco(r, centro + ampiezza, centro - ampiezza) : pathArco(r, centro - ampiezza, centro + ampiezza) }, defs);
+            svgEl('path', { id, d: sotto ? pathArco(PANO_R_TITOLI, centro + ampiezza, centro - ampiezza) : pathArco(PANO_R_TITOLI, centro - ampiezza, centro + ampiezza) }, defs);
             const titolo = svgEl('text', { class: 'pano-testo pano-gruppo' }, cornice);
             const percorso = svgEl('textPath', { href: '#' + id, startOffset: '50%' }, titolo);
-            percorso.textContent = g.nome.toUpperCase().split(' ').join(' ');
+            percorso.textContent = g.nome;
+            gruppo.conteggio = svgEl('tspan', { class: 'pano-gruppo-conteggio' }, percorso);
+            const [x, y] = polare(PANO_ALONE_DISTANZA, centro);
+            gruppo.alone = svgEl('circle', { class: 'pano-alone-gruppo', cx: x.toFixed(2), cy: y.toFixed(2), r: PANO_ALONE_RAGGIO, fill: 'url(#pano-alone-gruppo)' }, aloni);
         });
         for (const v of tutte) {
-            for (let k = 0; k < PANO_RAGGI.length * 2; k++) {
-                const p = postoPanoramica(v, k);
-                const tratto = p.d * .0813;
-                svgEl('circle', { class: 'pano-vuoto', cx: p.x.toFixed(3), cy: p.y.toFixed(3), r: ((p.d - tratto) / 2).toFixed(3), 'stroke-width': tratto.toFixed(3) }, vuoti);
-            }
-            v.g = svgEl('g', { class: 'spicchio' + (v.vince ? ' vince' : '') }, scena);
+            lineaRadiale(PANO_R_RAGGI[0], PANO_R_RAGGI[1], v.am, { class: 'pano-raggio' }, cornice);
+            v.g = svgEl('g', { class: 'spicchio' + (v.vince ? ' vince' : '') }, dati);
             v.accoglienza = svgEl('circle', { class: 'pano-accoglienza', r: 0, fill: 'url(#pano-alone)' }, v.g);
+            const p = postoPanoramica(v, 0);
+            v.vuoto = svgEl('circle', { class: 'pano-vuoto', cx: p.x.toFixed(2), cy: p.y.toFixed(2), r: PANO_CERCHIO_VUOTO }, v.g);
             v.bande = svgEl('g', {}, v.g);
             v.mostrate = 0;
+            v.numero = svgEl('text', { class: 'pano-testo pano-numero', 'dominant-baseline': 'central' }, v.g);
+            v.numero.append('art. ' + v.codice);
+            v.oltre = svgEl('tspan', { class: 'pano-oltre' }, v.numero);
+            radiale(v.numero, PANO_R_ETICHETTE, v.am);
             disegnaOpinioni(v);
-            v.numero = svgEl('text', { class: 'pano-testo pano-numero', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, v.g);
-            v.numero.textContent = v.codice;
-            radiale(v.numero, PANO_NUMERI * PANO_SCALA, v.am);
             if (v.n) spicchi.voci.push(v);
         }
-        // la legenda, nel vuoto a destra
-        const legenda = svgEl('g', { class: 'pano-testo pano-legenda' }, cornice);
-        const riga = (testo, y, classe) => {
-            const t = svgEl('text', { x: (754.5 * PANO_SCALA).toFixed(2), y: (y * PANO_SCALA).toFixed(2), class: classe }, legenda);
-            t.textContent = testo;
-            return t;
-        };
-        riga('COSTITUZIONE ITALIANA', -73.8, 'pano-legenda-piccola');
-        spicchi.totale = riga('', 10.6, 'pano-legenda-grande');
-        riga('Ogni cerchio è un’opinione', 93.2, 'pano-legenda-piccola');
         const vincitore = tutte.find((v) => v.vince);
         if (vincitore) {
-            scena.appendChild(vincitore.g);
+            dati.appendChild(vincitore.g);
             vincitore.g.classList.toggle('si-allarga', !!opz.anima);
         }
         grafico.classList.remove('ravvicinata');
@@ -1845,34 +1920,35 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         aggiornaRilievo();
         aggiornaTimer();
     }
-    // Il più discusso (in blu, con il bordo pieno sulle sue opinioni) e quelli vicini al primo (numero in grassetto);
-    // al centro l'articolo più discusso, nella legenda il totale. Si aggiorna anche mentre entrano le opinioni nuove.
+    // l'ordine in cui gli articoli sono stati discussi: per ognuno, il numero dell'ultima opinione che lo ha toccato
+    const ultimaVoce = new Map();
+    let contaVoci = 0;
+    function segnaDiscusso(codice) {
+        if (codice) ultimaVoce.set(codice, ++contaVoci);
+    }
+    // Al centro un solo articolo: il vincitore a turno concluso, altrimenti il più discusso; a pari merito quello discusso
+    // per ultimo. L'alone sta sul suo gruppo; accanto a ogni gruppo il totale delle sue opinioni.
+    // Si aggiorna anche mentre entrano le opinioni nuove.
     function aggiornaRilievo() {
         if (!spicchi) return;
         const massimo = Math.max(0, ...spicchi.tutte.map((v) => v.opinioni));
         const primi = spicchi.tutte.filter((v) => massimo && v.opinioni === massimo);
-        for (const v of spicchi.tutte) {
-            const primo = primi.includes(v);
-            v.g.classList.toggle('primo', primo);
-            v.numero.classList.toggle('forte', !primo && v.opinioni >= 2 && v.opinioni >= Math.ceil(massimo * 2 / 3));
+        for (const v of spicchi.tutte) v.g.classList.toggle('primo', primi.includes(v));
+        const recente = (v) => ultimaVoce.get(v.codice) || 0;
+        const centrale = spicchi.tutte.find((v) => v.vince)
+            || primi.reduce((scelto, v) => (!scelto || recente(v) > recente(scelto) ? v : scelto), null);
+        for (const g of spicchi.gruppi) {
+            g.conteggio.textContent = ' ' + g.voci.reduce((somma, v) => somma + v.opinioni, 0);
+            g.alone.classList.toggle('acceso', centrale?.gruppo === g);
         }
-        const totale = spicchi.tutte.reduce((somma, v) => somma + v.opinioni, 0);
-        spicchi.totale.textContent = totale + (totale === 1 ? ' opinione' : ' opinioni');
-        $('panoPrimo').hidden = !primi.length;
-        if (!primi.length) return;
-        const titolo = (v) => (articoli[v.codice] && articoli[v.codice].titolo) || '';
-        $('panoEtichetta').textContent = primi.length > 1 ? 'ARTICOLI PIÙ DISCUSSI' : 'ARTICOLO PIÙ DISCUSSO';
-        $('panoArticolo').textContent = 'Art. ' + primi.slice(0, 3).map((v) => v.codice).join(' · ') + (primi.length > 3 ? ' …' : '');
-        $('panoTitolo').textContent = primi.length > 1 ? '' : titolo(primi[0]);
-        $('panoTitolo').hidden = primi.length > 1 || !titolo(primi[0]);
-        const quante = massimo + (massimo === 1 ? ' opinione' : ' opinioni');
-        $('panoConteggio').textContent = primi.length > 1 ? quante + ' ciascuno' : quante + ' · ' + primi[0].gruppo.nome;
+        $('panoPrimo').textContent = centrale ? 'Art. ' + centrale.codice : '';
     }
-    // l'inquadratura ravvicinata sul cerchio della k-esima opinione, portata appena sotto la frase
+    // l'inquadratura ravvicinata sul pallino della k-esima opinione, portato appena sotto la frase
     function inquadratura(v, k) {
-        const p = postoPanoramica(v, Math.max(0, Math.min(k, PANO_FILE_MAX * 2) - 1));
-        // Il viewBox misura 200 unità per lato: 2 unità corrispondono all'1% del riquadro.
-        return 'translateY(' + SP_ZOOM_Y / 2 + '%) scale(' + SP_ZOOM + ') translate(' + (-p.x / 2).toFixed(3) + '%, ' + (-p.y / 2).toFixed(3) + '%)';
+        const p = postoPanoramica(v, Math.max(0, Math.min(k, PANO_PUNTI_MAX) - 1));
+        // le percentuali si contano sul lato del viewBox; i dati sono nel livello scalato
+        const sposta = (c) => (-c * PANO_SCALA_DATI / PANO_LATO * 100).toFixed(3);
+        return 'translateY(' + SP_ZOOM_Y / 2 + '%) scale(' + SP_ZOOM + ') translate(' + sposta(p.x) + '%, ' + sposta(p.y) + '%)';
     }
     // porta la vista a una trasformazione ('none' = il grafico intero), con un movimento fluido
     function muoviVista(verso, durata, curva = 'cubic-bezier(.45, 0, .25, 1)') {
@@ -1881,29 +1957,93 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         const da = anima ? getComputedStyle(vista).transform : null;
         vista.getAnimations().forEach((a) => a.cancel());
         vista.style.transform = verso === 'none' ? '' : verso;
-        $('tondoGrafico').classList.toggle('ravvicinata', verso !== 'none');   // da vicino la scheda centrale si nasconde
+        $('tondoGrafico').classList.toggle('ravvicinata', verso !== 'none');   // da vicino la scritta al centro si nasconde
         if (!anima) return Promise.resolve();
         return vista.animate([{ transform: da }, { transform: verso }], { duration: durata, easing: curva, fill: 'backwards' }).finished.catch(() => {});
     }
-    // un cerchio pieno per opinione, dall'interno verso l'esterno; oltre l'ultima fila possibile resta un "+N"
+    // La ruota dell'assegnazione: il cerchio delle voci visto da vicino, al posto della curva disegnata degli articoli
+    // (Figma, frame 12–13.5). Il centro della ruota sta fuori dal disco come il centro della curva; RUOTA_SCALA porta il
+    // primo pallino sulla curva. L'articolo scelto si ferma orizzontale: verso destra se è nella metà destra del cerchio
+    // (ruota a sinistra), verso sinistra se è nell'altra (ruota a destra), così raddrizzarla costa al massimo un quarto di
+    // giro. v ha l'opinione nuova in sospeso; altri sono gli altri articoli toccati dalla stessa opinione; cambiaFase porta
+    // alla fase del grafico. Restituisce i passi per animaAssegnazione (articoli/animazione.js): gira(t) per il giro da 0 a 1,
+    // posto() ed etichetta() in px dal centro del disco, riempi() quando il logo entra nel posto, esci() per allontanarsi
+    // fino alla panoramica completa (la promessa resta in fine).
+    function ruotaAssegnazione(v, altri, cambiaFase) {
+        const vista = $('tondoVista'), grafico = $('tondoGrafico'), tondo = $('tondo');
+        const gradi = (a) => a * 180 / Math.PI;
+        const verso = (v.am % (2 * Math.PI)) < Math.PI ? 1 : -1;
+        let scelto = (verso > 0 ? 90 : 270) - gradi(v.am);
+        scelto -= 360 * Math.round(scelto / 360);
+        const giro = RUOTA_PASSI * gradi(spicchi.unita);
+        const centro = { x: verso * RUOTA_CENTRO.x, y: RUOTA_CENTRO.y };
+        const camera = (rotazione) => 'translate(' + centro.x.toFixed(3) + '%, ' + centro.y.toFixed(3) + '%) rotate('
+            + rotazione.toFixed(3) + 'deg) scale(' + RUOTA_SCALA.toFixed(4) + ') translate(0%, 0%)';
+        const lato = () => $('tondoDisco').offsetWidth;
+        const pxDati = () => PANO_SCALA_DATI * RUOTA_SCALA * lato() / PANO_LATO;   // px sullo schermo per unità dei dati
+        const posto = PANO_POSTI[Math.min(v.opinioni, PANO_PUNTI_MAX - 1)];
+        vista.getAnimations().forEach((animazione) => animazione.cancel());
+        grafico.classList.add('ravvicinata');
+        const ruota = {
+            verso,
+            fine: null,
+            gira(t) { vista.style.transform = camera(scelto + (1 - t) * giro); },
+            posto() {
+                return { x: centro.x / 100 * lato() + verso * posto.r * pxDati(), y: centro.y / 100 * lato(), raggio: posto.raggio * pxDati() };
+            },
+            etichetta() { return { x: centro.x / 100 * lato() + verso * PANO_R_ETICHETTE * pxDati(), y: centro.y / 100 * lato() }; },
+            riempi() {
+                v.g.classList.add('in-assegnazione');   // al posto di "art. N" c'è la scheda dell'assegnazione
+                alimentaSpicchio(v, []);
+            },
+            esci() {
+                // il disco del grafico è un po' più piccolo di quello dell'analisi: parte alla misura di prima e si stringe
+                // con una scala, che non rifà l'impaginazione a ogni fotogramma
+                const prima = lato();
+                tondo.classList.add('diviso', 'grafico-grande');
+                cambiaFase();
+                const dopo = lato();
+                const curva = 'cubic-bezier(.45, 0, .2, 1)';
+                const stringe = prima && Math.abs(prima / dopo - 1) > .001
+                    ? tondo.animate([{ transform: 'scale(' + (prima / dopo).toFixed(4) + ')' }, { transform: 'none' }],
+                        { duration: RUOTA_ALLONTANA_MS, easing: curva }) : null;
+                grafico.classList.remove('ravvicinata');
+                v.g.classList.remove('in-assegnazione');
+                const movimento = vista.animate([
+                    { transform: camera(scelto) },
+                    { transform: 'translate(0%, 0%) rotate(0deg) scale(1) translate(0%, 0%)' },
+                ], { duration: RUOTA_ALLONTANA_MS, easing: curva });
+                vista.style.transform = '';
+                const nuovi = pausa(RUOTA_ALLONTANA_MS * .3).then(() => Promise.all(altri.map((voce) => alimentaSpicchio(voce, []))));
+                ruota.fine = finisciAnimazioni([movimento, stringe].filter(Boolean)).then(() => nuovi);
+                return ruota.fine;
+            },
+        };
+        ruota.gira(0);
+        return ruota;
+    }
+    // prepara il cerchio delle voci per la ruota dell'assegnazione: l'opinione nuova è in sospeso negli articoli toccati
+    function preparaRuota(codice, codici, cambiaFase) {
+        preparaSpicchi({ nuovi: codici });
+        const voci = codici.map((c) => spicchi.voci.find((v) => v.codice === c && v.opinioni < v.n)).filter(Boolean);
+        const v = voci.find((voce) => voce.codice === codice) || voci[0];
+        return v ? ruotaAssegnazione(v, voci.filter((voce) => voce !== v), cambiaFase) : null;
+    }
+    // un pallino per opinione, dall'interno verso l'esterno; oltre l'ultimo posto l'etichetta dice quante sono in più ("+N")
     function disegnaOpinioni(v) {
-        const posti = PANO_FILE_MAX * 2;
-        while (v.mostrate < Math.min(v.opinioni, posti)) {
-            const k = v.mostrate++;
-            const p = postoPanoramica(v, k);
-            const d = p.d * PANO_OPINIONE;
-            const cerchio = svgEl('circle', {
-                class: 'pano-opinione', cx: p.x.toFixed(3), cy: p.y.toFixed(3), r: (d / 2).toFixed(3),
-                fill: 'url(#pano-stile-' + stilePanoramica(v.codice, k) + ')'
-            }, v.bande);
-            cerchio.style.setProperty('--tratto', (d * .105).toFixed(3) + 'px');
+        const quanti = Math.min(v.opinioni, PANO_PUNTI_MAX);
+        while (v.mostrate < quanti) {
+            const p = postoPanoramica(v, v.mostrate++);
+            svgEl('circle', { class: 'pano-opinione', cx: p.x.toFixed(2), cy: p.y.toFixed(2), r: p.raggio.toFixed(2) }, v.bande);
         }
-        const oltre = v.opinioni - posti;
-        if (oltre > 0 && !v.oltre) {
-            v.oltre = svgEl('text', { class: 'pano-testo pano-oltre', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, v.g);
-            radiale(v.oltre, filaPanoramica(PANO_FILE_MAX).r + 1.5, v.am);
-        }
-        if (v.oltre) v.oltre.textContent = oltre > 0 ? '+' + oltre : '';
+        const colori = coloriPanoramica(v.codice, quanti);
+        Array.from(v.bande.children).forEach((pallino, k) => {
+            pallino.classList.remove(...PANO_COLORI.map((c) => 'pano-' + c));
+            pallino.classList.add('pano-' + PANO_COLORI[colori[k]]);
+        });
+        v.vuoto.classList.toggle('nascosto', quanti > 0);
+        const oltre = v.opinioni - PANO_PUNTI_MAX;
+        v.oltre.textContent = oltre > 0 ? ' +' + oltre : '';
     }
     async function alimentaSpicchi(destinazioni, vivo, ravvicinata = false) {
         const voci = new Map(spicchi?.voci.map((v) => [v.codice, v]));
@@ -1922,24 +2062,25 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         }
     }
 
-    // Il cerchio dell'opinione si riempie, con un alone che si accende e si spegne, mentre svaniscono i suoi concetti.
+    // Il pallino dell'opinione si riempie, con un alone che si accende e si spegne, mentre svaniscono i suoi concetti.
     async function alimentaSpicchio(v, parole) {
         v.opinioni++;
         disegnaOpinioni(v);
+        segnaDiscusso(v.codice);
         aggiornaRilievo();
         if (riduci) {
             parole.forEach((parola) => { parola.style.opacity = '0'; });
         } else {
             const tempo = { duration: 1180, easing: 'ease-in-out' };
-            const p = postoPanoramica(v, Math.min(v.opinioni, PANO_FILE_MAX * 2) - 1);
-            v.accoglienza.setAttribute('cx', p.x.toFixed(3));
-            v.accoglienza.setAttribute('cy', p.y.toFixed(3));
-            v.accoglienza.setAttribute('r', (p.d * 1.9).toFixed(3));
+            const p = postoPanoramica(v, Math.min(v.opinioni, PANO_PUNTI_MAX) - 1);
+            v.accoglienza.setAttribute('cx', p.x.toFixed(2));
+            v.accoglienza.setAttribute('cy', p.y.toFixed(2));
+            v.accoglienza.setAttribute('r', (p.d * 1.9).toFixed(2));
             const luce = v.accoglienza.animate([
                 { opacity: 0 }, { opacity: .8, offset: .43 }, { opacity: 0 },
             ], tempo);
-            const cerchio = v.opinioni <= PANO_FILE_MAX * 2 ? v.bande.lastElementChild : null;
-            const entra = cerchio ? cerchio.animate([
+            const pallino = v.opinioni <= PANO_PUNTI_MAX ? v.bande.lastElementChild : null;
+            const entra = pallino ? pallino.animate([
                 { opacity: 0, transform: 'scale(.2)' }, { opacity: 0, transform: 'scale(.2)', offset: .12 },
                 { opacity: 1, transform: 'scale(1.12)', offset: .7 }, { opacity: 1, transform: 'none' },
             ], tempo) : null;
@@ -1985,7 +2126,7 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         if (avantiFino) resta = Math.min(resta, Math.max(0, (avantiFino - performance.now()) / 1000) * resta / 1.4);
         return Math.max(0, resta);
     }
-    // il conto alla rovescia al centro della panoramica: minuti, secondi e centesimi ("11:27:00").
+    // un conto alla rovescia in minuti, secondi e centesimi ("11:27:00"), oggi usato dal tempo della registrazione.
     // Ogni cifra sta in una casella di larghezza fissa: il carattere non ha cifre tabellari (lo "0" è largo quasi il doppio
     // dell'"1") e il timer è centrato, quindi con il testo semplice ogni cifra nuova lo farebbe saltare avanti e indietro.
     function scriviTempo(el, testo) {
@@ -2004,16 +2145,30 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         const centesimi = Math.max(0, Math.ceil(secondi * 100));
         return due(Math.floor(centesimi / 6000)) + ':' + due(Math.floor(centesimi / 100) % 60) + ':' + due(centesimi % 100);
     }
+    // L'anello del tempo nel cerchio delle voci: dall'alto in senso orario, le tacche del tempo passato sono piene e quelle del
+    // tempo che resta chiare; l'arco segue il tempo passato. A turno concluso l'anello è pieno.
     function aggiornaTimer() {
-        // Durante l’accesso il grafico è coperto: evita di riscriverne il timer a ogni fotogramma.
+        // Durante l’accesso il grafico è coperto: evita di riscriverne l'anello a ogni fotogramma.
         if (!spicchi || document.body.dataset.accesso) return;
-        const deciso = turnoStato && turnoStato.stato === 'concluso';
-        const testo = tempoPanoramica(deciso ? 0 : secondiRestanti());
-        const tempo = $('panoTempo'), sottoEl = $('panoSotto');
-        scriviTempo(tempo, testo);
-        const sotto = deciso ? (opinioniProva.size ? 'ESITO DI PROVA' : (turnoStato.vincitore ? 'PROVVEDIMENTO IN CORSO' : 'TURNO CONCLUSO'))
-            : (turnoStato && turnoStato.in_pausa ? 'TIMER IN PAUSA' : 'AL PROVVEDIMENTO');
-        if (sottoEl.textContent !== sotto) { sottoEl.textContent = sotto; sottoEl.classList.toggle('attivo', deciso); }
+        const durata = turnoStato?.durata || 0;
+        const passato = turnoStato?.stato === 'concluso' ? 1 : (durata ? limita(1 - secondiRestanti() / durata, 0, 1) : 0);
+        const segnate = Math.floor(passato * PANO_TACCHE);
+        if (segnate !== spicchi.taccheSegnate) {
+            spicchi.tacche.forEach((tacca, i) => {
+                const piena = i < segnate;
+                if (tacca.classList.contains('passata') === piena) return;
+                const [x, y] = polare(PANO_R_TEMPO - (piena ? PANO_TACCA_PASSATA : PANO_TACCA_FUTURA), (i + .5) * 2 * Math.PI / PANO_TACCHE);
+                tacca.setAttribute('x1', x.toFixed(2));
+                tacca.setAttribute('y1', y.toFixed(2));
+                tacca.classList.toggle('passata', piena);
+            });
+            spicchi.taccheSegnate = segnate;
+        }
+        const gradi = Math.round(passato * 3600) / 10;
+        if (gradi !== spicchi.gradiTempo) {
+            spicchi.arcoTempo.setAttribute('d', gradi > 0 ? pathArco(PANO_R_TEMPO, 0, gradi * Math.PI / 180) : '');
+            spicchi.gradiTempo = gradi;
+        }
     }
     // la schermata di riposo (e finale): il grafico del turno, oppure il provvedimento se il turno è concluso
     function mostraRiposo() {
@@ -2050,21 +2205,43 @@ import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js
         if (!codice) return;
         const numeroTurno = turnoStato?.numero;
         const mio = apriAnteprimaAssegnazione();
-        await mostraAssegnazioneArticolo({ articolo: codice }, mio);
-        if (mio !== sequenza || fase !== 'analisi') return;
-        if (numeroTurno !== turnoStato?.numero) {
+        // l'opinione di prova entra nel grafico; restituisce il suo articolo nel grafico
+        const aggiungi = () => {
+            if (mio !== sequenza || fase !== 'analisi') return null;
+            if (numeroTurno !== turnoStato?.numero) {
+                impostaFase('inizio');
+                return null;
+            }
+            opinioniProva.set(codice, (opinioniProva.get(codice) || 0) + 1);
+            segnaDiscusso(codice);
             impostaFase('inizio');
+            const totale = Array.from(opinioniProva.values()).reduce((somma, n) => somma + n, 0);
+            $('statoOpinioniProva').textContent = 'Anteprima · ' + totale + (totale === 1 ? ' opinione di prova' : ' opinioni di prova');
+            return spicchi?.voci.find((v) => v.codice === codice) || null;
+        };
+        // come per un'opinione vera, l'assegnazione gira sulla ruota vera e si allontana fino alla panoramica
+        let ruota = null;
+        if (!riduci) {
+            opinioniProva.set(codice, (opinioniProva.get(codice) || 0) + 1);
+            ruota = preparaRuota(codice, [codice], () => impostaFase('concetti'));
+            if (ruota) {
+                const totale = Array.from(opinioniProva.values()).reduce((somma, n) => somma + n, 0);
+                $('statoOpinioniProva').textContent = 'Anteprima · ' + totale + (totale === 1 ? ' opinione di prova' : ' opinioni di prova');
+            } else if (opinioniProva.get(codice) > 1) opinioniProva.set(codice, opinioniProva.get(codice) - 1);
+            else opinioniProva.delete(codice);
+        }
+        await mostraAssegnazioneArticolo({ articolo: codice }, mio, ruota);
+        if (ruota?.fine) {
+            await ruota.fine;
+            if (mio === sequenza && fase === 'concetti') chiudiConcetti();
             return;
         }
-        opinioniProva.set(codice, (opinioniProva.get(codice) || 0) + 1);
-        impostaFase('inizio');
-        const voce = spicchi.voci.find((v) => v.codice === codice);
+        if (ruota) return;
+        const voce = aggiungi();
         if (voce) {
             voce.bande.lastElementChild?.classList.add('nuova');
             ravvicinaAnteprima(voce);
         }
-        const totale = Array.from(opinioniProva.values()).reduce((somma, n) => somma + n, 0);
-        $('statoOpinioniProva').textContent = 'Anteprima · ' + totale + (totale === 1 ? ' opinione di prova' : ' opinioni di prova');
     }
     // il blocchetto di prova entra da vicino, poi la vista torna al grafico intero
     async function ravvicinaAnteprima(v) {

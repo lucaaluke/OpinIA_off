@@ -105,6 +105,19 @@ p { margin: 0; }
     color: var(--inchiostro-3);
 }
 
+/* ------------------------------------------------------------------ il tessuto */
+/* La seta dentro il cerchio (tessuto.js): copre il disco in cui sta, sopra la sua superficie e sotto i contenuti.
+   Nel tondo sta dopo .pano-sfondo, durante l'accesso dopo .accesso-superficie. Fuori dal cerchio non c'è. */
+.tessuto {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.tondo-disco > .tessuto { z-index: -1; }
+
 /* ------------------------------------------------------------------ materia */
 .materia {
     position: fixed;
@@ -1454,6 +1467,20 @@ body[data-fase="analisi"] .tondo.analisi-risultato .tondo-elabora { width: 70%; 
     height: auto;
 }
 .assegnazione-annuncio { position: absolute; clip-path: inset(50%); }
+/* La ruota dell'assegnazione (ruotaAssegnazione in materia.js): al posto della curva disegnata gira il cerchio delle voci
+   visto da vicino, nel disco dell'analisi; il contenuto dell'analisi lascia il posto alla ruota. */
+.tondo.ruota-assegnazione :is(.assegnazione-superficie, .assegnazione-curva, .articolo-curva-pallino) { display: none; }
+.tondo.ruota-assegnazione .tondo-registrazione { visibility: hidden; }
+body[data-fase="analisi"] .tondo.ruota-visibile :is(.tondo-grafico, .pano-sfondo) { visibility: visible; opacity: 1; }
+.tondo.ruota-visibile .pano-testo { opacity: 1; }
+/* la scheda dell'articolo scelto parte dove comincia la sua etichetta e la sostituisce; un alone del colore del disco
+   attorno alle lettere copre le linee e le etichette vicine, senza disegnare un riquadro */
+.articolo-curva.su-ruota {
+    transform: translate(0, -50%);
+    text-shadow: 0 0 var(--space-xs) var(--color-neutral-100), 0 0 var(--space-xs) var(--color-neutral-100), 0 0 var(--space-s) var(--color-neutral-100);
+}
+.articolo-curva.su-ruota.a-sinistra { transform: translate(-100%, -50%); text-align: right; }
+.tondo .spicchio.in-assegnazione .pano-numero { opacity: 0; }
 
 /* Grafico circolare delle opinioni per articolo e gruppo della Costituzione. */
 body[data-gruppo="inizio"] .tondo-disco:hover .tondo-aura,
@@ -1476,133 +1503,92 @@ body[data-gruppo="lettura"] .tondo-grafico { will-change: opacity; }
 .tondo.grafico-piccolo .tondo-grafico { opacity: 1; transform: scale(.5); }
 .tondo.grafico-grande .tondo-grafico { opacity: 1; transform: scale(1); }
 .tondo.grafico-via .tondo-grafico { opacity: 0; transform: scale(.92); transition: opacity .6s ease, transform .8s ease; }
-/* L'anello di opinioni (Figma "speculiamo"): misure del disco di 2919 px, nel viewBox da -100 a 100 (1 unità = 14,6 px Figma).
-   Cerchi vuoti in pervinca; ogni opinione è un cerchio a tre fasce con un filo blu, pieno per l'articolo più discusso. */
+/* Il cerchio delle voci (Figma "speculiamo", nodo 6423:231). Il viewBox usa i px del frame (disco di 813), così i token in px
+   valgono così come sono; i dati stanno in un livello scalato come nel file (disco di 960, tratti da 1).
+   Colori dai token. Opacità, spessori e tratteggio vengono dal file Figma: per questi non ci sono token. */
 .pano-cornice { pointer-events: none; }
-.pano-vuoto { fill: none; stroke: #8b89e8; stroke-opacity: .6; }
-.pano-opinione { stroke: var(--blu); stroke-opacity: .28; stroke-width: var(--tratto); transform-box: fill-box; transform-origin: center; }
-.spicchio.primo .pano-opinione, .spicchio.vince .pano-opinione { stroke-opacity: 1; stroke-width: calc(var(--tratto) * 1.5); }
+.pano-raggio { stroke: var(--color-neutral-b); stroke-opacity: .12; stroke-width: 1; }
+.pano-guida { fill: none; stroke: var(--color-neutral-b); stroke-opacity: .09; stroke-width: 1; stroke-dasharray: .5 3.43; }
+.pano-arco { fill: none; stroke: var(--color-neutral-b); stroke-opacity: .4; stroke-width: 1.2; }
+.pano-vuoto { fill: var(--color-neutral-100); stroke: var(--color-neutral-b); stroke-opacity: .4; stroke-width: 1; }
+.pano-vuoto.nascosto { display: none; }
+.pano-opinione { transform-box: fill-box; transform-origin: center; }
+.pano-lavanda { fill: var(--color-lavanda); }
+.pano-pervinca { fill: var(--color-pervinca); }
+.pano-blu { fill: var(--color-blue-500); }
 .pano-accoglienza { opacity: 0; pointer-events: none; }
+.pano-stop-chiaro { stop-color: var(--color-neutral-100); stop-opacity: .95; }
+.pano-stop-lavanda { stop-color: var(--color-lavanda); stop-opacity: .7; }
+.pano-stop-lavanda-via { stop-color: var(--color-lavanda); stop-opacity: 0; }
+/* l'alone rosa sul gruppo dell'articolo più discusso */
+.pano-stop-rosa { stop-color: var(--color-rosa); stop-opacity: .55; }
+.pano-stop-rosa-via { stop-color: var(--color-rosa); stop-opacity: 0; }
+.pano-alone-gruppo { opacity: 0; transition: opacity var(--lento) var(--curva-tondo); }
+.pano-alone-gruppo.acceso { opacity: 1; }
 /* geometricPrecision: Chrome impagina il testo SVG una volta sola e lo scala come forma. Senza, a ogni scala nuova
    rifà l'impaginazione e ridisegna ogni carattere, e lo zoom sull'opinione che entra (muoviVista) va a scatti:
    con i numeri e i titoli ruotati dell'anello l'allontanamento costava 6-11 ms a fotogramma, con picchi di 80. */
-.pano-testo { opacity: 0; transition: opacity .6s var(--curva-tondo); text-rendering: geometricPrecision; }
-.pano-numero { font-size: 2.467px; font-weight: 500; fill: rgba(17, 32, 52, .6); }
-.pano-numero.forte { font-weight: 700; fill: #112034; }
-.spicchio.primo .pano-numero, .spicchio.vince .pano-numero { font-weight: 700; fill: var(--blu); }
-.pano-gruppo { font-size: 3.115px; font-weight: 500; letter-spacing: .27em; fill: rgba(17, 32, 52, .62); dominant-baseline: central; text-anchor: middle; white-space: pre; }
-.pano-legenda { fill: var(--inchiostro); }
-.pano-legenda-piccola { font-size: 2.787px; font-weight: 400; }
-.pano-legenda-grande { font-size: 4.754px; font-weight: 300; }
-.pano-oltre { font-size: 3px; font-weight: 700; fill: var(--blu); }
+.pano-testo {
+    opacity: 0;
+    transition: opacity .6s var(--curva-tondo);
+    text-rendering: geometricPrecision;
+    font-family: var(--font-ui);
+    font-size: var(--font-size-1);
+    font-weight: var(--font-weight-medium);
+}
+/* "art. N" e i totali dei gruppi: nel file #4A5468, cioè il blu notte al 76% sul bianco del disco */
+.pano-numero, .pano-gruppo-conteggio { fill: color-mix(in srgb, var(--color-neutral-b) 76%, transparent); }
+.pano-gruppo { fill: var(--color-neutral-b); dominant-baseline: central; text-anchor: middle; white-space: pre; }
+.pano-oltre { fill: var(--color-blue-500); white-space: pre; }
 .tondo.grafico-grande .pano-testo { opacity: 1; }
-/* lo sfondo del disco: gradiente della palette, velo sfumato con la grana, luce bianca al centro (tre livelli del frame "Sfondo") */
+/* l'anello del tempo del turno: tacche chiare per il tempo che resta, piene per quello passato */
+.pano-tempo-arco { fill: none; stroke: var(--color-neutral-b); stroke-opacity: .3; stroke-width: .95; }
+.pano-tacca { stroke: var(--color-pervinca); stroke-opacity: .55; stroke-width: 1.14; }
+.pano-tacca.passata { stroke-opacity: 1; stroke-width: 2.08; }
+/* il fondo del disco */
 .pano-sfondo {
     position: absolute;
     inset: 0;
     z-index: -1;
     border-radius: 50%;
-    background:
-        url("/interfaccia/panoramica/sfondo-luce.svg") center / 100% 100% no-repeat,
-        url("/interfaccia/panoramica/sfondo-sfumato.png") center / 100% 100% no-repeat,
-        url("/interfaccia/panoramica/sfondo-gradiente.svg") center / 100% 100% no-repeat;
+    background: var(--color-neutral-100);
     opacity: 0;
     pointer-events: none;
     transition: opacity .9s var(--curva-tondo);
 }
 body[data-gruppo="inizio"] .pano-sfondo, .tondo.grafico-grande:not(.grafico-via) .pano-sfondo { opacity: 1; }
 .tondo.esito-visibile .pano-sfondo { opacity: 0; }
-/* la scheda centrale: conto alla rovescia, e sotto l'articolo più discusso in una pillola blu notte sfumata */
+/* al centro l'articolo più discusso (nodo 6423:229), nello stesso viewBox del grafico */
 .pano-centro {
     position: absolute;
     z-index: 2;
     inset: 0;
-    color: var(--inchiostro);
-    text-align: center;
     pointer-events: none;
     opacity: 0;
     transition: opacity .7s var(--curva-tondo) 1.4s;
 }
-.pano-centro p { margin: 0; }
+.pano-centro-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pano-primo {
+    font-family: var(--font-ui);
+    font-size: var(--font-size-9);
+    font-weight: var(--font-weight-light);
+    fill: var(--color-neutral-b);
+}
 .tondo.grafico-grande .pano-centro { opacity: 1; }
-/* da vicino (opinione che entra) la scheda si nasconde; torna quando la vista si è quasi allontanata */
+/* da vicino (opinione che entra) la scritta si nasconde; torna quando la vista si è quasi allontanata */
 .tondo .tondo-grafico.ravvicinata + .pano-centro, .tondo.grafico-piccolo .pano-centro, .tondo.grafico-via .pano-centro {
     opacity: 0;
     transition-duration: .25s;
     transition-delay: 0s;
 }
-.pano-tempo {
-    position: absolute;
-    top: 33.95%;
-    left: 0;
-    right: 0;
-    font-size: calc(var(--d) * .09455);
-    font-weight: 400;
-    line-height: normal;
-    white-space: nowrap;
-}
-/* caselle fisse per le cifre: lo "0" è la più larga (.58em), i due punti .17em */
+/* caselle fisse per le cifre dei conti alla rovescia: lo "0" è la più larga (.58em), i due punti .17em */
 .pano-cifra { display: inline-block; width: .58em; text-align: center; }
 .pano-due-punti { display: inline-block; width: .22em; text-align: center; }
-.pano-sotto {
-    position: absolute;
-    top: 44.23%;
-    left: 0;
-    right: 0;
-    font-size: calc(var(--d) * .01716);
-    font-weight: 300;
-    line-height: 1.1;
-}
-.pano-primo {
-    position: absolute;
-    top: 47.96%;
-    left: 0;
-    right: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-.pano-primo[hidden] { display: none; }
-.pano-etichetta { font-size: calc(var(--d) * .00967); font-weight: 300; line-height: 1.1; color: #112034; }
-.pano-pillola {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 33.3%;
-    height: 5.65%;
-    min-height: calc(var(--d) * .0565);
-    margin-top: calc(var(--d) * .0065) !important;
-    padding: 0 calc(var(--d) * .03);
-    isolation: isolate;
-    font-size: calc(var(--d) * .04452);
-    font-weight: 400;
-    line-height: 1.1;
-    color: #f6f7fb;
-    white-space: nowrap;
-}
-/* la pillola è sfumata (blur), il testo no: il fondo sta in un livello a parte */
-.pano-pillola::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    border-radius: calc(var(--d) * .0727);
-    background: var(--inchiostro);
-    box-shadow: inset calc(var(--d) * -.00436) calc(var(--d) * -.01453) calc(var(--d) * .06056) calc(var(--d) * -.0109) rgba(139, 137, 232, .62);
-    filter: blur(calc(var(--d) * .0017));
-}
-.pano-titolo {
-    max-width: 39.9%;
-    margin-top: calc(var(--d) * .0062) !important;
-    font-size: calc(var(--d) * .02875);
-    font-weight: 400;
-    line-height: 1.1;
-    color: #112034;
-    text-wrap: balance;
-}
-.pano-titolo[hidden] { display: none; }
-.pano-conteggio { margin-top: calc(var(--d) * .0089) !important; font-size: calc(var(--d) * .01855); font-weight: 400; line-height: 1.1; color: #112034; }
+/* il cerchio delle voci sta sul fondo blu notte e prende quasi tutta l'altezza: nel frame Figma resta un margine di 16 px */
+body[data-gruppo="inizio"], body:has(.tondo.grafico-grande) { background: var(--color-neutral-b); }
+body[data-gruppo="inizio"]::after, body:has(.tondo.grafico-grande)::after { display: none; }
+body[data-gruppo="inizio"] .tondo, .tondo.grafico-grande { --d: min(100dvh - 2 * var(--space-s), 100vw - 2 * var(--space-s)); }
+body[data-gruppo="inizio"] .testata { color: var(--color-neutral-100); }
 
 /* ---------------------------------------------------------------- il grafico come schermata finale e di riposo
    timer del turno al centro, tassello che entra nello spicchio, provvedimento allo scadere */
@@ -1640,7 +1626,6 @@ body[data-gruppo="inizio"] .tondo-disco::after,
 body[data-gruppo="inizio"] .tondo.esito-visibile::before { opacity: 1; }
 .tondo.esito-visibile .tondo-disco::before { opacity: 1; }
 body[data-gruppo="inizio"] .tondo.esito-visibile .tondo-grafico { opacity: 0; transform: scale(.95); }
-.pano-sotto.attivo { font-weight: 400; }
 body[data-gruppo="inizio"] .tondo.esito-visibile .pano-centro { opacity: 0; transition-delay: 0s; }
 .tondo-pausa {
     position: fixed;
@@ -1678,12 +1663,10 @@ body[data-gruppo="inizio"] .tondo.deciso ~ .tondo-pausa { opacity: 0; pointer-ev
 .tondo-grafico.anima-selezione :is(.spicchio:not(.vince), .pano-cornice) { animation: sp-attenua .95s var(--curva-esito, ease) both; }
 @keyframes sp-allarga { from { transform: scale(1); } }
 @keyframes sp-attenua { from { opacity: 1; } }
-.spicchio.vince.si-allarga .pano-opinione { animation: pano-bordo .8s var(--curva-esito, ease) both; }
-@keyframes pano-bordo { from { stroke-opacity: .28; } }
 /* l'opinione nuova (anteprima con Add opinion) si riempie dal centro del suo cerchio */
 .pano-opinione.nuova { animation: pano-entra 1.05s var(--curva-tondo) both; }
 @keyframes pano-entra { from { opacity: 0; transform: scale(.2); } 70% { opacity: 1; transform: scale(1.12); } }
-@media (prefers-reduced-motion: reduce) { .pano-opinione.nuova, .spicchio.vince.si-allarga .pano-opinione { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pano-opinione.nuova { animation: none; } }
 .tondo-decisione {
     position: absolute;
     z-index: 4;
@@ -2234,4 +2217,28 @@ body:not([data-gruppo="riposo"]) .voce { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     .tondo-decisione { transition-delay: 0s !important; }
+}
+
+/* ------------------------------------------------------------------ prova: la seta protagonista */
+/* Con data-prova="tessuto" sul body (materia.html) sopra la seta non nascono più cerchi: niente bolle dell'accesso,
+   niente anello del tempo né ombra interna nell'ascolto, niente bolla dell'analisi. Restano i testi, posati sulla
+   seta; il tempo che resta nell'ascolto si legge come numero in alto. Per tornare ai cerchi basta togliere
+   l'attributo. Stanno qui in fondo perché devono vincere sulle regole delle singole fasi. */
+body[data-prova="tessuto"] .accesso-anelli,
+body[data-prova="tessuto"] .rec-anello { display: none; }
+body[data-prova="tessuto"][data-rec] .tondo-disco { box-shadow: none; }
+body[data-prova="tessuto"][data-fase="ascolto"] .tondo-disco::after { display: none; }
+/* la bolla dell'analisi sparisce ma tiene il suo posto: da lì si misurano scritte e logo */
+body[data-prova="tessuto"][data-fase="analisi"] .elabora-anello { visibility: hidden; }
+body[data-prova="tessuto"][data-fase="ascolto"] #tondoTempo {
+    display: block;
+    top: 14%;
+    font-size: clamp(var(--font-size-3), calc(var(--d) * 24 / 838), var(--font-size-5));
+    font-weight: var(--font-weight-medium);
+    color: color-mix(in srgb, var(--color-neutral-b) 76%, transparent);
+}
+/* i testi posati sulla seta hanno lo stesso alone chiaro della scheda sulla ruota: si leggono anche sul blu */
+body[data-prova="tessuto"] :is(.accesso-indicazione, #tondoFrase),
+body[data-prova="tessuto"][data-fase="ascolto"] #tondoTempo {
+    text-shadow: 0 0 var(--space-xs) var(--color-neutral-100), 0 0 var(--space-s) var(--color-neutral-100);
 }

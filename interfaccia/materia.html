@@ -6,7 +6,8 @@
     <title>OpinIA</title>
     <link rel="stylesheet" href="/interfaccia/materia.css">
 </head>
-<body data-fase="inizio" data-gruppo="inizio" data-livello="gruppi" data-accesso="attesa">
+<body data-fase="inizio" data-gruppo="inizio" data-livello="gruppi" data-accesso="attesa" data-prova="tessuto">
+    <!-- data-prova="tessuto": la seta protagonista, senza cerchi sopra (vedi il fondo di materia.css); toglierlo per tornare ai cerchi -->
     <canvas class="materia" id="materia" aria-hidden="true"></canvas>
     <div class="etichette" id="etichette" aria-hidden="true">
         <div class="cavita" id="cavita"><p class="micro" id="cavitaEtichetta">POSSIBILE PROVVEDIMENTO:</p><p class="cavita-testo" id="cavitaTesto"></p></div>
@@ -84,6 +85,9 @@
     <section class="tondo" id="tondo" aria-live="polite" inert>
         <div class="tondo-disco" id="tondoDisco">
             <div class="pano-sfondo" aria-hidden="true"></div>
+            <!-- il tessuto (tessuto.js): la seta dentro il cerchio, subito sopra la superficie; durante l'accesso passa
+                 nel disco dell'accesso. Finché non disegna è trasparente -->
+            <canvas class="tessuto" id="tessuto" aria-hidden="true"></canvas>
             <img class="tondo-aura a1" src="/interfaccia/tondo/aura1.svg" alt="">
             <img class="tondo-aura a2" src="/interfaccia/tondo/aura2.svg" alt="">
             <img class="tondo-anello" id="tondoAnello" src="/interfaccia/tondo/anello.svg" alt="">
@@ -118,19 +122,15 @@
             </svg>
             <div class="tondo-grafico" id="tondoGrafico" aria-hidden="true">
                 <div class="tondo-vista" id="tondoVista">
-                    <svg id="tondoSpicchi" viewBox="-100 -100 200 200"></svg>
+                    <!-- il cerchio delle voci (Figma "speculiamo", nodo 6423:231): viewBox nei px del frame, disco di 813 -->
+                    <svg id="tondoSpicchi" viewBox="-406.5 -406.5 813 813"></svg>
                 </div>
             </div>
-            <!-- panoramica del turno: conto alla rovescia e articolo più discusso, al centro dell'anello di opinioni -->
+            <!-- panoramica del turno: al centro del cerchio delle voci l'articolo più discusso (nodo 6423:229), nello stesso viewBox -->
             <div class="pano-centro" id="panoCentro">
-                <p class="pano-tempo" id="panoTempo" aria-hidden="true">15:00:00</p>
-                <p class="pano-sotto" id="panoSotto">AL PROVVEDIMENTO</p>
-                <div class="pano-primo" id="panoPrimo" hidden>
-                    <p class="pano-etichetta" id="panoEtichetta">ARTICOLO PIÙ DISCUSSO</p>
-                    <p class="pano-pillola"><span id="panoArticolo"></span></p>
-                    <p class="pano-titolo" id="panoTitolo"></p>
-                    <p class="pano-conteggio" id="panoConteggio"></p>
-                </div>
+                <svg class="pano-centro-svg" viewBox="-406.5 -406.5 813 813">
+                    <text class="pano-primo" id="panoPrimo" text-anchor="middle" dominant-baseline="central"></text>
+                </svg>
             </div>
             <div class="tondo-articoli" id="tondoArticoli"></div>
             <div class="tondo-decisione" id="tondoDecisione">
