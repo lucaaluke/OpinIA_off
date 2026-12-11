@@ -161,6 +161,9 @@ const CASI = {
     'p7-distruggi':        { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ f: 60 }, { distruggi: true }, { f: 30 }, { conta: 'disegni' }, { doppio: false, ricrea: { fase: 'invito' } }, { f: 60 }, { conta: 'disegni' }] },
     'p8-doppio':           { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ doppio: true }, { f: 60 }] },
     // proprietà non valide: errore e nessun cambiamento, nemmeno parziale (= m0)
+    // avviso in locale per le fasi sconosciute (dal passo 5): uno per valore; panoramica, dettaglio ed esito no
+    'w1-fasi-sconosciute': { stato: { fase: 'inizio' }, azioni: [{ f: 10 }, { s: { fase: 'nuova' } }, { s: { fase: 'panoramica' } }, { s: { fase: 'nuova' } },
+        { s: { fase: 'esito' } }, { s: { fase: 'dettaglio' } }, { s: { fase: 'altra' } }, { s: { fase: 'nuova' } }, { f: 10 }] },
     'p9-errori':           { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ f: 150 }, { imposta: { fase: 'pippo' } }, { imposta: { livello: 2 } }, { imposta: { pieno: 'sì' } }, { imposta: { colore: 1 } }, { imposta: { materiale: { grana: -1 } } }, { imposta: { fase: 'voce', livello: 'forte' } }, { f: 150 }] }
 };
 // i materiali di prova: uno diverso in tutto tranne la velocità, uno non valido, i preset esportati e riletti dal JSON

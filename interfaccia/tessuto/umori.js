@@ -40,6 +40,9 @@ export function avvicinaUmore(stato, bersaglio, dt) {
     return arrivato;
 }
 
+// le fasi che vanno di proposito sull'umore "altro": le viste di consultazione
+const FASI_ALTRO = ['panoramica', 'dettaglio', 'esito'];
+
 // l'umore di un momento di OpinIA: accesso e fase sono data-accesso e data-fase del body,
 // ruota è la classe ruota-visibile del tondo (l'assegnazione sulla ruota)
 export function umorePer({ accesso, fase, ruota }) {
@@ -50,6 +53,19 @@ export function umorePer({ accesso, fase, ruota }) {
         case 'trascrizione': case 'conferma': case 'avviso': return 'sospeso';
         case 'analisi': return ruota ? 'giro' : 'lettura';
         case 'concetti': case 'inizio': return 'coro';
-        default: return 'altro';
+        default:
+            if (!FASI_ALTRO.includes(fase)) segnala(fase);
+            return 'altro';
     }
+}
+
+// Una fase che il tessuto non conosce va su "altro", come sempre; in locale (localhost, 127.0.0.1) lo dice una volta
+// sola per ogni valore, così una fase nuova di materia.js non resta senza umore senza che nessuno se ne accorga.
+const inLocale = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
+const segnalate = new Set();
+function segnala(fase) {
+    if (!inLocale || segnalate.has(fase)) return;
+    segnalate.add(fase);
+    console.warn(`Tessuto: fase sconosciuta ${fase === undefined ? '(data-fase assente)' : JSON.stringify(fase)}, uso l'umore "altro". `
+        + 'Se è una fase nuova, aggiungila in umorePer (interfaccia/tessuto/umori.js).');
 }

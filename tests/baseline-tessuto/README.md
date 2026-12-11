@@ -97,6 +97,7 @@ Questi casi non hanno un'immagine di riferimento in `deterministico/`: si confro
 | p6-risoluzione | `risoluzioneMax` 65 536, poi `null` | 256×256, poi 512×512 con un disegno immediato |
 | p7-distruggi | `distruggi()`, poi un tessuto nuovo sulla stessa tela | tela trasparente e nessun disegno; poi 1 contesto, 2 programmi |
 | p8-doppio | un secondo tessuto sulla stessa tela | errore con la spiegazione |
+| w1-fasi-sconosciute | fasi `nuova`, `panoramica`, `nuova`, `esito`, `dettaglio`, `altra`, `nuova` (servito da 127.0.0.1) | due avvisi in console, uno per `nuova` e uno per `altra` |
 | p9-errori | sei `imposta()` non valide, una con una proprietà valida e una no | errori; nessun cambiamento, stessa impronta di 04-pronto |
 
 Dal passo 4 `flusso.mjs` controlla anche, a ogni cattura dell'app vera, che la tela sia lo stesso nodo e conta contesti WebGL e programmi creati sulla tela del tessuto. Con `RIDUCI=1` il browser chiede movimento ridotto.
