@@ -12,7 +12,14 @@ export function avviaTessuto(tela, tondo, accesso, riduci) {
     if (!tela) return;
     const corpo = document.body;
     const umore = () => umorePer({ accesso: corpo.dataset.accesso, fase: corpo.dataset.fase, ruota: tondo.classList.contains('ruota-visibile') });
-    const tessuto = creaTessuto(tela, { materiale: MATERIALE, fase: umore(), ridotto: riduci });
+    let tessuto;
+    try {
+        tessuto = creaTessuto(tela, { materiale: MATERIALE, fase: umore(), ridotto: riduci });
+    } catch (e) {
+        // un materiale sbagliato non deve fermare l'avvio dell'app: si usa la seta e si dice cosa correggere
+        console.error(`Tessuto: il materiale "${MATERIALE}" non si può usare, uso la seta.`, e);
+        tessuto = creaTessuto(tela, { fase: umore(), ridotto: riduci });
+    }
     if (!tessuto.attivo) return;   // senza WebGL la tela resta trasparente e il disco è quello di sempre
 
     // l'umore segue le fasi, e la tela il disco visibile: si leggono solo attributi e classi, senza ricalcolare gli stili
