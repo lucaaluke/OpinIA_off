@@ -74,6 +74,21 @@ Le transizioni passano 2 s nello stato di partenza e poi 0,8 s dopo il cambio, c
 
 **Assegnazione:** il tessuto la riconosce da `data-fase="analisi"` più la classe `ruota-visibile` su `#tondo`, e la mostra con l'umore `giro`. Il flusso reale lo conferma (cattura 9 qui sotto). Quando la ruota si allontana l'app passa a `concetti` e il tessuto va in `coro`, anche se `ruota-visibile` resta.
 
+### Casi aggiunti dopo la baseline
+
+Questi casi non hanno un'immagine di riferimento in `deterministico/`: si confrontano tra loro e con 04-pronto.
+
+| Caso | Cosa verifica | Atteso |
+|---|---|---|
+| m0-diretto | `creaTessuto` usato senza l'adattatore (umore `invito`) | stessa impronta di 04-pronto |
+| m1-va-e-torna | materiale cambiato per un fotogramma, poi di nuovo `seta` | stessa impronta di m0; 1 programma, 2 compilazioni |
+| m2-modificato | un materiale diverso in tutto tranne la velocità | impronta diversa; 1 programma |
+| m3-ridotto | movimento ridotto, tessuto fermo, poi cambio di materiale | un solo disegno in più, poi di nuovo fermo |
+| m4-invalido | un preset con un valore fuori intervallo e un campo sconosciuto | errore con la spiegazione; stessa impronta di m0 |
+| m5-oggetto, m6-json | lo stesso materiale di m2, passato all'avvio come oggetto o come preset esportato e riletto dal JSON | stessa impronta di m2 (il materiale non tocca il tempo) |
+| m7-seta-json | la seta esportata e riletta dal JSON | stessa impronta di 04-pronto |
+| g3-gpu-voce-uniform | tempo GPU con gli uniform al posto dei numeri della seta | come g1 |
+
 ## 2. Confronto visivo
 
 `strumenti/flusso.mjs` con `FOTO=1` percorre l'app vera, con viewport di 1206×844 a DPR 1:

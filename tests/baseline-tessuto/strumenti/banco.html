@@ -129,8 +129,27 @@ const CASI = {
     'd2-tetto':            { lato: 1600, senzaImmagine: true, stato: { fase: 'ascolto', rec: true }, azioni: [{ f: 120, voce }] },
     // tempo GPU (non è un confronto di pixel): seta piena (voce) e seta sul bordo (coro) a 2,4 Mpx
     'g1-gpu-voce':         { lato: 1600, gpu: true, stato: { fase: 'ascolto', rec: true, livello: .5 }, azioni: [{ f: 60 }] },
-    'g2-gpu-coro':         { lato: 1600, gpu: true, stato: { fase: 'inizio' }, azioni: [{ f: 60 }] }
+    'g2-gpu-coro':         { lato: 1600, gpu: true, stato: { fase: 'inizio' }, azioni: [{ f: 60 }] },
+    // materiale (dal passo 3): creaTessuto usato direttamente, senza l'adattatore; m0 deve coincidere con 04-pronto
+    'm0-diretto':          { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
+    'm1-va-e-torna':       { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ f: 150 }, { materiale: 'MOD' }, { f: 1 }, { materiale: 'seta' }, { f: 149 }] },
+    'm2-modificato':       { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ f: 150 }, { materiale: 'MOD' }, { f: 150 }] },
+    'm3-ridotto':          { diretto: 'invito', riduci: true, stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }, { conta: 'disegni' }, { materiale: 'MOD' }, { f: 2 }, { conta: 'disegni' }, { f: 30 }, { conta: 'disegni' }] },
+    'm4-invalido':         { diretto: 'invito', stato: { fase: 'pronto' }, azioni: [{ f: 150 }, { materiale: 'INVALIDO' }, { f: 150 }] },
+    'm5-oggetto':          { diretto: 'invito', materiale: 'MOD', stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
+    'm6-json':             { diretto: 'invito', materiale: 'MOD_JSON', stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
+    'm7-seta-json':        { diretto: 'invito', materiale: 'SETA_JSON', stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
+    'g3-gpu-voce-uniform': { lato: 1600, gpu: true, diretto: 'voce', materiale: 'QUASI_SETA', stato: { fase: 'ascolto', rec: true, livello: .5 }, azioni: [{ f: 60 }] }
 };
+// i materiali di prova: uno diverso in tutto tranne la velocità, uno non valido, i preset esportati e riletti dal JSON
+const MOD = { frequenza: 8.5, inclinazione: 50, ampiezza: 1.3, direzioneLuce: 100, altezzaLuce: 50, larghezzaRaso: 2, larghezzaLucido: .5,
+    grana: .08, orloDentro: .3, orloFuori: .15, ventoLargo: .3, ventoMedio: .1, ventoFine: .08, torsione: 2, cupola: 1.5, increspature: 2 };
+async function materialeDiProva(nome) {
+    const { esporta } = await import('/interfaccia/tessuto/materiali.js');
+    return { MOD, seta: 'seta', INVALIDO: { versione: 1, parametri: { frequenza: 99, colore: 'rosso' } },
+        MOD_JSON: JSON.parse(JSON.stringify(esporta(MOD, 'prova'))), SETA_JSON: JSON.parse(JSON.stringify(esporta('seta'))),
+        QUASI_SETA: { frequenza: 6.0001 } }[nome];
+}
 
 async function tempoGpu(gl, w, h) {
     // ogni giro aspetta la fine del disegno con un readPixels di 1 pixel (i chip Apple altrimenti scartano i disegni coperti)
@@ -186,10 +205,16 @@ async function esegui() {
     const lato = caso.lato || 512;
     document.documentElement.style.setProperty('--lato', lato + 'px');
     imposta(caso.stato);
-    const { avviaTessuto } = await import('/interfaccia/tessuto.js');
     const vero = Object.getPrototypeOf(performance).now.bind(performance);
     performance.__vero = vero;
-    avviaTessuto(tela, tondo, document.getElementById('bancoAccesso'), !!caso.riduci);
+    let istanza = null;
+    if (caso.diretto) {
+        const { creaTessuto } = await import('/interfaccia/tessuto/Tessuto.js');
+        istanza = creaTessuto(tela, { fase: caso.diretto, ridotto: !!caso.riduci, ...(caso.materiale ? { materiale: await materialeDiProva(caso.materiale) } : {}) });
+    } else {
+        const { avviaTessuto } = await import('/interfaccia/tessuto.js');
+        avviaTessuto(tela, tondo, document.getElementById('bancoAccesso'), !!caso.riduci);
+    }
     await finche(() => __banco.conta.disegni > 0);   // il primo disegno è quello del ResizeObserver, alla misura del disco
     const gl = tela.getContext('webgl'), perdita = gl.getExtension('WEBGL_lose_context');
     const note = {};
@@ -198,6 +223,11 @@ async function esegui() {
         if (a.f) avanza(a.f, a.voce);
         if (a.s) { imposta(a.s); await compito(); }
         if (a.conta) { (note[a.conta] ||= []).push(__banco.conta.disegni); }
+        if (a.materiale) {
+            try { istanza.imposta({ materiale: await materialeDiProva(a.materiale) }); (note.materiale ||= []).push(a.materiale + ': applicato'); }
+            catch (e) { (note.materiale ||= []).push(a.materiale + ': ' + e.message); }
+            await compito();
+        }
         if (a.perdi) {
             const perso = new Promise((r) => tela.addEventListener('webglcontextlost', () => setTimeout(r, 0), { once: true }));
             perdita.loseContext();

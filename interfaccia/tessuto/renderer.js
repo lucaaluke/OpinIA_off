@@ -12,14 +12,22 @@ function compila(gl, tipo, sorgente) {
 }
 
 // Il programma WebGL del tessuto su una tela che non si ricrea mai: un solo triangolo che la copre.
-// costanti: gli uniform fissi (colori dei token, grana), reimpostati anche dopo un ripristino del contesto.
+// costanti: gli uniform che non cambiano a ogni fotogramma (colori dei token, coefficienti del materiale): si
+// cambiano con aggiorna(), senza ricompilare, e si reimpostano da soli dopo un ripristino del contesto.
 // alRidimensiona: chiamato quando la misura cambia, per ridisegnare subito; alRipristino: quando il contesto torna.
 // Restituisce null senza WebGL o se gli shader non si compilano: la tela resta trasparente.
-export function creaRenderer(tela, { costanti, pixelMax = PIXEL_MAX, alRidimensiona, alRipristino }) {
+export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, alRidimensiona, alRipristino }) {
     const gl = tela?.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
     if (!gl) return null;   // senza WebGL la tela resta trasparente e il disco è quello di sempre
 
+    const costanti = { ...iniziali };
     let u = null;
+    // un numero è un float, un array di 2 o 3 numeri un vec2 o un vec3
+    function uniforme(nome, valore) {
+        if (!Array.isArray(valore)) gl.uniform1f(u[nome], valore);
+        else if (valore.length === 3) gl.uniform3fv(u[nome], valore);
+        else gl.uniform2fv(u[nome], valore);
+    }
     function prepara() {
         try {
             const p = gl.createProgram();
@@ -37,10 +45,7 @@ export function creaRenderer(tela, { costanti, pixelMax = PIXEL_MAX, alRidimensi
             u = {};
             const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
             for (let i = 0; i < n; i++) { const nome = gl.getActiveUniform(p, i).name; u[nome] = gl.getUniformLocation(p, nome); }
-            for (const [nome, valore] of Object.entries(costanti)) {
-                if (Array.isArray(valore)) gl.uniform3fv(u[nome], valore);
-                else gl.uniform1f(u[nome], valore);
-            }
+            for (const [nome, valore] of Object.entries(costanti)) uniforme(nome, valore);
             return true;
         } catch (e) {
             console.error('Tessuto: shader non compilati', e);
@@ -75,5 +80,11 @@ export function creaRenderer(tela, { costanti, pixelMax = PIXEL_MAX, alRidimensi
     tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); pronto = false; });
     tela.addEventListener('webglcontextrestored', () => { pronto = prepara(); alRipristino(); });
 
-    return { get pronto() { return pronto; }, disegna };
+    // cambia alcune costanti: subito sul programma (se il contesto c'è) e per i ripristini futuri
+    function aggiorna(nuove) {
+        Object.assign(costanti, nuove);
+        if (pronto) for (const [nome, valore] of Object.entries(nuove)) uniforme(nome, valore);
+    }
+
+    return { get pronto() { return pronto; }, disegna, aggiorna };
 }
