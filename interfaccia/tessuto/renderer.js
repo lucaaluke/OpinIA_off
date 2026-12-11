@@ -1,0 +1,79 @@
+import { VERTICE } from './shader/vertice.js';
+import { FRAMMENTO } from './shader/frammento.js';
+
+export const PIXEL_MAX = 2.4e6;                // oltre, il tessuto si disegna più piccolo: è morbido e non si nota
+
+function compila(gl, tipo, sorgente) {
+    const s = gl.createShader(tipo);
+    gl.shaderSource(s, sorgente);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+}
+
+// Il programma WebGL del tessuto su una tela che non si ricrea mai: un solo triangolo che la copre.
+// costanti: gli uniform fissi (colori dei token, grana), reimpostati anche dopo un ripristino del contesto.
+// alRidimensiona: chiamato quando la misura cambia, per ridisegnare subito; alRipristino: quando il contesto torna.
+// Restituisce null senza WebGL o se gli shader non si compilano: la tela resta trasparente.
+export function creaRenderer(tela, { costanti, pixelMax = PIXEL_MAX, alRidimensiona, alRipristino }) {
+    const gl = tela?.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+    if (!gl) return null;   // senza WebGL la tela resta trasparente e il disco è quello di sempre
+
+    let u = null;
+    function prepara() {
+        try {
+            const p = gl.createProgram();
+            gl.attachShader(p, compila(gl, gl.VERTEX_SHADER, VERTICE));
+            gl.attachShader(p, compila(gl, gl.FRAGMENT_SHADER, FRAMMENTO));
+            gl.linkProgram(p);
+            if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+            gl.useProgram(p);
+            // un solo triangolo che copre la tela
+            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+            const a = gl.getAttribLocation(p, 'aPunto');
+            gl.enableVertexAttribArray(a);
+            gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+            u = {};
+            const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+            for (let i = 0; i < n; i++) { const nome = gl.getActiveUniform(p, i).name; u[nome] = gl.getUniformLocation(p, nome); }
+            for (const [nome, valore] of Object.entries(costanti)) {
+                if (Array.isArray(valore)) gl.uniform3fv(u[nome], valore);
+                else gl.uniform1f(u[nome], valore);
+            }
+            return true;
+        } catch (e) {
+            console.error('Tessuto: shader non compilati', e);
+            return false;
+        }
+    }
+    let pronto = prepara();
+    if (!pronto) return null;
+
+    // valori: { uNome: numero } per gli uniform che cambiano a ogni fotogramma
+    function disegna(valori) {
+        gl.uniform2f(u.uRis, tela.width, tela.height);
+        for (const nome in valori) gl.uniform1f(u[nome], valori[nome]);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // la tela segue la misura del disco in cui sta (le scale animate non contano: non cambiano la misura)
+    function adatta(w, h) {
+        if (w < 1 || h < 1) return;   // disco non visibile: si tiene la misura di prima
+        const dpr = window.devicePixelRatio || 1;
+        const scala = Math.min(dpr, Math.sqrt(pixelMax / Math.max(1, w * h)));
+        const W = Math.max(1, Math.round(w * scala)), H = Math.max(1, Math.round(h * scala));
+        if (tela.width === W && tela.height === H) return;
+        tela.width = W;
+        tela.height = H;
+        gl.viewport(0, 0, W, H);
+        if (pronto) alRidimensiona();   // subito: una tela ridimensionata è vuota
+    }
+    new ResizeObserver(([misura]) => adatta(misura.contentRect.width, misura.contentRect.height)).observe(tela);
+
+    // se la scheda grafica perde il contesto la tela si svuota (resta il disco di sempre) e la seta torna appena può
+    tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); pronto = false; });
+    tela.addEventListener('webglcontextrestored', () => { pronto = prepara(); alRipristino(); });
+
+    return { get pronto() { return pronto; }, disegna };
+}
