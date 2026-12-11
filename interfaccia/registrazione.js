@@ -11,8 +11,8 @@ function dissolvenzaRegistrazione(elemento) {
 
 function puntoAnello(gradi) {
     const angolo = gradi * Math.PI / 180;
-    // Il poligono deve passare all'esterno del disco, anche tra due vertici consecutivi.
-    return `${(50 + 75 * Math.sin(angolo)).toFixed(2)}% ${(50 - 75 * Math.cos(angolo)).toFixed(2)}%`;
+    // Il ritaglio avanza in senso antiorario, partendo dalla sommità del disco.
+    return `${(50 - 75 * Math.sin(angolo)).toFixed(2)}% ${(50 - 75 * Math.cos(angolo)).toFixed(2)}%`;
 }
 
 export function creaIndicatoreRegistrazione(anello) {
@@ -37,10 +37,22 @@ export function creaIndicatoreRegistrazione(anello) {
 export function animaRegistrazione(contenitore, fase, riduci) {
     return gsap.context(() => {
         if (riduci) return;
-        const bersaglio = fase === 'pronto' ? contenitore.querySelector('#recTempoResiduo') : null;
-        const conferma = fase === 'conferma' ? contenitore.querySelectorAll('.rec-grazie, .azioni') : [];
-        if (bersaglio) gsap.from(bersaglio, { opacity: 0, ...dissolvenzaRegistrazione(contenitore) });
-        if (conferma.length) gsap.from(conferma, { opacity: 0, ...dissolvenzaRegistrazione(contenitore), stagger: .08 });
+        if (fase === 'pronto') {
+            const timer = contenitore.querySelector('#recTempoResiduo');
+            const cerchio = contenitore.querySelector('#recAnello circle');
+            const dissolvenza = dissolvenzaRegistrazione(contenitore);
+            const timeline = gsap.timeline({ defaults: dissolvenza });
+            timeline.from(timer, { opacity: 0 }, 0);
+            // Un quarto di giro porta l’inizio della traccia dalla destra alla sommità del cerchio.
+            timeline.fromTo(cerchio, { strokeDasharray: '0, 100', strokeDashoffset: 25 }, {
+                strokeDasharray: '100, 0',
+                duration: dissolvenza.duration * 4,
+                clearProps: 'strokeDasharray,strokeDashoffset',
+            }, 0);
+        } else if (fase === 'conferma') {
+            const conferma = contenitore.querySelectorAll('.rec-grazie, .azioni');
+            gsap.from(conferma, { opacity: 0, ...dissolvenzaRegistrazione(contenitore), stagger: .08 });
+        }
     }, contenitore);
 }
 

@@ -91,12 +91,15 @@
                 <p class="tondo-tempo" id="tondoTempo">1:00</p>
                 <p id="recTempoResiduo" aria-hidden="true">1:00:00</p>
                 <p class="tondo-stato" id="tondoStato"></p>
-                <p class="tondo-frase" id="tondoFrase"></p>
-                <p class="tondo-elabora" id="tondoElabora" role="status"></p>
                 <p class="rec-grazie">Grazie del contributo.</p>
-                <button class="rec-comando" id="btnRec" type="button">Play</button>
+                <p class="tondo-frase" id="tondoFrase"></p>
+                <div class="tondo-elaborazione">
+                    <span class="elabora-anello" id="elaboraAnello" aria-hidden="true"></span>
+                    <p class="tondo-elabora" id="tondoElabora" role="status" aria-atomic="false"></p>
+                </div>
+                <button class="rec-comando" id="btnRec" type="button">Tieni premuto per registrare</button>
                 <div class="azioni" id="azioni">
-                    <button class="azione primaria" id="btnConferma" type="button">Conferma e vai all’elaborazione</button>
+                    <button class="azione primaria" id="btnConferma" type="button">Conferma</button>
                     <button class="azione" id="btnRiregistra" type="button">Riprova</button>
                     <button class="azione primaria" id="btnRiprova" type="button">RIPROVA</button>
                     <button class="azione primaria" id="btnContinua" type="button" hidden>VEDI IL GRAFICO</button>
@@ -111,7 +114,7 @@
                         <stop class="accesso-stop-rosa" offset="1"/>
                     </linearGradient>
                 </defs>
-                <circle cx="419" cy="419" r="407" stroke-width="24"/>
+                <circle cx="419" cy="419" r="407" stroke-width="24" pathLength="100"/>
             </svg>
             <div class="tondo-grafico" id="tondoGrafico" aria-hidden="true">
                 <div class="tondo-vista" id="tondoVista">
@@ -138,13 +141,18 @@
                         <button class="dec-pulsante" id="btnVediProvvedimento" type="button" hidden>Vedi provvedimento</button>
                         <button class="dec-pulsante" id="btnRiprovaProvvedimento" type="button" hidden>Riprova</button>
                     </div>
+                    <div class="dec-citazioni" aria-hidden="true"><div id="decVociFluttuanti"></div></div>
                     <section class="dec-voci" id="decVoci" aria-labelledby="decVociTitolo" hidden>
                         <h2 id="decVociTitolo">Opinioni del turno</h2>
                         <p id="decVociStato" role="status"></p>
                         <ul class="dec-opinioni" id="decOpinioni" aria-labelledby="decVociTitolo" tabindex="0" hidden></ul>
                     </section>
                 </div>
-                <div class="dec-voci-fluttuanti" id="decVociFluttuanti" aria-hidden="true"></div>
+                <div class="dec-presentazione" id="decPresentazione" hidden inert>
+                    <p class="dec-intervento" id="decInterventoPresentazione"></p>
+                    <h2 class="dec-titolo" id="decTitoloPresentazione"></h2>
+                    <img class="dec-logo" src="/interfaccia/provvedimento/logo.svg" width="76" height="80" alt="">
+                </div>
                 <div class="dec-risultato" id="decRisultato" hidden>
                     <button class="dec-pulsante" id="btnOpinioniTurno" type="button">Torna alle opinioni</button>
                     <div class="dec-risultato-testo" id="decRisultatoTesto" tabindex="0" aria-label="Provvedimento">
@@ -156,6 +164,27 @@
                     </div>
                 </div>
             </div>
+        </div>
+        <div class="assegnazione-articolo" id="assegnazioneArticolo" hidden>
+            <img class="assegnazione-superficie" src="/interfaccia/articoli/superficie.svg" width="838" height="838" alt="">
+            <img class="assegnazione-curva" src="/interfaccia/articoli/curva.svg" width="645" height="645" alt="">
+            <div class="assegnazione-voci" aria-hidden="true"></div>
+            <svg class="assegnazione-logo" width="166" height="176" viewBox="0 0 166 176" aria-hidden="true">
+                <defs>
+                    <linearGradient id="assegnazioneGradiente" x1="-92" x2="166" gradientUnits="userSpaceOnUse">
+                        <stop class="accesso-stop-blu" offset="0"/>
+                        <stop class="accesso-stop-pervinca" offset=".5"/>
+                        <stop class="accesso-stop-lavanda" offset=".75"/>
+                        <stop class="accesso-stop-rosa" offset="1"/>
+                    </linearGradient>
+                </defs>
+                <g fill="url(#assegnazioneGradiente)">
+                    <path d="M83 0 A83 88 0 0 1 83 176 L83 170 A77 82 0 0 0 83 6Z"/>
+                    <path d="M83 0 A83 88 0 0 0 83 176 L83 170 A77 82 0 0 1 83 6Z"/>
+                    <path/>
+                </g>
+            </svg>
+            <p class="assegnazione-annuncio" role="status"></p>
         </div>
     </section>
 

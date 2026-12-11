@@ -192,11 +192,13 @@ def avanzamento_richiesta():
         voce.update(finito=True, aggiornato=time.time())
         _avanzamento_corrente.reset(segnaposto)
 
-def segna_passo(nome):
+def segna_passo(nome, *, concetti=None):
     """Per le funzioni di analisi: fuori da una richiesta con avanzamento (valuta.py, SIMULA) non fa nulla."""
     voce = _avanzamento_corrente.get()
     if voce is not None:
         voce.update(passo=nome, aggiornato=time.time())
+        if concetti is not None:
+            voce["concetti"] = concetti
 
 def segna_tappa(testo, nota="", tipo=""):
     """Un risultato dell'analisi da mostrare durante l'attesa (tipo "scelta": l'articolo scelto, che resta in evidenza).
@@ -1144,7 +1146,7 @@ def analizza_testo(testo_grezzo):
     if not concetti:
         print("Opinione non archiviata: nessun concetto riconosciuto")
         raise OpinioneNonCompresa()
-    segna_passo("articolo")
+    segna_passo("articolo", concetti=concetti)
     alternativa = None
     per_materia = {}
     for i, materia in enumerate(materie):
@@ -1698,7 +1700,8 @@ def get_avanzamento(chiave):
         voce = _avanzamenti.get(chiave)
     if voce is None:
         return risposta_errore("Nessun lavoro in corso con questa chiave.", 404)
-    risposta = jsonify({"passo": voce["passo"], "finito": voce["finito"], "tappe": voce["tappe"]})
+    risposta = jsonify({"passo": voce["passo"], "finito": voce["finito"], "tappe": voce["tappe"],
+                        "concetti": voce.get("concetti", [])})
     risposta.headers["Cache-Control"] = "no-store"
     return risposta
 
