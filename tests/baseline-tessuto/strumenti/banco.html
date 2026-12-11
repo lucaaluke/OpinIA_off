@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Banco deterministico del tessuto</title>
+<!-- Solo per i token (:root): il banco legge i colori come l'app. -->
+<link rel="stylesheet" href="/interfaccia/materia.css">
+<style>
+    /* Due dischi della stessa misura nello stesso punto: l'accesso e il tondo. Conta solo la misura della tela. */
+    html, body { margin: 0; overflow: hidden; }
+    .banco-disco { position: fixed; top: 0; left: 0; width: var(--lato, 512px); height: var(--lato, 512px); }
+    .banco-disco > div { display: none; }
+</style>
+<script>
+    // Orologio virtuale: requestAnimationFrame e performance.now li pilota il banco, a passi fissi.
+    // Contatori: contesti WebGL, programmi, compilazioni e disegni, letti senza toccare il sorgente del tessuto.
+    (() => {
+        const orologio = { ora: 1000, coda: [] };
+        window.requestAnimationFrame = (f) => { orologio.coda.push(f); return orologio.coda.length; };
+        window.cancelAnimationFrame = () => {};
+        performance.now = () => orologio.ora;
+        const conta = { contesti: 0, programmi: 0, compilazioni: 0, disegni: 0 };
+        const visti = new WeakSet();
+        const prendi = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (tipo, opzioni) {
+            const c = prendi.call(this, tipo, opzioni);
+            if (c && /webgl/.test(tipo) && !visti.has(c)) { visti.add(c); conta.contesti++; }
+            return c;
+        };
+        const proto = WebGLRenderingContext.prototype;
+        let dopoDisegno = null;
+        for (const [nome, chiave] of [['createProgram', 'programmi'], ['compileShader', 'compilazioni'], ['drawArrays', 'disegni']]) {
+            const originale = proto[nome];
+            proto[nome] = function (...a) {
+                conta[chiave]++;
+                const r = originale.apply(this, a);
+                if (nome === 'drawArrays' && dopoDisegno) { const f = dopoDisegno; dopoDisegno = null; f(this); }
+                return r;
+            };
+        }
+        window.__banco = {
+            orologio, conta,
+            passo(n = 1, dt = 1000 / 60, primaDi = null) {
+                for (let i = 0; i < n; i++) {
+                    if (primaDi) primaDi(i);
+                    orologio.ora += dt;
+                    const coda = orologio.coda;
+                    orologio.coda = [];
+                    for (const f of coda) f(orologio.ora);
+                }
+            },
+            alProssimoDisegno: (f) => { dopoDisegno = f; }
+        };
+    })();
+</script>
+</head>
+<body>
+<div class="banco-disco" id="bancoAccesso"><div class="accesso-superficie"></div></div>
+<div class="banco-disco" id="bancoTondo"><div class="pano-sfondo"></div><canvas class="tessuto" id="tessuto" aria-hidden="true"></canvas></div>
+<script type="module">
+// Ogni caso parte da una pagina nuova, con lo stato iniziale già sul body prima che il tessuto si avvii (come l'app),
+// poi avanza a passi di 1/60 s. La cattura legge i pixel della tela subito dopo l'ultimo disegno, nello stesso compito.
+const DT = 1000 / 60, RIPOSO = 300;   // 300 fotogrammi = 5 s: la seta è comparsa del tutto (presenza agganciata a 1)
+const parametri = new URLSearchParams(location.search);
+const nome = parametri.get('caso');
+const b = document.body, tela = document.getElementById('tessuto'), tondo = document.getElementById('bancoTondo');
+
+// la voce di prova: un volume che ondeggia, con una sillaba ogni 19 fotogrammi
+const voce = (i) => Math.min(1, Math.max(0, .22 + .18 * Math.sin(i * .23) + .1 * Math.sin(i * .071 + 1) + (i % 19 < 3 ? .32 : 0)));
+
+function imposta(s) {
+    if ('accesso' in s) { if (s.accesso) b.dataset.accesso = s.accesso; else delete b.dataset.accesso; }
+    if ('fase' in s) b.dataset.fase = s.fase;
+    if ('rec' in s) { if (s.rec) b.setAttribute('data-rec', ''); else b.removeAttribute('data-rec'); }
+    if ('ruota' in s) tondo.classList.toggle('ruota-visibile', !!s.ruota);
+    if ('livello' in s) { ultimoLivello = s.livello; b.style.setProperty('--livello', s.livello.toFixed(3)); }
+}
+const compito = () => new Promise((r) => setTimeout(r, 0));   // lascia passare MutationObserver ed eventi, l'orologio resta fermo
+async function finche(condizione, ms = 3000) {
+    const t0 = Date.now();
+    while (!condizione()) { if (Date.now() - t0 > ms) throw new Error('attesa scaduta'); await new Promise((r) => setTimeout(r, 16)); }
+}
+let fotogrammi = 0, ultimoLivello = 0;
+function avanza(n, livello = null) {
+    __banco.passo(n, DT, livello && ((i) => imposta({ livello: livello(fotogrammi + i) })));
+    fotogrammi += n;
+}
+function leggi(gl) {
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const righe = new Uint8Array(px.length);   // dall'alto in basso, come un'immagine
+    for (let y = 0; y < h; y++) righe.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    return { w, h, px: righe };
+}
+
+// stato: quello di partenza; azioni: in ordine. { f: n, voce } avanza; { s: {...} } cambia lo stato; altre azioni speciali.
+const CASI = {
+    '01-accesso-attesa':   { stato: { accesso: 'attesa', fase: 'inizio' }, azioni: [{ f: RIPOSO }] },
+    '02-accesso-saluto':   { stato: { accesso: 'saluto', fase: 'inizio' }, azioni: [{ f: RIPOSO }] },
+    '03-accesso-cerchi':   { stato: { accesso: 'cerchi', fase: 'inizio' }, azioni: [{ f: RIPOSO }] },
+    '04-pronto':           { stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
+    '05-ascolto-voce':     { stato: { fase: 'ascolto', rec: true }, azioni: [{ f: RIPOSO, voce }] },
+    '05b-ascolto-silenzio':{ stato: { fase: 'ascolto', rec: true, livello: 0 }, azioni: [{ f: RIPOSO }] },
+    '06-trascrizione':     { stato: { fase: 'trascrizione' }, azioni: [{ f: RIPOSO }] },
+    '07-conferma':         { stato: { fase: 'conferma' }, azioni: [{ f: RIPOSO }] },
+    '08-analisi':          { stato: { fase: 'analisi' }, azioni: [{ f: RIPOSO }] },
+    '09-concetti':         { stato: { fase: 'concetti', ruota: true }, azioni: [{ f: RIPOSO }] },
+    '10-assegnazione':     { stato: { fase: 'analisi', ruota: true }, azioni: [{ f: RIPOSO }] },
+    '11-inizio':           { stato: { fase: 'inizio' }, azioni: [{ f: RIPOSO }] },
+    '12-avviso':           { stato: { fase: 'avviso' }, azioni: [{ f: RIPOSO }] },
+    '13-panoramica':       { stato: { fase: 'panoramica' }, azioni: [{ f: RIPOSO }] },
+    // transizioni: 2 s nello stato di partenza, poi 0,8 s dopo il cambio (a metà del passaggio)
+    't1-attesa-saluto':    { stato: { accesso: 'attesa', fase: 'inizio' }, azioni: [{ f: 120 }, { s: { accesso: 'saluto' } }, { f: 48 }] },
+    't2-cerchi-pronto':    { stato: { accesso: 'cerchi', fase: 'inizio' }, azioni: [{ f: 120 }, { s: { accesso: null, fase: 'pronto' } }, { f: 48 }] },
+    't3-pronto-ascolto':   { stato: { fase: 'pronto' }, azioni: [{ f: 120 }, { s: { fase: 'ascolto', rec: true } }, { f: 48, voce }] },
+    't4-ascolto-trascrizione': { stato: { fase: 'ascolto', rec: true }, azioni: [{ f: 120, voce }, { s: { fase: 'trascrizione', rec: false, livello: 0 } }, { f: 48 }] },
+    't5-analisi-ruota':    { stato: { fase: 'analisi' }, azioni: [{ f: 120 }, { s: { ruota: true } }, { f: 48 }] },
+    't6-ruota-concetti':   { stato: { fase: 'analisi', ruota: true }, azioni: [{ f: 120 }, { s: { fase: 'concetti' } }, { f: 48 }] },
+    't7-concetti-inizio':  { stato: { fase: 'concetti', ruota: true }, azioni: [{ f: 120 }, { s: { fase: 'inizio', ruota: false } }, { f: 48 }] },
+    // movimento ridotto: tempo fermo; i disegni si fermano quando tutto è arrivato e ripartono al cambio di umore
+    'r1-pronto-ridotto':   { riduci: true, stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }] },
+    'r2-ascolto-ridotto':  { riduci: true, stato: { fase: 'ascolto', rec: true }, azioni: [{ f: RIPOSO, voce }] },
+    'r3-ridotto-fermo':    { riduci: true, stato: { fase: 'pronto' }, azioni: [{ f: RIPOSO }, { conta: 'fermo' }, { f: 120 }, { conta: 'fermo' }, { s: { fase: 'analisi' } }, { f: 48 }, { conta: 'ripresa' }] },
+    // contesto perso e ritrovato: niente disegni mentre manca, poi la seta ricompare (presenza da 0)
+    'c1-contesto':         { stato: { fase: 'pronto' }, azioni: [{ f: 120 }, { perdi: true }, { conta: 'perso' }, { f: 30 }, { conta: 'perso' }, { ripristina: true }, { f: 60 }] },
+    // ridimensionamento: si cattura il disegno immediato del ResizeObserver, senza avanzare
+    'd1-ridimensiona':     { stato: { fase: 'pronto' }, azioni: [{ f: 120 }, { lato: 384, cattura: true }] },
+    // tetto di 2,4 Mpx: lato 1600 px a DPR 1 = 2,56 Mpx; solo misura e impronta, niente immagine
+    'd2-tetto':            { lato: 1600, senzaImmagine: true, stato: { fase: 'ascolto', rec: true }, azioni: [{ f: 120, voce }] },
+    // tempo GPU (non è un confronto di pixel): seta piena (voce) e seta sul bordo (coro) a 2,4 Mpx
+    'g1-gpu-voce':         { lato: 1600, gpu: true, stato: { fase: 'ascolto', rec: true, livello: .5 }, azioni: [{ f: 60 }] },
+    'g2-gpu-coro':         { lato: 1600, gpu: true, stato: { fase: 'inizio' }, azioni: [{ f: 60 }] }
+};
+
+async function tempoGpu(gl, w, h) {
+    // ogni giro aspetta la fine del disegno con un readPixels di 1 pixel (i chip Apple altrimenti scartano i disegni coperti)
+    const px = new Uint8Array(4), N = 120;
+    const giro = (disegna) => { for (let i = 0; i < 10; i++) { disegna(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+        const t0 = performance.__vero(); for (let i = 0; i < N; i++) { disegna(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.__vero() - t0) / N; };
+    const tessuto = [], vuoto = [];
+    // lo stesso costo fisso con uno shader banale su una tela della stessa misura
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+    const sh = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); return o; };
+    const p = g.createProgram();
+    g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }'));
+    g.attachShader(p, sh(g.FRAGMENT_SHADER, 'precision mediump float; void main() { gl_FragColor = vec4(gl_FragCoord.x * 0.001, 0.2, 0.3, 1.0); }'));
+    g.linkProgram(p); g.useProgram(p);
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+    g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+    g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+    const pv = new Uint8Array(4);
+    const giroVuoto = () => { for (let i = 0; i < 10; i++) { g.drawArrays(g.TRIANGLES, 0, 3); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, pv); }
+        const t0 = performance.__vero(); for (let i = 0; i < N; i++) { g.drawArrays(g.TRIANGLES, 0, 3); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, pv); } return (performance.__vero() - t0) / N; };
+    for (let k = 0; k < 5; k++) { tessuto.push(giro(() => avanza(1))); vuoto.push(giroVuoto()); }
+    const mediana = (a) => a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : null;
+    const lordo = mediana(tessuto), base = mediana(vuoto);
+    // secondo metodo, se c'è: EXT_disjoint_timer_query (tempo misurato dalla GPU per un solo disegno, mediana di 60)
+    // un disegno per campione: la GPU riposa tra un campione e l'altro (più serie consecutive non valgono: i chip Apple
+    // scartano i disegni coperti dal successivo)
+    async function cronometro(ctx, disegna, serie) {
+        const ext = ctx.getExtension('EXT_disjoint_timer_query');
+        if (!ext) return null;
+        const valori = [];
+        for (let i = 0; i < 40; i++) {
+            const q = ext.createQueryEXT();
+            ext.beginQueryEXT(ext.TIME_ELAPSED_EXT, q);
+            for (let k = 0; k < serie; k++) disegna();
+            ext.endQueryEXT(ext.TIME_ELAPSED_EXT);
+            ctx.flush();
+            await finche(() => ext.getQueryObjectEXT(q, ext.QUERY_RESULT_AVAILABLE_EXT), 2000);
+            if (!ctx.getParameter(ext.GPU_DISJOINT_EXT)) valori.push(ext.getQueryObjectEXT(q, ext.QUERY_RESULT_EXT) / 1e6 / serie);
+            ext.deleteQueryEXT(q);
+        }
+        return +mediana(valori).toFixed(3);
+    }
+    const timer = {};
+    for (const serie of [1]) timer['serie' + serie] = { tessutoMs: await cronometro(gl, () => avanza(1), serie), banaleMs: await cronometro(g, () => g.drawArrays(g.TRIANGLES, 0, 3), serie) };
+    return { metodo: 'readPixels 1 px dopo ogni disegno, mediana di 5 giri da ' + N + '; netto = tessuto - shader banale', lordoMs: +lordo.toFixed(3), banaleMs: +base.toFixed(3), nettoMs: +(lordo - base).toFixed(3),
+        timerQuery: timer.serie1.tessutoMs === null ? null : { metodo: 'EXT_disjoint_timer_query TIME_ELAPSED, un disegno per campione con la GPU a riposo tra i campioni, mediana di 40', ...timer } };
+}
+
+async function esegui() {
+    const caso = CASI[nome];
+    if (!caso) throw new Error('caso sconosciuto: ' + nome);
+    const lato = caso.lato || 512;
+    document.documentElement.style.setProperty('--lato', lato + 'px');
+    imposta(caso.stato);
+    const { avviaTessuto } = await import('/interfaccia/tessuto.js');
+    const vero = Object.getPrototypeOf(performance).now.bind(performance);
+    performance.__vero = vero;
+    avviaTessuto(tela, tondo, document.getElementById('bancoAccesso'), !!caso.riduci);
+    await finche(() => __banco.conta.disegni > 0);   // il primo disegno è quello del ResizeObserver, alla misura del disco
+    const gl = tela.getContext('webgl'), perdita = gl.getExtension('WEBGL_lose_context');
+    const note = {};
+    let catturato = null;
+    for (const a of caso.azioni) {
+        if (a.f) avanza(a.f, a.voce);
+        if (a.s) { imposta(a.s); await compito(); }
+        if (a.conta) { (note[a.conta] ||= []).push(__banco.conta.disegni); }
+        if (a.perdi) {
+            const perso = new Promise((r) => tela.addEventListener('webglcontextlost', () => setTimeout(r, 0), { once: true }));
+            perdita.loseContext();
+            await perso;
+        }
+        if (a.ripristina) {
+            const ripreso = new Promise((r) => tela.addEventListener('webglcontextrestored', () => setTimeout(r, 0), { once: true }));
+            perdita.restoreContext();
+            await ripreso;
+        }
+        if (a.lato) {
+            const prima = __banco.conta.disegni;
+            if (a.cattura) __banco.alProssimoDisegno((g) => { catturato = leggi(g); });
+            document.documentElement.style.setProperty('--lato', a.lato + 'px');
+            await finche(() => __banco.conta.disegni > prima);
+        }
+    }
+    const esito = {
+        caso: nome, stato: caso.stato, riduci: !!caso.riduci, latoCss: parseInt(getComputedStyle(document.documentElement).getPropertyValue('--lato')),
+        tela: { w: tela.width, h: tela.height, genitore: tela.parentElement.id, prima: tela.previousElementSibling?.className },
+        dpr: devicePixelRatio, livelloFinale: ultimoLivello, body: { fase: b.dataset.fase, accesso: b.dataset.accesso || null, rec: b.hasAttribute('data-rec'), ruota: tondo.classList.contains('ruota-visibile') },
+        istante: { fotogrammi, dtMs: +DT.toFixed(4), oraVirtualeMs: +__banco.orologio.ora.toFixed(3) },
+        conteggi: { ...__banco.conta }, note
+    };
+    if (caso.gpu) { esito.gpu = await tempoGpu(gl, tela.width, tela.height); return esito; }
+    const cattura = catturato || leggi(gl);
+    esito.impronta = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', cattura.px)), (x) => x.toString(16).padStart(2, '0')).join('');
+    if (!caso.senzaImmagine) {
+        let s = '';
+        for (let i = 0; i < cattura.px.length; i += 0x8000) s += String.fromCharCode.apply(null, cattura.px.subarray(i, i + 0x8000));
+        esito.pixel = { w: cattura.w, h: cattura.h, base64: btoa(s) };
+    }
+    return esito;
+}
+window.__casi = Object.keys(CASI);
+window.__esito = nome && esegui().catch((e) => ({ caso: nome, errore: String(e && e.stack || e) }));
+</script>
+</body>
+</html>

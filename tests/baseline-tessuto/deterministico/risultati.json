@@ -1,0 +1,1210 @@
+{
+  "quando": "2026-12-11T21:36:27.225Z",
+  "banco": "http://127.0.0.1:8767/tests/baseline-tessuto/strumenti/banco.html",
+  "ambiente": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "vendor": "Google Inc. (Apple)"
+  },
+  "casi": {
+    "01-accesso-attesa": {
+      "caso": "01-accesso-attesa",
+      "stato": {
+        "accesso": "attesa",
+        "fase": "inizio"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoAccesso",
+        "prima": "accesso-superficie"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "inizio",
+        "accesso": "attesa",
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "a61e06aa85cbc4fd92935e1df6b5fe5baefe203da3acaf52487e8f6536ace746",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "01-accesso-attesa.png"
+      }
+    },
+    "02-accesso-saluto": {
+      "caso": "02-accesso-saluto",
+      "stato": {
+        "accesso": "saluto",
+        "fase": "inizio"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoAccesso",
+        "prima": "accesso-superficie"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "inizio",
+        "accesso": "saluto",
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "4416acaa3cbb98c07bf7d68506df20da743a66604824f09203a1e8b58de6716f",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "02-accesso-saluto.png"
+      }
+    },
+    "03-accesso-cerchi": {
+      "caso": "03-accesso-cerchi",
+      "stato": {
+        "accesso": "cerchi",
+        "fase": "inizio"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoAccesso",
+        "prima": "accesso-superficie"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "inizio",
+        "accesso": "cerchi",
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "4416acaa3cbb98c07bf7d68506df20da743a66604824f09203a1e8b58de6716f",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "02-accesso-saluto.png"
+      }
+    },
+    "04-pronto": {
+      "caso": "04-pronto",
+      "stato": {
+        "fase": "pronto"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "pronto",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "ab5a41d9c3211801f39710e0971ac0471aa66d5bbd8b8f4efb398d57c068ceb8",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "04-pronto.png"
+      }
+    },
+    "05-ascolto-voce": {
+      "caso": "05-ascolto-voce",
+      "stato": {
+        "fase": "ascolto",
+        "rec": true
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0.13555658831246264,
+      "body": {
+        "fase": "ascolto",
+        "accesso": null,
+        "rec": true,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "355d5a2427e4afc6abf34b34ea3b98d590eaed7dd3c4f46daa38aedfa5964f4d",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "05-ascolto-voce.png"
+      }
+    },
+    "05b-ascolto-silenzio": {
+      "caso": "05b-ascolto-silenzio",
+      "stato": {
+        "fase": "ascolto",
+        "rec": true,
+        "livello": 0
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "ascolto",
+        "accesso": null,
+        "rec": true,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "a682dd0e0989d0dd65f950f4e9b464f146daba6143389c81769b1d17fe871395",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "05b-ascolto-silenzio.png"
+      }
+    },
+    "06-trascrizione": {
+      "caso": "06-trascrizione",
+      "stato": {
+        "fase": "trascrizione"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "trascrizione",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "163002ac736601149883f54d69bb1830e2d415cf29006e2be5a7ebd2513ae6a6",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "06-trascrizione.png"
+      }
+    },
+    "07-conferma": {
+      "caso": "07-conferma",
+      "stato": {
+        "fase": "conferma"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "conferma",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "163002ac736601149883f54d69bb1830e2d415cf29006e2be5a7ebd2513ae6a6",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "06-trascrizione.png"
+      }
+    },
+    "08-analisi": {
+      "caso": "08-analisi",
+      "stato": {
+        "fase": "analisi"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "analisi",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "ec7caf878bec35b50ae1962d45aaeea2804033e5404176f084837834ace99cf1",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "08-analisi.png"
+      }
+    },
+    "09-concetti": {
+      "caso": "09-concetti",
+      "stato": {
+        "fase": "concetti",
+        "ruota": true
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "concetti",
+        "accesso": null,
+        "rec": false,
+        "ruota": true
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "f843cd727df6f71c971a81dc23beba504b989d49fc64cf376de93d3b6a61e115",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "09-concetti.png"
+      }
+    },
+    "10-assegnazione": {
+      "caso": "10-assegnazione",
+      "stato": {
+        "fase": "analisi",
+        "ruota": true
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "analisi",
+        "accesso": null,
+        "rec": false,
+        "ruota": true
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "d2a9f5d0ca000ed06d5d664dee854a2441073185680e046e4db26b38974ef263",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "10-assegnazione.png"
+      }
+    },
+    "11-inizio": {
+      "caso": "11-inizio",
+      "stato": {
+        "fase": "inizio"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "inizio",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "f843cd727df6f71c971a81dc23beba504b989d49fc64cf376de93d3b6a61e115",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "09-concetti.png"
+      }
+    },
+    "12-avviso": {
+      "caso": "12-avviso",
+      "stato": {
+        "fase": "avviso"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "avviso",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "163002ac736601149883f54d69bb1830e2d415cf29006e2be5a7ebd2513ae6a6",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "06-trascrizione.png"
+      }
+    },
+    "13-panoramica": {
+      "caso": "13-panoramica",
+      "stato": {
+        "fase": "panoramica"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "panoramica",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "33eb2174221db17bbfdd64ba9dd0d50d51248b060bcbe4a1ff9e6c83ae8226da",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "13-panoramica.png"
+      }
+    },
+    "t1-attesa-saluto": {
+      "caso": "t1-attesa-saluto",
+      "stato": {
+        "accesso": "attesa",
+        "fase": "inizio"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoAccesso",
+        "prima": "accesso-superficie"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "inizio",
+        "accesso": "saluto",
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 168,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 3800
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 169
+      },
+      "note": {},
+      "impronta": "f8a373011a1e70d1242602f4f0aef02aacc37976101e10d66abd29cf39bb65d8",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "t1-attesa-saluto.png"
+      }
+    },
+    "t2-cerchi-pronto": {
+      "caso": "t2-cerchi-pronto",
+      "stato": {
+        "accesso": "cerchi",
+        "fase": "inizio"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "pronto",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 168,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 3800
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 169
+      },
+      "note": {},
+      "impronta": "48dffe137ef1c5a0798de9bb29813442692365d7b83fa1411e42d16db3043257",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "t2-cerchi-pronto.png"
+      }
+    },
+    "t3-pronto-ascolto": {
+      "caso": "t3-pronto-ascolto",
+      "stato": {
+        "fase": "pronto"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0.36610679781101635,
+      "body": {
+        "fase": "ascolto",
+        "accesso": null,
+        "rec": true,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 168,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 3800
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 169
+      },
+      "note": {},
+      "impronta": "0f7299a046c2488c5c84b038aace23bde78e0a702a5ccd27e7a0f2dcca8e8026",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "t3-pronto-ascolto.png"
+      }
+    },
+    "t4-ascolto-trascrizione": {
+      "caso": "t4-ascolto-trascrizione",
+      "stato": {
+        "fase": "ascolto",
+        "rec": true
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "trascrizione",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 168,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 3800
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 169
+      },
+      "note": {},
+      "impronta": "3cfd2823dc7fb95a5c89c94d727843cc650228eda624aef82f9ee227a960a2d1",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "t4-ascolto-trascrizione.png"
+      }
+    },
+    "t5-analisi-ruota": {
+      "caso": "t5-analisi-ruota",
+      "stato": {
+        "fase": "analisi"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "analisi",
+        "accesso": null,
+        "rec": false,
+        "ruota": true
+      },
+      "istante": {
+        "fotogrammi": 168,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 3800
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 169
+      },
+      "note": {},
+      "impronta": "8c1107d680ee8a9f28ef174b82a7aed95e63637e003a44d77f6ed50c423e1ffa",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "t5-analisi-ruota.png"
+      }
+    },
+    "t6-ruota-concetti": {
+      "caso": "t6-ruota-concetti",
+      "stato": {
+        "fase": "analisi",
+        "ruota": true
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "concetti",
+        "accesso": null,
+        "rec": false,
+        "ruota": true
+      },
+      "istante": {
+        "fotogrammi": 168,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 3800
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 169
+      },
+      "note": {},
+      "impronta": "d7f183c35e3887609fd4e4a4741c19d6e552156a1df8b95972a11e3b84322647",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "t6-ruota-concetti.png"
+      }
+    },
+    "t7-concetti-inizio": {
+      "caso": "t7-concetti-inizio",
+      "stato": {
+        "fase": "concetti",
+        "ruota": true
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "inizio",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 168,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 3800
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 169
+      },
+      "note": {},
+      "impronta": "a950c3eb43e23cf89bb437c6878b6e18dac1edda2493fad47c3240c94587349a",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "t7-concetti-inizio.png"
+      }
+    },
+    "r1-pronto-ridotto": {
+      "caso": "r1-pronto-ridotto",
+      "stato": {
+        "fase": "pronto"
+      },
+      "riduci": true,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "pronto",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 288
+      },
+      "note": {},
+      "impronta": "253bc49918c9c2ce9888dddf8e9156ce4c696a51a398f2c057d68f2ee7f6cbdf",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "r1-pronto-ridotto.png"
+      }
+    },
+    "r2-ascolto-ridotto": {
+      "caso": "r2-ascolto-ridotto",
+      "stato": {
+        "fase": "ascolto",
+        "rec": true
+      },
+      "riduci": true,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0.13555658831246264,
+      "body": {
+        "fase": "ascolto",
+        "accesso": null,
+        "rec": true,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 300,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 6000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 301
+      },
+      "note": {},
+      "impronta": "ceaefa17522a3721ab50be867e062a43fcfecc847c3ff92a76020cd96d1bd31a",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "r2-ascolto-ridotto.png"
+      }
+    },
+    "r3-ridotto-fermo": {
+      "caso": "r3-ridotto-fermo",
+      "stato": {
+        "fase": "pronto"
+      },
+      "riduci": true,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "analisi",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 468,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 8800
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 336
+      },
+      "note": {
+        "fermo": [
+          288,
+          288
+        ],
+        "ripresa": [
+          336
+        ]
+      },
+      "impronta": "06f03f4088c2905e52bdbe5beedeba5de15d56f4e152ed8af2d4bb6363738d38",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "r3-ridotto-fermo.png"
+      }
+    },
+    "c1-contesto": {
+      "caso": "c1-contesto",
+      "stato": {
+        "fase": "pronto"
+      },
+      "riduci": false,
+      "latoCss": 512,
+      "tela": {
+        "w": 512,
+        "h": 512,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "pronto",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 210,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 4500
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 2,
+        "compilazioni": 4,
+        "disegni": 181
+      },
+      "note": {
+        "perso": [
+          121,
+          121
+        ]
+      },
+      "impronta": "44677072dda81238808c2344c7128c3a57285cc7ffa2ed561263cac54a4e2fa6",
+      "pixel": {
+        "w": 512,
+        "h": 512,
+        "file": "c1-contesto.png"
+      }
+    },
+    "d1-ridimensiona": {
+      "caso": "d1-ridimensiona",
+      "stato": {
+        "fase": "pronto"
+      },
+      "riduci": false,
+      "latoCss": 384,
+      "tela": {
+        "w": 384,
+        "h": 384,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "pronto",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 120,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 3000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 122
+      },
+      "note": {},
+      "impronta": "68d48cd69794084e241dca66df354134d8ffac3451bc03f3afdccb19ee074f04",
+      "pixel": {
+        "w": 384,
+        "h": 384,
+        "file": "d1-ridimensiona.png"
+      }
+    },
+    "d2-tetto": {
+      "caso": "d2-tetto",
+      "stato": {
+        "fase": "ascolto",
+        "rec": true
+      },
+      "riduci": false,
+      "latoCss": 1600,
+      "tela": {
+        "w": 1549,
+        "h": 1549,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0.3590604681830989,
+      "body": {
+        "fase": "ascolto",
+        "accesso": null,
+        "rec": true,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 120,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 3000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 121
+      },
+      "note": {},
+      "impronta": "7f8dbca55a22f30eca76c2f900294251e0569d310eddfc2e05ce65d3699bedae"
+    },
+    "g1-gpu-voce": {
+      "caso": "g1-gpu-voce",
+      "stato": {
+        "fase": "ascolto",
+        "rec": true,
+        "livello": 0.5
+      },
+      "riduci": false,
+      "latoCss": 1600,
+      "tela": {
+        "w": 1549,
+        "h": 1549,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0.5,
+      "body": {
+        "fase": "ascolto",
+        "accesso": null,
+        "rec": true,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 60,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 2000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 61
+      },
+      "note": {},
+      "gpu": {
+        "metodo": "readPixels 1 px dopo ogni disegno, mediana di 5 giri da 120; netto = tessuto - shader banale",
+        "lordoMs": 0.975,
+        "banaleMs": 0.382,
+        "nettoMs": 0.593,
+        "timerQuery": {
+          "metodo": "EXT_disjoint_timer_query TIME_ELAPSED, un disegno per campione con la GPU a riposo tra i campioni, mediana di 40",
+          "serie1": {
+            "tessutoMs": 1.323,
+            "banaleMs": 0.275
+          }
+        }
+      }
+    },
+    "g2-gpu-coro": {
+      "caso": "g2-gpu-coro",
+      "stato": {
+        "fase": "inizio"
+      },
+      "riduci": false,
+      "latoCss": 1600,
+      "tela": {
+        "w": 1549,
+        "h": 1549,
+        "genitore": "bancoTondo",
+        "prima": "pano-sfondo"
+      },
+      "dpr": 1,
+      "livelloFinale": 0,
+      "body": {
+        "fase": "inizio",
+        "accesso": null,
+        "rec": false,
+        "ruota": false
+      },
+      "istante": {
+        "fotogrammi": 60,
+        "dtMs": 16.6667,
+        "oraVirtualeMs": 2000
+      },
+      "conteggi": {
+        "contesti": 1,
+        "programmi": 1,
+        "compilazioni": 2,
+        "disegni": 61
+      },
+      "note": {},
+      "gpu": {
+        "metodo": "readPixels 1 px dopo ogni disegno, mediana di 5 giri da 120; netto = tessuto - shader banale",
+        "lordoMs": 0.892,
+        "banaleMs": 0.361,
+        "nettoMs": 0.531,
+        "timerQuery": {
+          "metodo": "EXT_disjoint_timer_query TIME_ELAPSED, un disegno per campione con la GPU a riposo tra i campioni, mediana di 40",
+          "serie1": {
+            "tessutoMs": 1.374,
+            "banaleMs": 0.297
+          }
+        }
+      }
+    }
+  }
+}

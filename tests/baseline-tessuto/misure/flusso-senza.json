@@ -1,0 +1,268 @@
+{
+  "quando": "2026-12-11T21:34:45.155Z",
+  "modalita": {
+    "foto": false,
+    "senzaTessuto": true,
+    "voceForte": false
+  },
+  "server": "http://127.0.0.1:8767",
+  "viewport": "1206x844 @1x",
+  "catture": [
+    {
+      "nome": "01-accesso-attesa",
+      "ordine": 1,
+      "msDallInizio": 2503,
+      "attesaMs": 2500,
+      "fase": "inizio",
+      "accesso": "attesa",
+      "rec": false,
+      "ruota": false,
+      "livello": null,
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 812,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "02-accesso-saluto",
+      "ordine": 2,
+      "msDallInizio": 5114,
+      "attesaMs": 2600,
+      "fase": "inizio",
+      "accesso": "saluto",
+      "rec": false,
+      "ruota": false,
+      "livello": null,
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 812,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "03-accesso-cerchi",
+      "ordine": 3,
+      "msDallInizio": 11296,
+      "attesaMs": 3500,
+      "fase": "inizio",
+      "accesso": "cerchi",
+      "rec": false,
+      "ruota": false,
+      "livello": null,
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 812,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "04-pronto",
+      "ordine": 4,
+      "msDallInizio": 13812,
+      "attesaMs": 2500,
+      "fase": "pronto",
+      "accesso": null,
+      "rec": true,
+      "ruota": false,
+      "livello": null,
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 844,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "05-ascolto",
+      "ordine": 5,
+      "msDallInizio": 16871,
+      "attesaMs": 3000,
+      "fase": "ascolto",
+      "accesso": null,
+      "rec": true,
+      "ruota": false,
+      "livello": "0.029",
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 844,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "06-trascrizione",
+      "ordine": 6,
+      "msDallInizio": 22692,
+      "attesaMs": 800,
+      "fase": "trascrizione",
+      "accesso": null,
+      "rec": true,
+      "ruota": false,
+      "livello": "0",
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 844,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "07-conferma",
+      "ordine": 7,
+      "msDallInizio": 25421,
+      "attesaMs": 1500,
+      "fase": "conferma",
+      "accesso": null,
+      "rec": true,
+      "ruota": false,
+      "livello": "0",
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 844,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "08-analisi",
+      "ordine": 8,
+      "msDallInizio": 26934,
+      "attesaMs": 1500,
+      "fase": "analisi",
+      "accesso": null,
+      "rec": false,
+      "ruota": false,
+      "livello": "0",
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 844,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "10-assegnazione",
+      "ordine": 9,
+      "msDallInizio": 34144,
+      "attesaMs": 700,
+      "fase": "analisi",
+      "accesso": null,
+      "rec": false,
+      "ruota": true,
+      "livello": "0",
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 844,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "09-concetti",
+      "ordine": 10,
+      "msDallInizio": 39369,
+      "attesaMs": 1200,
+      "fase": "concetti",
+      "accesso": null,
+      "rec": false,
+      "ruota": false,
+      "livello": "0",
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 821,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    },
+    {
+      "nome": "11-inizio",
+      "ordine": 11,
+      "msDallInizio": 43304,
+      "attesaMs": 2500,
+      "fase": "inizio",
+      "accesso": null,
+      "rec": false,
+      "ruota": false,
+      "livello": "0",
+      "dpr": 1,
+      "tela": {
+        "w": 300,
+        "h": 150,
+        "cssW": 812,
+        "genitore": "tondoDisco",
+        "prima": "pano-sfondo"
+      }
+    }
+  ],
+  "ritmo": {
+    "flusso": {
+      "fotogrammi": 2599,
+      "secondi": 43.3,
+      "fps": 60,
+      "mediana": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "peggiori": [
+        17,
+        17,
+        17,
+        17,
+        17,
+        17
+      ],
+      "oltre25ms": 0,
+      "oltre33ms": 0,
+      "oltre50ms": 0
+    },
+    "voce": {
+      "fotogrammi": 479,
+      "secondi": 7.98,
+      "fps": 60,
+      "mediana": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "peggiori": [
+        17,
+        17,
+        17,
+        17,
+        17,
+        17
+      ],
+      "oltre25ms": 0,
+      "oltre33ms": 0,
+      "oltre50ms": 0
+    },
+    "livelloVoce": {
+      "campioni": 80,
+      "min": 0,
+      "max": 0.28,
+      "medio": 0.085
+    }
+  },
+  "errori": []
+}
