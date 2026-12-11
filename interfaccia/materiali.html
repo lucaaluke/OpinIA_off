@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpinIA · banco del tessuto</title>
+<!-- Il disco è quello dell'app: stesse classi, stessi token, stesso ritaglio e fondo della panoramica. -->
+<link rel="stylesheet" href="materia.css">
+<style>
+    /* Solo il banco: il pannello e la finestra dei preset, con i token di materia.css */
+    .banco-pannello { position: fixed; z-index: 5; top: var(--space-s); right: var(--space-s); width: var(--sx); }
+    .banco-preset {
+        width: var(--dett);
+        padding: var(--space-m);
+        border: 0;
+        background: var(--color-neutral-100);
+        color: var(--color-neutral-b);
+        font-family: var(--font-ui);
+        font-size: var(--font-size-2);
+    }
+    .banco-preset::backdrop { background: color-mix(in srgb, var(--color-neutral-b) 60%, transparent); }
+    .banco-preset h2 { margin: 0 0 var(--space-xs); font-size: var(--font-size-5); font-weight: var(--font-weight-medium); }
+    .banco-preset textarea {
+        display: block;
+        width: 100%;
+        margin: var(--space-s) 0;
+        padding: var(--space-xs);
+        border: 1px solid var(--filo);
+        background: var(--color-neutral-100);
+        color: inherit;
+        font-family: var(--font-ui);
+        font-size: var(--font-size-1);
+        resize: vertical;
+    }
+    .banco-esito { margin: 0 0 var(--space-s); }
+    .banco-esito ul { margin: var(--space-xs) 0 0; padding-left: var(--space-s); }
+    .banco-azioni { display: flex; gap: var(--space-xs); justify-content: flex-end; }
+    .banco-azioni button { padding: var(--space-xs) var(--space-s); border: 1px solid var(--color-neutral-b); background: var(--color-neutral-b); color: var(--color-neutral-100); cursor: pointer; }
+    .banco-azioni button.secondario { background: transparent; color: var(--color-neutral-b); }
+    .banco-azioni button[hidden] { display: none; }
+</style>
+<!-- Tweakpane serve solo qui: materia.html non lo carica. -->
+<script type="importmap">
+{
+    "imports": {
+        "tweakpane": "./vendor/tweakpane/tweakpane.min.js",
+        "@tweakpane/plugin-essentials": "./vendor/tweakpane/tweakpane-plugin-essentials.min.js"
+    }
+}
+</script>
+</head>
+<body data-gruppo="inizio">
+<main class="tondo" aria-label="Anteprima del tessuto">
+    <div class="tondo-disco">
+        <div class="pano-sfondo" aria-hidden="true"></div>
+        <canvas class="tessuto" id="tessuto" aria-hidden="true"></canvas>
+    </div>
+</main>
+<aside class="banco-pannello" id="pannello" aria-label="Regolazioni del tessuto"></aside>
+
+<dialog class="banco-preset" id="dialogo" aria-labelledby="dialogoTitolo">
+    <h2 id="dialogoTitolo">Preset</h2>
+    <p id="dialogoAiuto"></p>
+    <textarea id="dialogoTesto" rows="18" spellcheck="false" aria-label="JSON del preset"></textarea>
+    <div class="banco-esito" id="dialogoEsito" role="status" aria-live="polite"></div>
+    <div class="banco-azioni">
+        <button type="button" id="btnCopia">Copia</button>
+        <button type="button" id="btnApplica">Applica</button>
+        <button type="button" class="secondario" id="btnChiudi">Chiudi</button>
+    </div>
+</dialog>
+
+<script type="module" src="materiali.js"></script>
+</body>
+</html>
