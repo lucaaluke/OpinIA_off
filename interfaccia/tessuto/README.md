@@ -1,0 +1,223 @@
+# Il tessuto
+
+La seta in WebGL dentro il cerchio di OpinIA. È disegnata da un solo shader su un triangolo che copre la tela, nei colori dei token di `materia.css`. Cambia umore con le fasi dell'esperienza e risponde alla voce.
+
+L'app la avvia da `interfaccia/tessuto.js` (`avviaTessuto`, chiamato da `materia.js`). Lo stesso modulo si può usare da solo con `creaTessuto`, come fa il banco di prova.
+
+| File | Cosa fa |
+|---|---|
+| `Tessuto.js` | API pubblica (`creaTessuto`) e composizione a ogni fotogramma: materiale → umore → voce → uniform. |
+| `renderer.js` | Contesto e programma WebGL 1, uniform, misura della tela con tetto di pixel, perdita e ripristino del contesto, disegno. |
+| `shader/vertice.js`, `shader/frammento.js` | Il GLSL, esportato come stringa. |
+| `token.js` | Legge i cinque colori dai token CSS e li normalizza in `#rrggbb` con un canvas 2D. |
+| `materiali.js` | I parametri del materiale (valore predefinito, intervallo, unità, effetto), il preset `seta`, la validazione e l'esportazione dei preset. |
+| `umori.js` | La tabella `UMORI`, l'avvicinamento morbido ai valori e la mappa fase di OpinIA → umore. |
+| `voce.js` | `VOCE`, `RAFFICA`, `PIEGHE_MAX` e gli inseguitori del volume. |
+| `adattatore.js` | Il collegamento con OpinIA: legge `data-fase`, `data-accesso` e la classe `ruota-visibile` e sposta la tela tra il disco dell'accesso e il tondo. |
+
+Il banco di prova sta fuori da questa cartella: `interfaccia/materiali.html` e `interfaccia/materiali.js`.
+
+## Il banco di prova
+
+Con la macchina avviata (task "OpinIA: avvia la macchina" in VS Code) apri:
+
+**http://127.0.0.1:8080/interfaccia/materiali.html**
+
+Se `macchina.py` gira in HTTPS con un certificato, usa `https://` e l'indirizzo con cui la apri di solito. La pagina non è collegata da `materia.html`.
+
+Mostra lo stesso disco dell'app: stesse classi di `materia.css`, stessi token e lo stesso renderer, con il fondo della panoramica (`--color-neutral-100`) dietro la seta. Ha una sua tela e non avvia il flusso di OpinIA: niente microfono, Arduino o chiamate al server.
+
+Il pannello, in alto a destra, contiene:
+
+- **FPS:** grafico del ritmo dei fotogrammi. È un'indicazione, non una misura del tempo GPU (vedi *Verifiche*).
+- **Fase:** la chiave di `UMORI` verso cui va la seta. Il passaggio è morbido come nell'app (τ 1,6 s).
+- **Pieghe**, **Luce e superficie**, **Movimento:** i parametri del materiale (tabella sotto).
+- **Voce:**
+  - *Livello simulato* da 0 a 1;
+  - *Sillabe*, che modula il livello quattro volte al secondo per far nascere le raffiche;
+  - i moltiplicatori di *Cupola* e *Increspature*.
+
+  Il livello passa per `imposta({ livello })` e quindi per gli stessi inseguitori e la stessa logica di raffica dell'app.
+- **Preset:**
+  - *Nome*;
+  - *Esporta preset*: mostra il JSON da copiare;
+  - *Importa preset*: incolli un JSON, che viene controllato prima di applicarlo. Se non è valido, la finestra dice perché e il materiale resta com'è;
+  - *Ripristina seta*.
+
+Il preset contiene solo il materiale:
+
+```json
+{
+  "versione": 1,
+  "nome": "seta più fitta",
+  "parametri": { "inclinazione": 30.173520029644337, "ampiezza": 1.2, "frequenza": 8, "…": "…" }
+}
+```
+
+Fase, livello simulato e sillabe appartengono alla sessione e non finiscono nel preset. Gli slider cambiano il tessuto con `imposta()`: niente si ricrea, né tela, né contesto, né programma.
+
+Tweakpane (versione 4.0.5, più il plugin essentials 0.2.1) sta in `interfaccia/vendor/tweakpane/` con le licenze e lo carica solo questa pagina. Il pannello usa il tema predefinito di Tweakpane. Per adattarlo ai token servirebbe una mappatura nuova tra i token e le sue variabili `--tp-*`.
+
+## L'API
+
+```js
+import { creaTessuto } from './tessuto/Tessuto.js';   // oppure da './tessuto.js'
+
+const tessuto = creaTessuto(document.querySelector('canvas'), { fase: 'voce' });
+tessuto.imposta({ livello: 0.4 });                  // il volume, da 0 a 1
+tessuto.imposta({ materiale: presetEsportato });    // un preset del banco di prova
+tessuto.imposta({ livello: null });                 // di nuovo da --livello sul body
+tessuto.distruggi();
+```
+
+Importare il modulo non fa niente. L'istanza nasce quando chiami `creaTessuto`.
+
+`creaTessuto(tela, opzioni)` restituisce `{ imposta(props), distruggi(), attivo }`. Le opzioni e le proprietà di `imposta` sono le stesse:
+
+| Proprietà | Valori | Senza valore, o con `null` |
+|---|---|---|
+| `materiale` | Il nome di un materiale di `materiali.js`, un oggetto di parametri o un preset esportato. I parametri mancanti prendono il valore della seta. | `'seta'` |
+| `fase` | Una chiave di `UMORI`: `quiete`, `benvenuto`, `invito`, `voce`, `sospeso`, `lettura`, `giro`, `coro`, `altro`. | `'quiete'`, come all'avvio dell'app |
+| `livello` | Numero da 0 a 1. `0` è un valore valido. | Si legge `--livello` dallo stile inline del body a ogni fotogramma (lo scrive `materia.js` durante l'ascolto). |
+| `tinta` | Numero da 0 a 1 al posto della tinta dell'umore. `0` è valido. | La tinta dell'umore |
+| `pieno` | `true` o `false` al posto del valore "pieno" dell'umore. `false` è valido. | Il valore dell'umore, interpolato |
+| `ridotto` | `true` o `false`: movimento ridotto. | `prefers-reduced-motion`, letto quando il tessuto nasce e quando passi `null`. Come faceva l'app, i cambi non vengono seguiti in diretta. |
+| `risoluzioneMax` | Il tetto di pixel della tela. | `2.4e6` |
+
+- **Aggiornamenti parziali.** `imposta(props)` cambia solo le proprietà che passi; quelle omesse (o `undefined`) restano come sono.
+- **Togliere un override.** Si passa `null`: la proprietà torna alla sua sorgente predefinita.
+- **Transizioni.** `fase`, `tinta` e `pieno` cambiano con la stessa transizione morbida delle fasi. Materiale e tetto di pixel cambiano subito.
+- **Tempo e programma.** Cambiare fase o materiale non azzera il tempo e non ricompila lo shader.
+- **Errori.** Tutto viene controllato prima di applicare: proprietà sconosciute, tipi, intervalli, valori finiti, versione del preset. Se qualcosa non va, `imposta` e `creaTessuto` lanciano un `TypeError` con tutte le spiegazioni e non cambiano niente, nemmeno in parte.
+- **Una tela, un tessuto.** Su una tela può esserci un solo tessuto: crearne un secondo è un errore. Prima va chiamato `distruggi()`.
+- **`distruggi()`** ferma il ciclo di disegno, scollega ResizeObserver e ascoltatori, libera programma, shader e buffer e lascia la tela trasparente. Il contesto WebGL resta alla tela, perché un canvas ne ha uno solo, e un nuovo tessuto lo riusa.
+- **`attivo`** vale `false` se la tela non può disegnare (niente WebGL o shader non compilati) e dopo `distruggi()`. In quel caso `imposta` accetta i valori ma non si vede niente.
+
+**Cosa succede a ogni fotogramma, in quest'ordine:**
+1. **Materiale.** I coefficienti di base del preset.
+2. **Umore.** Ogni valore va verso quello dell'umore con `x += (meta − x)·(1 − e^(−dt/1,6))` e si aggancia quando la differenza scende sotto 0,005.
+3. **Voce.** Il volume è seguito da due inseguitori: sale in 0,06 s e scende in 0,35 s, mentre una media lenta (0,45 s) serve a riconoscere le sillabe. Ogni sillaba è una raffica che accelera e alza le pieghe, con il tetto `PIEGHE_MAX` 1,6.
+4. **Uniform.** I valori finali vanno al renderer.
+
+Il tempo della seta si integra (`tempo += dt · velocità`): cambiare velocità cambia il passo, non la posizione.
+
+**Movimento ridotto.** Il tempo è fermo e non ci sono raffiche, cupola, increspature né torsione. Si ridisegna solo quando cambia qualcosa di visibile (umore, voce, materiale), poi la tela resta ferma.
+
+**Tela e contesto.**
+- La tela segue la misura del suo contenitore (ResizeObserver) fino a 2,4 milioni di pixel e si ridisegna subito dopo ogni cambio di misura.
+- Se il contesto si perde, la tela resta trasparente. Al ripristino programma e risorse si ricreano sulla stessa tela e la seta ricompare.
+
+## I parametri del materiale
+
+| Gruppo | Parametro | Etichetta nel pannello | Unità | Intervallo | Seta | Effetto |
+|---|---|---|---|---|---|---|
+| Pieghe | `inclinazione` | Direzione | ° | 0–180 | 30,1735 | Direzione delle pieghe lunghe: 0° orizzontali, 90° verticali. |
+|  | `ampiezza` | Ampiezza | × | 0–2 | 1 | Quanto sono alte le pieghe, in ogni umore e con la voce (moltiplica il valore finale, tetto compreso). |
+|  | `frequenza` | Frequenza | rad per raggio | 2–12 | 6 | Quante pieghe principali attraversano il disco: più alta, pieghe più fitte e sottili. |
+| Luce e superficie | `direzioneLuce` | Direzione luce | ° | 0–360 | 137,4896 | Da dove arriva la luce: 0° da destra, 90° dall’alto, 180° da sinistra. |
+|  | `altezzaLuce` | Altezza luce | ° | 5–85 | 35,473 | Quanto è alta la luce sulla seta: bassa, ombre e riflessi lunghi; alta, seta più piatta e uniforme. |
+|  | `larghezzaRaso` | Riflesso largo | × | 0,25–4 | 1 | Larghezza del riflesso morbido del raso (esponente 8 diviso per il valore). |
+|  | `larghezzaLucido` | Riflesso stretto | × | 0,25–4 | 1 | Larghezza del filo di luce sul colmo delle pieghe (esponente 60 diviso per il valore). |
+|  | `grana` | Grana | ampiezza | 0–0,15 | 0,045 | La grana ferma del tessuto, legata al pixel: 0 liscia, più alta più polverosa. |
+|  | `orloDentro` | Orlo verso il centro | raggi | 0,02–0,6 | 0,22 | Quanto la seta sfuma verso il centro, dove si ritira dal bordo. |
+|  | `orloFuori` | Orlo verso il bordo | raggi | 0,02–0,6 | 0,22 | Quanto ci mette la seta a diventare piena andando verso il bordo. |
+| Movimento | `velocita` | Velocità | × | 0–3 | 1 | Quanto scorre il tempo della seta e delle increspature; la posizione corrente si conserva. |
+|  | `ventoLargo` | Vento largo | raggi | 0–0,6 | 0,24 | Ampiezza dello strato di vento più ampio: curva le pieghe su tutto il disco. |
+|  | `ventoMedio` | Vento medio | raggi | 0–0,4 | 0,12 | Ampiezza dello strato di vento intermedio. |
+|  | `ventoFine` | Vento fine | raggi | 0–0,2 | 0,05 | Ampiezza dello strato di vento più fine: piccole ondulazioni. |
+|  | `torsione` | Torsione al bordo | × | 0–3 | 1 | Quanto la seta si torce verso il bordo nell’assegnazione sulla ruota (umore giro). |
+| Voce | `cupola` | Cupola | × | 0–2 | 1 | Quanto il volume gonfia la seta dal centro. |
+|  | `increspature` | Increspature | × | 0–3 | 1 | Ampiezza delle increspature che partono dal centro (voce, lettura, giro). |
+
+"Raggi" è una frazione del raggio del disco; "×" è un moltiplicatore.
+
+- **Moltiplicatori.** Sono i parametri che agiscono su un valore già pilotato da umori e voce. Scalano il valore finale; a ×1 il risultato è identico all'originale.
+- **Angoli.** Valgono come nello shader originale, che aveva componenti arrotondate: altezza della luce 35,47°, non 35°. Un angolo diverso ruota quei vettori della differenza, quindi ai valori predefiniti i vettori sono esattamente quelli di prima.
+- **Numeri della seta nello shader.** Finché gli uniform valgono i numeri della seta, lo shader usa i numeri scritti nel codice (`uSeta`, costante `SHADER` in `materiali.js`) e il disegno resta identico bit per bit a quello di prima del modulo. Con gli uniform il compilatore arrotonda in modo diverso, fino a 1/255 su pochi pixel. Se cambi un numero in `SHADER`, cambialo anche in `main` dello shader.
+- **Coefficienti non esposti.** Hanno un effetto visivo ma restano interni a `frammento.js`:
+  - intensità dei due riflessi (`0.12`, `0.32`);
+  - contrasto della luce (`1.15`);
+  - profondità del rilievo (`0.1` nella normale);
+  - zone lente di colore (`0.12`, `0.06`);
+  - scurimento al bordo (`0.1`);
+  - raggio del centro chiaro (`0.08–0.62`);
+  - quanto le pieghe muovono l'orlo (`0.1`);
+  - frequenza (`12`) e ampiezza (`0.3`) delle increspature;
+  - larghezza della cupola (`2.5`);
+  - pieghe secondarie (`9.5`, `15`).
+
+## Aggiungere un materiale e applicare un preset
+
+1. Nel banco di prova regola la seta, dai un nome al preset e premi *Esporta preset*. Copia il JSON.
+2. Il JSON si può usare in tre modi:
+   - **Nel banco**, con *Importa preset*.
+   - **Con l'API**: `creaTessuto(tela, { materiale: JSON.parse(testo) })` oppure `tessuto.imposta({ materiale: JSON.parse(testo) })`. È la stessa validazione del banco.
+   - **Nell'app**: in `materiali.js` aggiungi a `MATERIALI` una voce con l'oggetto `parametri` del preset, per esempio `fitta: { … }`. Poi in `adattatore.js` cambia `const MATERIALE = 'seta'` in `'fitta'` e ricarica la pagina dell'app. Se il nome non esiste o un parametro è fuori intervallo, l'app non si ferma: usa la seta e scrive in console quale valore correggere.
+
+La baseline in `tests/baseline-tessuto/` è quella della seta. Con un altro materiale nell'app i confronti deterministici risulteranno diversi, com'è giusto.
+
+## Aggiungere una fase
+
+Il tessuto legge tre segnali scritti da `materia.js`, senza mai ricalcolare stili o layout:
+- `data-accesso` sul body, che ha la precedenza: `attesa` → `quiete`, ogni altro valore → `benvenuto`;
+- `data-fase` sul body;
+- la classe `ruota-visibile` su `#tondo`: con `data-fase="analisi"` vale `giro`, l'assegnazione sulla ruota.
+
+Per una fase nuova di `materia.js`:
+
+1. **Scegli l'umore.** Se uno di quelli che ci sono va bene, aggiungi la fase al `switch` di `umorePer` in `umori.js`. Altrimenti aggiungi una riga a `UMORI`, con tutti e dodici i valori (`centro`, `pieno`, `chiarore`, `intensita`, `luce`, `tinta`, `pieghe`, `onde`, `verso`, `giro`, `velocita`, `respiro`; il significato è in cima al file), e collegala nel `switch`.
+2. **Fasi che vanno su `altro`.** Se la fase deve andare su `altro` di proposito, come `panoramica`, `dettaglio` ed `esito`, aggiungila a `FASI_ALTRO`.
+3. **Un segnale nuovo.** Se l'umore dipende da qualcosa che oggi il tessuto non legge, per esempio un'altra classe:
+   - aggiungilo al `MutationObserver` di `adattatore.js` (`attributeFilter`);
+   - passalo a `umorePer`;
+   - leggi solo attributi e classi.
+4. **Prova.** Prova l'umore nel banco di prova scegliendolo in *Fase*.
+
+Se dimentichi il punto 1, la fase va comunque su `altro`. Aprendo l'app da `localhost` o `127.0.0.1`, la console lo segnala una volta: `Tessuto: fase sconosciuta "…"`.
+
+## Verifiche
+
+`tests/baseline-tessuto/` contiene la baseline catturata prima del refactoring, gli strumenti per ripeterla e il resoconto delle misure:
+- **Banco deterministico:** orologio virtuale e impronte SHA-256 dei pixel. Lì ci sono i comandi.
+- **Screenshot del flusso reale.**
+- **Fluidità e tempo GPU.**
+
+Dopo ogni modifica al tessuto:
+
+```sh
+node strumenti/deterministico.mjs 9335 http://127.0.0.1:8767 /tmp/dopo
+node strumenti/confronta.mjs deterministico /tmp/dopo
+```
+
+Con la seta, tutti i casi della baseline devono risultare identici bit per bit.
+
+Misure sul Mac di sviluppo (M3 Pro, Chrome headless):
+- 60 fps nel flusso completo e durante la voce;
+- 0,52–0,59 ms netti per fotogramma di GPU a 2,4 Mpx, metodo `readPixels`.
+
+Sul Mac dell'installazione vanno rifatte con lo stesso metodo.
+
+## Target nativi
+
+Questa sezione dice cosa si riporta così com'è e cosa va riscritto per un renderer nativo: SkSL con Skia, SwiftUI con `colorEffect` (Metal), Android con AGSL (`RuntimeShader`). Qui non c'è codice nativo.
+
+**Si riporta così com'è (dati e formule, indipendenti dal renderer):**
+- **`UMORI`** (12 valori per 9 umori) e la mappa `umorePer` dagli stati dell'esperienza agli umori. Su un'altra piattaforma cambiano i segnali di partenza, non la tabella.
+- **`VOCE`, `RAFFICA`, `PIEGHE_MAX`** e le costanti di tempo: 1,6 s per l'umore, 0,9 s per la comparsa, 0,06 / 0,35 / 0,45 s per la voce, 0,55 s per la raffica, aggancio 0,005.
+- **L'avvicinamento** `x += (meta − x)·(1 − e^(−dt/τ))` con aggancio, il tempo integrato, la fase delle increspature (2,2 rad/s × (1 + voce)) e il respiro (periodo 7 s).
+- **Il volume.** In `materia.js` è l'RMS del segnale × 5, limitato a 1 e smussato al 25 % per fotogramma. Va ricalcolato dalla sorgente audio della piattaforma con la stessa formula.
+- **I materiali e i preset JSON**, con la stessa validazione. Le rotazioni degli angoli a partire dai vettori originali, la luce normalizzata e la direzione del riflesso (`normalize(luce + (0, 0, 1))`) si calcolano sulla CPU come in `Tessuto.js`.
+- **La matematica dello shader:** trama a tre strati di vento, altezza delle pieghe, normale per differenze finite (passo 1,5 pixel), luce diffusa più due riflessi, rampe calda e fredda, grana da hash senza `sin`, orlo e alfa. Sono funzioni pure su `float`/`vec`, quindi si traducono riga per riga in SkSL/AGSL (`half4 main(float2 coord)`) e in Metal per SwiftUI.
+
+**Richiede un'implementazione del renderer:**
+- **Ciclo dei fotogrammi e tempo.** Si usano `TimelineView` o `CADisplayLink` su iOS, `Choreographer` o l'animazione di Compose su Android, il ciclo dell'app su Skia, con lo stesso `dt` limitato a 50 ms. Con il movimento ridotto si smette di ridisegnare.
+- **Coordinate.** Lo shader WebGL usa `gl_FragCoord` con l'origine in basso. SkSL, AGSL e `colorEffect` danno la posizione in pixel con l'origine in alto. Va capovolta `y` (luce e pieghe sono orientate), oppure va cambiato il segno delle componenti `y` di luce e asse.
+- **Colori.**
+  - I token diventano risorse colore della piattaforma e arrivano come uniform `float3`.
+  - In AGSL conviene `layout(color) uniform half4` per la conversione dello spazio colore.
+  - In SwiftUI i colori vanno risolti nell'ambiente prima di passarli allo shader.
+- **Alfa premoltiplicato.** WebGL qui scrive `vec4(c·a, a)`. Skia e AGSL lavorano già premoltiplicati. Per `colorEffect` va verificato come la vista compone il risultato.
+- **Ritaglio del disco e tetto di pixel.** Il ritaglio è del contenitore (cerchio o clip), come `overflow: clip` qui. Il tetto di 2,4 Mpx si ottiene disegnando in una superficie più piccola e scalandola, perché `colorEffect` e `RuntimeShader` lavorano alla risoluzione della vista.
+- **Contesto e ricompilazione.** Perdita del contesto e ResizeObserver sono cose del browser. Sulle piattaforme native si gestiscono la ricreazione della superficie e il cambio di misura della vista. Lo shader si compila una volta e i materiali cambiano solo gli uniform.
+- **Identità bit per bit.** Il percorso con i numeri della seta (`uSeta`) serve a restare identici al WebGL di prima. Su un altro compilatore la seta sarà uguale all'occhio, non bit per bit: per i confronti servono soglie visive, non impronte.
+- **Precisione.** Lo shader chiede `highp` quando c'è. Su GPU mobili con `mediump` la grana e le pieghe fitte vanno ricontrollate a vista.
