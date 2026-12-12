@@ -21,6 +21,11 @@ export const UMORI = {
     coro:      { centro: .86, pieno: 0,   chiarore: 0,   intensita: .40, luce: .60, tinta: .75, pieghe: .85, onde: 0,   verso: 1,  giro: 0,   velocita: .28, respiro: .02 },
     altro:     { centro: .80, pieno: 0,   chiarore: 0,   intensita: .40, luce: .65, tinta: .70, pieghe: .70, onde: 0,   verso: 1,  giro: 0,   velocita: .25, respiro: 0 }
 };
+// Apertura del centro chiaro per la lettura. Ha tempi propri, indipendenti dalla voce e dall'umore.
+export const SPAZIO_TESTO = {
+    quiete: 0, benvenuto: .62, invito: .72, voce: 1, sospeso: 1,
+    lettura: .95, giro: 0, coro: 0, altro: 0
+};
 export const TAU_UMORE = 1.6;                  // s: il passaggio da un umore all'altro
 export const AGGANCIO = .005;                  // sotto questa differenza un valore è arrivato
 const CHIAVI = Object.keys(UMORI.quiete);

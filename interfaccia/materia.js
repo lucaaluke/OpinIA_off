@@ -6,7 +6,8 @@
  */
 import { animaAccesso, avviaContatoreAccesso, mostraCerchiAccesso, sfumaTestoAccesso } from './accesso/animazione.js';
 import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione, sfumaParoleRegistrazione } from './registrazione.js';
-import { animaAssegnazione, preparaLogoArticoli } from './articoli/animazione.js';
+import { animaAssegnazione } from './articoli/animazione.js';
+import { creaRagionamento } from './ragionamento.js';
 import { avviaTessuto } from './tessuto.js';
 
 (function () {
@@ -25,7 +26,9 @@ import { avviaTessuto } from './tessuto.js';
     const COLORI = [['#4e73f5', '#ffffff'], ['#ffdde2', '#19214a'], ['#dfc2f2', '#19214a'], ['#8b89e8', '#ffffff']];
     const riduci = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (riduci) Organismi.CONFIG.MOTO = 0;
-    avviaTessuto($('tessuto'), $('tondo'), $('accesso'), riduci);   // la seta nel cerchio: segue da sola fasi e voce
+    const tessuto = avviaTessuto($('tessuto'), $('tondo'), $('accesso'), riduci);
+    const animaGesto = tessuto?.reagisci;
+    let ragionamento = null;
 
     const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
     const finisciAnimazioni = (animazioni) => Promise.allSettled(animazioni.map((a) => a.finished));
@@ -49,9 +52,12 @@ import { avviaTessuto } from './tessuto.js';
 
     function impostaFase(nuova, mantieniGrafico = false) {
         if (nuova !== 'concetti') proseguiDaiConcetti?.();
-        if (fase === 'analisi' && nuova !== fase) {
-            azzeraTappe();
-            $('tondo').classList.remove('analisi-risultato');
+        if (nuova !== 'analisi') $('tondo').classList.remove('analisi-risultato');
+        if (ragionamento && nuova !== 'analisi' && nuova !== 'concetti') {
+            ragionamento.chiudi();
+            ragionamento = null;
+            chiudiElaborazione();
+            $('btnContinua').hidden = true;
         }
         contestoRegistrazione?.revert();
         contestoRegistrazione = null;
@@ -752,11 +758,8 @@ import { avviaTessuto } from './tessuto.js';
     }
     function pulisciTondo(mantieniGrafico = false) {
         chiudiElaborazione();
-        fermaRotazioneAnello();
         paroleMostrate = [];
         $('tondoFrase').replaceChildren();
-        $('tondoFrase').classList.remove(...CLASSI_CONCETTI);
-        $('tondoFraseSfocata')?.remove();
         $('tondoArticoli').replaceChildren();
         $('tondoStato').textContent = '';
         $('tondo').classList.remove('diviso', 'anello-attivo', 'grafico-piccolo', 'grafico-grande', 'grafico-via');
@@ -815,9 +818,7 @@ import { avviaTessuto } from './tessuto.js';
         $('tondoFrase').style.setProperty('--fs', 'calc(var(--d) * ' + f + ')');
     }
 
-    // ---------------------------------------------------------------- l'attesa: l'anello gira, in basso il passo in corso
-    // L'anello sfumato gira finché la macchina lavora e frena quando arriva il risultato.
-    // Intanto il server dice in che passo è (/avanzamento/<chiave>) e il messaggio in basso lo racconta.
+    // ---------------------------------------------------------------- messaggi dal server
     const MESSAGGI_PASSI = {
         coda: 'Un attimo, sto finendo un’altra opinione…',
         trascrizione: 'Sto trascrivendo la tua voce…',
@@ -826,38 +827,7 @@ import { avviaTessuto } from './tessuto.js';
         nuovo_diritto: 'Sto scrivendo un nuovo diritto…'
     };
     const INTERVALLO_AVANZAMENTO_MS = 300;
-    let rotazioneAnello = null, elaborazione = null;
-
-    function giraAnello() {
-        if (riduci) return;
-        const anello = $('elaboraAnello');
-        const trasformazione = getComputedStyle(anello).transform;
-        const matrice = new DOMMatrixReadOnly(trasformazione === 'none' ? undefined : trasformazione);
-        const angolo = Math.atan2(matrice.b, matrice.a) * 180 / Math.PI;
-        rotazioneAnello?.cancel();
-        rotazioneAnello = anello.animate([
-            { transform: 'rotate(' + angolo + 'deg)' },
-            { transform: 'rotate(' + (angolo + 360) + 'deg)' }
-        ], { duration: 3600, iterations: Infinity });
-    }
-    // dalla rotazione continua a fermo, con una breve frenata di 30°
-    async function frenaAnello() {
-        if (riduci || !rotazioneAnello) return;
-        const anello = rotazioneAnello.effect.target;
-        const matrice = new DOMMatrixReadOnly(getComputedStyle(anello).transform);
-        const angolo = Math.atan2(matrice.b, matrice.a) * 180 / Math.PI;
-        rotazioneAnello.cancel();
-        rotazioneAnello = anello.animate([
-            { transform: 'rotate(' + angolo + 'deg)' },
-            { transform: 'rotate(' + (angolo + 30) + 'deg)' }
-        ], { duration: 600, easing: 'cubic-bezier(.32,.64,.5,1)', fill: 'forwards' });
-        await rotazioneAnello.finished.catch(() => {});
-    }
-    function fermaRotazioneAnello() {
-        rotazioneAnello?.cancel();
-        rotazioneAnello = null;
-    }
-
+    let elaborazione = null;
     // il passo in corso, in basso, con il riflesso che scorre
     function scriviElaborazione(testo) {
         const p = $('tondoElabora');
@@ -870,81 +840,23 @@ import { avviaTessuto } from './tessuto.js';
         else p.appendChild(s);
     }
 
-    // Le tappe arrivate da /avanzamento restano in coda finché il cerchio non ha assorbito i concetti.
-    const TAPPA_INTERVALLO_MS = 900;
-    const TAPPA_FINALE_MS = 2400;      // tempo di lettura della motivazione prima della curva degli articoli
-    const tappe = { ricevute: 0, coda: [], timer: 0, ultimaMostrata: null, svuotata: null, centratura: null };
-    function azzeraTappe() {
-        clearTimeout(tappe.timer);
-        tappe.svuotata?.();
-        tappe.centratura?.cancel();
-        Object.assign(tappe, { ricevute: 0, coda: [], timer: 0, ultimaMostrata: null, svuotata: null, centratura: null });
-    }
-    function riceviTappe(elenco) {
-        if (!Array.isArray(elenco) || elenco.length <= tappe.ricevute) return;
-        const nuove = elenco.slice(tappe.ricevute);
-        tappe.ricevute = elenco.length;
-        tappe.coda.push(...nuove);
-        if ($('tondo').classList.contains('analisi-risultato') && !tappe.timer) prossimaTappa();
-    }
-    function mostraRisultatoAnalisi(anima = true) {
-        const tondo = $('tondo');
-        if (tondo.classList.contains('analisi-risultato')) return;
-        const cerchio = $('elaboraAnello').parentElement;
-        const prima = anima && !riduci ? cerchio.getBoundingClientRect() : null;
-        tondo.classList.add('analisi-risultato');
-        if (prima) {
-            const dopo = cerchio.getBoundingClientRect();
-            const spostamento = prima.top - dopo.top;
-            const stile = getComputedStyle(tondo);
-            tappe.centratura = cerchio.animate([
-                { transform: `translateY(${spostamento}px)` },
-                { transform: 'none' },
-            ], {
-                duration: Number.parseFloat(stile.getPropertyValue('--lento')) * 1000,
-                easing: stile.getPropertyValue('--curva-tondo').trim(),
-                fill: 'backwards',
-            });
+    // Le letture di /avanzamento contengono anche le tappe già mostrate.
+    function riceviTappe(e, dati) {
+        const passo = MESSAGGI_PASSI[dati?.passo];
+        if (!e.scena) {
+            if (passo) scriviElaborazione(passo);
+            return;
         }
-        if (!tappe.timer) prossimaTappa();
-    }
-    function prossimaTappa() {
-        tappe.timer = 0;
-        if (!tappe.coda.length) return;
-        const tappa = tappe.coda.shift();
-        mostraTappa(tappa);
-        tappe.ultimaMostrata = performance.now();
-        const durata = tappa?.tipo === 'scelta' && tappa.nota ? TAPPA_FINALE_MS : TAPPA_INTERVALLO_MS;
-        tappe.timer = setTimeout(prossimaTappa, durata);
-        if (!tappe.coda.length) {
-            tappe.svuotata?.();
-            tappe.svuotata = null;
+        const tappe = dati?.tappe || [];
+        for (const tappa of tappe.slice(e.ricevute)) {
+            if (tappa.tipo === 'scelta') {
+                e.scena.aggiungi({ testo: MESSAGGI_PASSI.articolo });
+                e.scelta = true;
+            }
+            e.scena.aggiungi(tappa);
         }
-    }
-    async function attendiTappe() {
-        if (tappe.coda.length) await new Promise((resolve) => { tappe.svuotata = resolve; });
-        if (tappe.ultimaMostrata === null) return;
-        const resta = TAPPA_FINALE_MS - (performance.now() - tappe.ultimaMostrata);
-        if (resta > 0) await pausa(resta);
-    }
-    function mostraTappa(tappa) {
-        const p = $('tondoElabora');
-        const t = document.createElement('span');
-        t.className = 'elabora-tappa';
-        const testo = document.createElement('span');
-        testo.className = 'elabora-tappa-testo';
-        testo.textContent = String(tappa?.testo || '');
-        t.appendChild(testo);
-        if (tappa?.nota) {
-            const nota = document.createElement('span');
-            nota.className = 'elabora-tappa-nota';
-            nota.textContent = String(tappa.nota);
-            t.appendChild(nota);
-        }
-        const precedente = p.querySelector('.elabora-tappa');
-        if (precedente) precedente.replaceWith(t);
-        else p.insertBefore(t, p.querySelector('.elabora-passo'));
-        p.scrollTop = 0;
+        e.ricevute = Math.max(e.ricevute, tappe.length);
+        if (passo && !e.scelta) e.scena.aggiungi({ testo: passo });
     }
     // L'articolo scelto può arrivare insieme al risultato: leggi /avanzamento un'ultima volta.
     async function ultimeTappe() {
@@ -955,7 +867,7 @@ import { avviaTessuto } from './tessuto.js';
         try {
             const res = await fetch('/avanzamento/' + e.chiave, { cache: 'no-store' });
             const dati = res.ok ? await res.json() : null;
-            if (elaborazione === e) riceviTappe(dati?.tappe);
+            if (elaborazione === e) riceviTappe(e, dati);
         } catch (err) {}
     }
     function chiaveAvanzamento() {
@@ -963,28 +875,22 @@ import { avviaTessuto } from './tessuto.js';
         return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
     }
     // messaggio: quello mostrato finché il server non dice il primo passo. Restituisce la chiave da mandare al server.
-    function avviaElaborazione(messaggio, testo = '', seguiAvanzamento = true) {
+    function avviaElaborazione(messaggio, scena = null) {
         chiudiElaborazione();
-        const e = {
-            chiave: chiaveAvanzamento(), timer: 0, finita: false,
-            testo, concetti: '', evidenza: null, assorbimento: null, movimenti: [],
-        };
+        const e = { chiave: chiaveAvanzamento(), timer: 0, finita: false, scena, ricevute: 0, scelta: false };
         elaborazione = e;
-        azzeraTappe();
-        $('tondoElabora').replaceChildren();
-        scriviElaborazione(messaggio);
-        if (fase !== 'trascrizione') giraAnello();
-        if (!seguiAvanzamento) return e.chiave;
+        if (scena) scena.aggiungi({ testo: messaggio });
+        else {
+            $('tondoElabora').replaceChildren();
+            scriviElaborazione(messaggio);
+        }
         const leggi = async () => {
             if (elaborazione !== e || e.finita) return;
             try {
                 const res = await fetch('/avanzamento/' + e.chiave, { cache: 'no-store' });
                 const dati = res.ok ? await res.json() : null;
                 if (elaborazione !== e || e.finita) return;
-                evidenziaAnalisi(e, dati?.concetti);
-                if (!riduci && dati?.passo === 'articolo' && e.evidenza) assorbiAnalisi(e);
-                else if (MESSAGGI_PASSI[dati?.passo]) scriviElaborazione(MESSAGGI_PASSI[dati.passo]);
-                riceviTappe(dati?.tappe);
+                riceviTappe(e, dati);
             } catch (err) {}
             if (elaborazione === e && !e.finita) e.timer = setTimeout(leggi, INTERVALLO_AVANZAMENTO_MS);
         };
@@ -994,78 +900,8 @@ import { avviaTessuto } from './tessuto.js';
     function chiudiElaborazione() {
         if (!elaborazione) return;
         clearTimeout(elaborazione.timer);
-        for (const { copia, animazione } of elaborazione.movimenti) {
-            animazione.cancel();
-            copia.remove();
-        }
         elaborazione = null;
     }
-
-    function evidenziaAnalisi(e, concetti) {
-        if (!e?.testo || !Array.isArray(concetti) || !concetti.length) return;
-        const chiave = JSON.stringify(concetti);
-        if (chiave === e.concetti) return;
-        e.concetti = chiave;
-        const p = $('tondoFrase');
-        const scroll = p.scrollTop;
-        scriviConEvidenze(p, e.testo, { concetti }, '', '');
-        paroleMostrate = [];
-        p.scrollTop = scroll;
-        p.querySelectorAll('.ck').forEach((segno, i) => {
-            segno.dataset.evidenza = segno.textContent;
-            segno.style.setProperty('--ritardo-evidenza', i * CONCETTI_INTERVALLO_MS + 'ms');
-        });
-        e.evidenza = finisciAnimazioni(p.getAnimations({ subtree: true })
-            .filter((a) => a.animationName === 'elabora-evidenzia'));
-    }
-
-    function assorbiAnalisi(e) {
-        if (!e?.evidenza) return;
-        e.assorbimento ??= e.evidenza.then(async () => {
-            if (elaborazione !== e || fase !== 'analisi') return false;
-            const frase = $('tondoFrase');
-            const segni = Array.from(frase.querySelectorAll('.ck[data-evidenza]'));
-            if (!segni.length) return false;
-            scriviElaborazione(MESSAGGI_PASSI.articolo);
-            const disco = $('tondoDisco');
-            const contorno = disco.getBoundingClientRect();
-            const cerchio = $('elaboraAnello').parentElement.getBoundingClientRect();
-            const lettura = frase.getBoundingClientRect();
-            const posizioni = segni.map((segno) => segno.getBoundingClientRect());
-            segni.forEach((segno, i) => {
-                segno.classList.add('elabora-assorbita');
-                const r = posizioni[i];
-                if (riduci || r.top < lettura.top || r.bottom > lettura.bottom) return;
-                // La copia vola sopra il disco, così può uscire dalla porzione scorrevole della frase.
-                const copia = document.createElement('span');
-                copia.className = 'elabora-parola';
-                copia.textContent = segno.textContent;
-                copia.setAttribute('aria-hidden', 'true');
-                copia.style.left = r.left - contorno.left + 'px';
-                copia.style.top = r.top - contorno.top + 'px';
-                copia.style.width = r.width + 'px';
-                disco.appendChild(copia);
-                const dx = cerchio.left + cerchio.width / 2 - r.left - r.width / 2;
-                const dy = cerchio.top + cerchio.height / 2 - r.top - r.height / 2;
-                const animazione = copia.animate([
-                    { transform: 'none', opacity: 1 },
-                    { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.25)', opacity: 0 },
-                ], {
-                    duration: CONCETTI_RACCOLTA_MS, delay: i * CONCETTI_RACCOLTA_STAGGER_MS,
-                    easing: CURVA_RACCOLTA_CONCETTI, fill: 'both',
-                });
-                e.movimenti.push({ copia, animazione });
-                animazione.finished.then(() => copia.remove(), () => copia.remove());
-            });
-            await finisciAnimazioni(e.movimenti.map(({ animazione }) => animazione));
-            e.movimenti = [];
-            if (elaborazione !== e) return false;
-            mostraRisultatoAnalisi();
-            return true;
-        });
-        return e.assorbimento;
-    }
-
     function scriviAnello(etichetta, testo, provvisorio) {
         $('anelloEtichetta').textContent = etichetta || '';
         const p = $('anelloTesto');
@@ -1154,7 +990,6 @@ import { avviaTessuto } from './tessuto.js';
     function avvisa(messaggio) {
         impostaFase('avviso');
         chiudiElaborazione();
-        fermaRotazioneAnello();
         $('tondo').classList.remove('anello-attivo');
         $('anello').classList.remove('gira');
         scriviAnello(String(messaggio).toUpperCase(), '');
@@ -1261,17 +1096,25 @@ import { avviaTessuto } from './tessuto.js';
             $('statoArduino').textContent = 'Arduino collegato · ultimo pulsante: pin ' + (Number(segnale[1]) + 1);
         }
         switch (segnale) {
-            case 'P1': apriRegistrazione(); break;
+            case 'P1':
+                animaGesto?.();
+                apriRegistrazione();
+                break;
             case 'P2':
                 if (pulsanteRegistrazionePremuto) break;
+                animaGesto?.();
                 pulsanteRegistrazionePremuto = true;
                 if ((fase === 'pronto' || fase === 'avviso' || fase === 'conferma') && puoParlare()) avviaAscolto(true);
                 break;
             case 'R2':
+                if (pulsanteRegistrazionePremuto) animaGesto?.();
                 pulsanteRegistrazionePremuto = false;
                 if (ascoltoDaArduino && fase === 'ascolto') fermaAscolto();
                 break;
-            case 'P3': azioneArduino()?.(); break;
+            case 'P3':
+                animaGesto?.();
+                azioneArduino()?.();
+                break;
         }
     }
 
@@ -1428,12 +1271,11 @@ import { avviaTessuto } from './tessuto.js';
 
     async function confermaInvio() {
         if (fase !== 'conferma' || !testoDaConfermare) return;
-        if (!riduci) preparaLogoArticoli();
         const testo = testoDaConfermare;
         const mio = ++sequenza;
         attesa = { testo, celle: [] };
-        impostaFase('analisi');
-        const chiave = avviaElaborazione(MESSAGGI_PASSI.concetti, testo);
+        const scena = avviaRagionamento();
+        const chiave = avviaElaborazione(MESSAGGI_PASSI.concetti, scena);
         $('letturaEtichetta').textContent = 'STO INTERPRETANDO LA TUA OPINIONE';
         scriviLettura(testo, null);
         try {
@@ -1449,19 +1291,11 @@ import { avviaTessuto } from './tessuto.js';
                 const turnoPronto = leggiTurno();
                 await ultimeTappe();
                 if (mio !== sequenza) return;
-                evidenziaAnalisi(elaborazione, dati.concetti);
-                frenaAnello();
-                const assorbiti = await assorbiAnalisi(elaborazione);
-                if (mio !== sequenza) return;
-                if (!assorbiti && tappe.coda.length) mostraRisultatoAnalisi();
-                await attendiTappe();
-                if (mio !== sequenza) return;
+                const scelta = elaborazione?.scelta;
                 chiudiElaborazione();
-                await mostraConcetti(dati, mio, turnoPronto, assorbiti);
+                await rivelaContributo(scena, dati, mio, turnoPronto, scelta);
             } else if (res.status === 503) {
                 chiudiElaborazione();
-                await frenaAnello();
-                if (mio !== sequenza) return;
                 attesa = null;
                 impostaFase('conferma');
                 scriviAnello('ANALISI NON DISPONIBILE ORA — RIPROVA TRA POCO', testo);
@@ -1473,78 +1307,21 @@ import { avviaTessuto } from './tessuto.js';
         } catch (e) {
             if (mio !== sequenza) return;
             chiudiElaborazione();
-            await frenaAnello();
-            if (mio !== sequenza) return;
+            // Un problema grafico dopo il salvataggio non deve suggerire un secondo invio.
+            if (!testoDaConfermare) {
+                console.error('Rivelazione del grafico interrotta', e);
+                tornaInizio();
+                controllaNuoviDati(true);
+                return;
+            }
             attesa = null;
             impostaFase('conferma');
             scriviAnello('IL SERVIZIO NON RISPONDE — RIPROVA', testo);
         }
     }
 
-    // Tempi della fase dei concetti chiave: prima si lascia leggere la frase, poi i concetti si accendono uno alla
-    // volta mentre il resto si sfoca; il resto sparisce e i concetti si raccolgono al centro del cerchio, dove
-    // restano un momento prima che compaia il grafico.
-    const CONCETTI_LETTURA_MS = 300;      // prima che parta l'evidenziazione: la frase nitida c'è già da tutta l'analisi
-    const CONCETTI_INTERVALLO_MS = 450;   // tra l'accensione di un concetto e il successivo
-    const CONCETTI_SOSTA_MS = 1000;       // concetti accesi e resto sfocato, dopo l'ultima evidenziazione
-    const CONCETTI_SPARISCE_MS = 900;     // il resto della frase svanisce mentre i concetti partono (come in materia.css)
-    const CONCETTI_RACCOLTA_MS = 1300;    // i concetti scivolano al centro del cerchio
-    const CONCETTI_RACCOLTA_STAGGER_MS = 110;
-    const CURVA_RACCOLTA_CONCETTI = 'cubic-bezier(.37, 0, .25, 1)';
-    const CONCETTI_AL_CENTRO_MS = 3000;   // i concetti fermi al centro, prima del grafico
-    const CLASSI_CONCETTI = ['concetti-accesi', 'contesto-via', 'concetti-raccolti', 'concetti-assorbiti'];
-
-    // La sfocatura del resto della frase non si anima sul testo (filter su testo inline: Chrome la ridisegna a ogni
-    // fotogramma e l'animazione va a scatti). Sopra la frase si mette una sua copia, già sfocata e su un livello
-    // proprio, con i concetti invisibili: si passa dall'una all'altra solo con l'opacità, che è fluida.
-    function preparaFraseSfocata(p) {
-        togliFraseSfocata();
-        const copia = p.cloneNode(true);
-        copia.id = 'tondoFraseSfocata';
-        copia.classList.add('tondo-frase-sfocata');
-        copia.setAttribute('aria-hidden', 'true');
-        p.after(copia);
-        return copia;
-    }
-    function togliFraseSfocata() {
-        const copia = $('tondoFraseSfocata');
-        if (copia) copia.remove();
-    }
-    function statoFrase(p, classe) {
-        p.classList.add(classe);
-        const copia = $('tondoFraseSfocata');
-        if (copia) copia.classList.add(classe);
-    }
-
-    // I concetti passano dalla loro posizione nella frase a una colonna al centro del cerchio, e nello stesso momento
-    // il resto della frase (la copia sfocata) svanisce: un solo movimento continuo, senza un'attesa a scena ferma tra
-    // l'evidenziazione e lo scivolamento. La copia ha una disposizione sua, quindi svanisce dov'era mentre i concetti
-    // si spostano. FLIP: si misura dove sono, si cambia la disposizione, si anima la differenza.
-    async function raccogliConcetti(p, segni, vivo) {
-        if (riduci) { togliFraseSfocata(); p.classList.add('contesto-via', 'concetti-raccolti'); return; }
-        const prima = segni.map((s) => s.getBoundingClientRect());
-        const copia = $('tondoFraseSfocata');
-        copia?.classList.add('contesto-via');
-        p.classList.add('contesto-via', 'concetti-raccolti');
-        const dopo = segni.map((s) => s.getBoundingClientRect());
-        const animazioni = segni.map((s, i) => {
-            const a = prima[i], b = dopo[i];
-            const dx = a.left + a.width / 2 - (b.left + b.width / 2);
-            const dy = a.top + a.height / 2 - (b.top + b.height / 2);
-            return s.animate([
-                { transform: 'translate(' + dx + 'px, ' + dy + 'px)' },
-                { transform: 'none' }
-            ], { duration: CONCETTI_RACCOLTA_MS, delay: i * CONCETTI_RACCOLTA_STAGGER_MS, easing: CURVA_RACCOLTA_CONCETTI, fill: 'backwards' });
-        });
-        const svanita = copia ? pausa(CONCETTI_SPARISCE_MS).then(() => copia.remove()) : null;
-        await finisciAnimazioni(animazioni);
-        await svanita;
-        if (!vivo()) return;
-    }
-
-    // ruota, se c'è, è il cerchio delle voci visto da vicino su cui gira l'assegnazione (ruotaAssegnazione)
+    // La curva degli articoli resta disponibile per le anteprime di gestione.
     async function mostraAssegnazioneArticolo(dati, mio, ruota = null) {
-        if (tappe.centratura) await tappe.centratura.finished.catch(() => {});
         if (mio !== sequenza || fase !== 'analisi') return;
         const codice = codiceDi(dati.articolo);
         if (!codice) return;
@@ -1556,40 +1333,8 @@ import { avviaTessuto } from './tessuto.js';
         return animaAssegnazione($('assegnazioneArticolo'), schede, codice, riduci,
             () => mio === sequenza && fase === 'analisi', ruota);
     }
-    // la frase con i concetti nel tondo; restituisce i segni dei concetti
-    function scriviFraseConcetti(dati, assorbiti) {
-        const p = $('tondoFrase');
-        p.classList.remove(...CLASSI_CONCETTI);
-        scriviConEvidenze(p, dati.testo, dati, '', '');
-        misuraFrase(dati.testo);
-        if (assorbiti) {
-            p.classList.add('concetti-assorbiti');
-            $('tondoStato').textContent = '';
-        }
-        return Array.from(p.querySelectorAll('.ck'));
-    }
     const turnoValido = (dati) => turnoStato && turnoStato.stato === 'aperto'
         && !('numero_turno' in dati && dati.numero_turno !== turnoStato.numero);
-    // gli articoli dove va l'opinione, ciascuno con i segni dei concetti che gli appartengono
-    function destinazioniDi(dati, segni) {
-        const assegnazioni = assegnazioniDi(dati);
-        const perIndice = new Map();
-        for (const a of assegnazioni) {
-            for (const i of a.indici_concetti || []) perIndice.set(i, codiceDi(a.articolo));
-        }
-        const destinazioni = new Map();
-        for (const segno of segni) {
-            const codice = perIndice.get(Number(segno.dataset.indice)) || codiceDi(dati.articolo);
-            if (!destinazioni.has(codice)) destinazioni.set(codice, []);
-            destinazioni.get(codice).push(segno);
-            segno.dataset.articolo = codice;
-        }
-        for (const a of assegnazioni) {
-            const codice = codiceDi(a.articolo);
-            if (!destinazioni.has(codice)) destinazioni.set(codice, []);
-        }
-        return destinazioni;
-    }
     // dopo l'ingresso dell'opinione il grafico diventa la schermata di riposo
     function chiudiConcetti() {
         rilasciaOpinioneInAttesa();
@@ -1600,108 +1345,68 @@ import { avviaTessuto } from './tessuto.js';
         controllaNuoviDati(true);
     }
 
-    async function mostraConcetti(dati, mio, turnoPronto = leggiTurno(), assorbiti = false) {
-        if (mio !== sequenza || fase !== 'analisi') return;
-        // Con i concetti già assorbiti, e senza il tasto Arduino da aspettare, l'assegnazione gira sulla ruota vera: il cerchio
-        // delle voci visto da vicino, che alla fine si allontana fino alla panoramica (ruotaAssegnazione).
-        let ruota = null;
-        if (assorbiti && !arduinoCollegato && !riduci && codiceDi(dati.articolo)) {
-            await turnoPronto;
-            if (mio !== sequenza || fase !== 'analisi') return;
-            if (turnoValido(dati)) {
-                ruota = preparaRuota(codiceDi(dati.articolo), Array.from(destinazioniDi(dati, []).keys()), () => {
-                    impostaFase('concetti');
-                    scriviFraseConcetti(dati, true);
-                });
+    function avviaRagionamento() {
+        ragionamento?.chiudi();
+        const scena = creaRagionamento($('tondo'), tessuto, riduci);
+        ragionamento = scena;
+        impostaFase('analisi');
+        scena.lettura = scena.inizia();
+        return scena;
+    }
+
+    async function rivelaContributo(scena, dati, mio, turnoPronto, scelta, prova = false) {
+        const vivo = () => mio === sequenza && scena === ragionamento;
+        const assegnazioni = assegnazioniDi(dati);
+        const codici = assegnazioni.map(a => codiceDi(a.articolo)).filter(Boolean);
+        if (!scelta) {
+            // Se manca l'ultima lettura di avanzamento, il risultato contiene comunque l'articolo.
+            scena.aggiungi({ testo: MESSAGGI_PASSI.articolo });
+            for (const a of assegnazioni) {
+                const titolo = a.titolo_articolo || articoli[codiceDi(a.articolo)]?.titolo;
+                scena.aggiungi({ testo: [a.articolo, titolo].filter(Boolean).join(' · ') });
             }
         }
-        await mostraAssegnazioneArticolo(dati, mio, ruota);
-        if (ruota?.fine) {
-            await ruota.fine;
-            if (mio === sequenza && fase === 'concetti') chiudiConcetti();
-            return;
-        }
-        if (mio !== sequenza || fase !== 'analisi') return;
-        const vivo = () => mio === sequenza && fase === 'concetti';
+        scena.completa();
+        await Promise.all([scena.lettura, turnoPronto]);
+        if (!vivo()) return;
         impostaFase('concetti');
-        const p = $('tondoFrase');
-        const segni = scriviFraseConcetti(dati, assorbiti);
-        if (!assorbiti) {
-            for (const nodo of Array.from(p.childNodes)) {
-                if (nodo.nodeType !== Node.TEXT_NODE) continue;
-                const contesto = document.createElement('span');
-                contesto.className = 'contesto-concetti';
-                nodo.replaceWith(contesto);
-                contesto.appendChild(nodo);
-            }
-            $('tondoStato').textContent = segni.length ? 'I CONCETTI CHIAVE' : 'NESSUN CONCETTO CHIAVE RICONOSCIUTO';
-            if (segni.length) preparaFraseSfocata(p);
-            else togliFraseSfocata();
-            if (!riduci && segni.length) {
-                await pausa(CONCETTI_LETTURA_MS);
-                if (!vivo()) return;
-            }
-            if (segni.length) statoFrase(p, 'concetti-accesi');
-            segni.forEach((s, i) => {
-                if (!riduci) s.style.setProperty('--ritardo-evidenza', i * CONCETTI_INTERVALLO_MS + 'ms');
-                s.classList.add('acceso');
-            });
-            if (!riduci) {
-                await finisciAnimazioni(p.getAnimations({ subtree: true }).filter((a) => a.animationName === 'tondo-evidenza'));
-                if (!vivo()) return;
-                await pausa(segni.length ? CONCETTI_SOSTA_MS : 680);
-                if (!vivo()) return;
-            }
-            if (segni.length) {
-                await raccogliConcetti(p, segni, vivo);
-                if (!vivo()) return;
-            }
-        }
         if (arduinoCollegato) {
-            $('tondoStato').textContent = 'PREMI IL TASTO AZIONE PER VEDERE IL GRAFICO';
             const continua = $('btnContinua');
+            continua.textContent = 'PREMI IL TASTO AZIONE PER VEDERE IL GRAFICO';
             continua.hidden = false;
-            await new Promise((resolve) => {
+            await new Promise(resolve => {
                 proseguiDaiConcetti = resolve;
                 aggiornaLedAzioneArduino();
             });
             proseguiDaiConcetti = null;
-            continua.hidden = true;
             aggiornaLedAzioneArduino();
-        } else if (!assorbiti && segni.length && !riduci) {
-            await pausa(CONCETTI_AL_CENTRO_MS);
         }
-        await turnoPronto;
         if (!vivo()) return;
+        await scena.sfumaLettura();
+        if (!vivo()) return;
+        $('btnContinua').hidden = true;
         if (!turnoValido(dati)) {
             tornaInizio();
             controllaNuoviDati(true);
             return;
         }
-        const destinazioni = destinazioniDi(dati, segni);
-        preparaSpicchi({ nuovi: destinazioni.keys() });
-        // il grafico compare già ravvicinato sul posto della nuova opinione...
-        const primo = Array.from(destinazioni.keys())
-            .map((codice) => spicchi.voci.find((v) => v.codice === codice && v.opinioni < v.n))
-            .find(Boolean);
-        if (primo && !riduci) muoviVista(inquadratura(primo, primo.opinioni + 1), 0);
-        $('tondo').classList.add('diviso', 'grafico-grande');
-        if (!riduci) await finisciAnimazioni($('tondoGrafico').getAnimations());
-        if (!vivo()) return;
-        await alimentaSpicchi(destinazioni, vivo, true);
-        if (!vivo()) return;
-        // ...poi si allontana piano fino alla panoramica, con le opinioni di tutti
-        if (primo && !riduci) {
-            await pausa(SP_SOSTA_RAVVICINATA_MS);
-            if (!vivo()) return;
-            await muoviVista('none', SP_ALLONTANA_MS, 'cubic-bezier(.55, 0, .2, 1)');
-            if (!vivo()) return;
-            await pausa(500);
-            if (!vivo()) return;
+        const conteggi = conteggiGrafico();
+        for (const codice of codici) {
+            if (prova && !conteggi.has(codice)) conteggi.set(codice, 1);
+            segnaDiscusso(codice);
         }
-        chiudiConcetti();
+        preparaSpicchi({}, conteggi);
+        const principale = codiceDi(dati.articolo);
+        const voce = spicchi.voci.find(v => v.codice === principale) || spicchi.voci.find(v => codici.includes(v.codice));
+        const pallino = voce?.bande.lastElementChild;
+        const tondo = $('tondo');
+        const lato = tondo.getBoundingClientRect().width;
+        tondo.classList.add('diviso', 'grafico-grande');
+        const scala = lato / tondo.getBoundingClientRect().width;
+        tondo.style.transform = 'scale(' + scala + ')';
+        await scena.rivela(pallino, scala);
+        if (vivo()) chiudiConcetti();
     }
-
     // ---------------------------------------------------------------- la panoramica del turno: il cerchio delle voci (Figma "speculiamo", nodo 6423:231)
     // I 54 articoli stanno in cerchio, in senso orario, raccolti nei 5 gruppi della Costituzione (MACRO). Ogni articolo è un raggio
     // con un pallino per opinione, dall'interno verso l'esterno e sempre più piccolo; un articolo senza opinioni ha un cerchio vuoto.
@@ -2193,7 +1898,7 @@ import { avviaTessuto } from './tessuto.js';
         pulisciTondo();
         impostaFase('analisi');
         $('tondoElabora').replaceChildren();
-        mostraRisultatoAnalisi(false);
+        $('tondo').classList.add('analisi-risultato');
         return mio;
     }
     async function aggiungiOpinioneProva() {
@@ -2219,7 +1924,7 @@ import { avviaTessuto } from './tessuto.js';
             $('statoOpinioniProva').textContent = 'Anteprima · ' + totale + (totale === 1 ? ' opinione di prova' : ' opinioni di prova');
             return spicchi?.voci.find((v) => v.codice === codice) || null;
         };
-        // come per un'opinione vera, l'assegnazione gira sulla ruota vera e si allontana fino alla panoramica
+        // L'anteprima di gestione conserva la ruota di assegnazione.
         let ruota = null;
         if (!riduci) {
             opinioniProva.set(codice, (opinioniProva.get(codice) || 0) + 1);
@@ -3002,18 +2707,28 @@ import { avviaTessuto } from './tessuto.js';
     ['pointerdown', 'keydown'].forEach((tipo) => window.addEventListener(tipo, mettiGuardia, { capture: true }));
     window.addEventListener('popstate', () => {
         guardia = false;
+        animaGesto?.();
         indietro();
         mettiGuardia();
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') { indietro(); return; }
+        if (e.key === 'Escape') {
+            if (!e.repeat) animaGesto?.();
+            indietro();
+            return;
+        }
         // E: dall'inizio si apre la panoramica (come il link ESPLORA LA MATERIA)
         // N: chi gestisce l'installazione avvia un nuovo turno quando quello in vista è concluso
-        if ((e.key === 'n' || e.key === 'N') && fase === 'inizio' && !e.repeat && turnoStato && turnoStato.stato === 'concluso') { avantiVeloce(); return; }
+        if ((e.key === 'n' || e.key === 'N') && fase === 'inizio' && !e.repeat && turnoStato && turnoStato.stato === 'concluso') {
+            animaGesto?.();
+            avantiVeloce();
+            return;
+        }
         if (e.code !== 'Space' || e.repeat) return;
         if (e.target && e.target.closest && e.target.closest('button, input, textarea')) return;
         e.preventDefault();
+        animaGesto?.();
         if (fase === 'dettaglio') { chiudiDettaglio(); return; }
         premiCerchio();
     });
@@ -3072,17 +2787,13 @@ import { avviaTessuto } from './tessuto.js';
         const mio = ++sequenza;
         chiudiAccesso();
         pulisciTondo();
-        impostaFase('analisi');
+        impostaFase('conferma');
         focus = perChiave[chiaveDi(dati)] || null;
-        const turnoPronto = leggiTurno();
         scriviAnello('', dati.testo);
-        avviaElaborazione(MESSAGGI_PASSI.concetti, dati.testo, false);
-        evidenziaAnalisi(elaborazione, dati.concetti);
-        const assorbiti = await assorbiAnalisi(elaborazione);
-        if (mio !== sequenza) return;
-        frenaAnello();
-        chiudiElaborazione();
-        return mostraConcetti(dati, mio, turnoPronto, assorbiti);
+        const scena = avviaRagionamento();
+        scena.aggiungi({ testo: MESSAGGI_PASSI.concetti });
+        if (dati.concetti?.length) scena.aggiungi({ testo: 'Concetti chiave: ' + dati.concetti.join(' · ') });
+        return rivelaContributo(scena, dati, mio, leggiTurno(), false, true);
     }
     window.Materia = { provaSpicchi, provaConcetti, get organismi() { return organismi; }, get gruppi() { return gruppi; }, apriGruppo: impostaGruppo, get fase() { return fase; }, renderer, apriDettaglio };
 })();

@@ -9,13 +9,42 @@
  */
 import { leggiColori } from './token.js';
 import { PARAMETRI, SHADER, valida, risolvi } from './materiali.js';
-import { UMORI, avvicina, avvicinaUmore } from './umori.js';
+import { UMORI, SPAZIO_TESTO, avvicina, avvicinaUmore } from './umori.js';
 import { VOCE, RAFFICA, PIEGHE_MAX, creaVoce } from './voce.js';
 import { creaRenderer, PIXEL_MAX } from './renderer.js';
 
 const TAU_PRESENZA = .9;                // s: la seta che compare alla prima accensione
 const VELOCITA_ONDE = 2.2;              // rad/s: quanto corrono le increspature (più la voce)
 const PERIODO_RESPIRO = 7;              // s
+const ANGOLO_AUREO = Math.PI * (3 - Math.sqrt(5));
+const PRESA = .16 / 1.5;                // frazione del gesto, la trama si tende prima dell'orlo
+const PRESA_ORLO = .32 / 1.5;
+const FINE_RILASCIO = Math.exp(-5);
+
+// Presa quadratica, poi rilascio esponenziale. La velocità è nulla al culmine
+// e la forza torna esattamente a zero alla fine del gesto.
+function richiamo(t, presa) {
+    if (t >= 1) return 0;
+    if (t < presa) return 1 - (1 - t / presa) ** 2;
+    const r = (t - presa) / (1 - presa);
+    return (Math.exp(-5 * r * r) - FINE_RILASCIO) / (1 - FINE_RILASCIO);
+}
+
+// L'angolo cambia solo alla nascita del gesto. Direzione e durata restano
+// solidali alla singola piega anche quando arriva un altro tocco.
+function creaTocco(x, y, angolo) {
+    const deviazione = .85 * Math.sin(angolo);
+    return {
+        onda: [x, y, 0, 0],   // posizione, tempo normalizzato, forza
+        direzione: [Math.cos(deviazione), Math.sin(deviazione)],
+        durata: 1.5 + .22 * Math.cos(angolo)
+    };
+}
+function avanzaTocco({ onda, durata }, dt) {
+    if (onda[2] >= 1) return;
+    onda[2] = Math.min(1, onda[2] + dt / durata);
+    onda[3] = richiamo(onda[2], PRESA);
+}
 
 // il volume che materia.js scrive sul body durante l'ascolto
 const livelloDellaPagina = () => Number.parseFloat(document.body.style.getPropertyValue('--livello')) || 0;
@@ -38,6 +67,7 @@ function uniformiDelMateriale(m) {
     const lungaMezzo = Math.hypot(luce[0], luce[1], luce[2] + 1);
     const u = {
         uFrequenza: m.frequenza,
+        uDrappeggio: m.drappeggio,
         uAsse: ruota(SHADER.asse, radianti(m.inclinazione - PARAMETRI.inclinazione.predefinito)),
         uVento: [m.ventoLargo, m.ventoMedio, m.ventoFine],
         uDirezioneLuce: luce,
@@ -75,7 +105,7 @@ function controlla(props) {
                 if (x === null || Object.hasOwn(UMORI, x)) v.fase = x ?? 'quiete';
                 else errori.push(`fase sconosciuta: ${JSON.stringify(x)} (umori: ${Object.keys(UMORI).join(', ')})`);
                 break;
-            case 'livello': case 'tinta':
+            case 'livello': case 'tinta': case 'spazioTesto':
                 if (x === null || tra0e1(x)) v[k] = x; else errori.push(`${k}: serve un numero tra 0 e 1 (o null), non ${JSON.stringify(x)}`);
                 break;
             case 'pieno': case 'ridotto':
@@ -97,11 +127,12 @@ function controlla(props) {
 //   fase            la chiave di UMORI da cui partire, già arrivata; predefinita 'quiete', come all'avvio dell'app
 //   livello         il volume, 0-1; senza, si legge --livello dallo stile inline del body a ogni fotogramma
 //   tinta           0-1, al posto della tinta dell'umore; pieno: true/false, al posto del "pieno" dell'umore
+//   spazioTesto     apertura animata del centro chiaro, 0-1. Con null segue l'umore.
 //   ridotto         movimento ridotto (tempo fermo, niente raffiche, onde, torsione e cupola); senza, si legge
 //                   prefers-reduced-motion quando il tessuto nasce (come faceva l'app) e quando si passa null
 //   risoluzioneMax  il tetto di pixel della tela; predefinito 2,4 milioni
-// Restituisce { imposta, distruggi, attivo }. attivo è false se la tela non può disegnare (niente WebGL o shader non
-// compilati): la tela resta trasparente e imposta non ha effetti visibili. Opzioni non valide lanciano un TypeError.
+// Restituisce { imposta, reagisci, guidaLuce, apertura, distruggi, attivo }. attivo è false senza WebGL o con shader non
+// compilati. La tela resta trasparente e imposta non ha effetti visibili. Opzioni non valide lanciano un TypeError.
 export function creaTessuto(tela, opzioni = {}) {
     if (!(tela instanceof HTMLCanvasElement)) throw new TypeError('Tessuto: serve un elemento <canvas>');
     if (istanze.has(tela)) throw new Error('Tessuto: su questa tela c’è già un tessuto: usa imposta(), oppure distruggi() prima di crearne un altro');
@@ -110,6 +141,15 @@ export function creaTessuto(tela, opzioni = {}) {
 
     let m = iniziali.materiale ?? risolvi('seta');
     let fase = iniziali.fase ?? 'quiete';
+    let spazioFisso = iniziali.spazioTesto ?? null;
+    let spazio = spazioFisso ?? SPAZIO_TESTO[fase];
+    // Durante una sequenza sincronizzata il chiamante pilota la luce con il
+    // proprio orologio. Gli umori continuano a evolvere sotto la sequenza.
+    let luceGuidata = null;
+    function guidaLuce(luce) {
+        luceGuidata = luce;
+        ridisegna = true;
+    }
     let livelloFisso = iniziali.livello ?? null, tintaFissa = iniziali.tinta ?? null, pienoFisso = iniziali.pieno ?? null;
     let ridottoFisso = iniziali.ridotto ?? null;
     let riduci = ridottoFisso ?? preferenzaRidotta();
@@ -125,6 +165,12 @@ export function creaTessuto(tela, opzioni = {}) {
     let ridisegna = false;   // un valore visibile è cambiato: si ridisegna anche a tempo fermo
     let tempo = 40, faseOnde = 0, presenza = 0;   // tempo 40: pieghe già ben disposte
     const voce = creaVoce();
+    // La tensione segue il parlato con inerzia. Ogni cambio di umore dà un colpo breve.
+    let impulso = 0, tensione = 0;
+    let angoloGesto = 0;
+    const riposo = creaTocco(0, 0, 0);
+    riposo.onda[2] = 1;
+    let tocco = riposo, precedente = riposo;
     const renderer = creaRenderer(tela, {
         costanti: { ...leggiColori(), ...uniformiDelMateriale(m) },
         pixelMax: iniziali.risoluzioneMax ?? PIXEL_MAX,
@@ -132,6 +178,26 @@ export function creaTessuto(tela, opzioni = {}) {
         alRipristino: () => { presenza = 0; }
     });
     let distrutto = false;
+
+    // Con un clic si tende la stoffa sotto il dito. I comandi senza posizione partono dal centro.
+    function reagisci(evento) {
+        if (distrutto || riduci || !renderer?.pronto) return;
+        let x = 0, y = 0;
+        if (evento?.detail > 0) {
+            const rect = tela.getBoundingClientRect();
+            const raggio = Math.min(rect.width, rect.height) / 2;
+            const dx = evento.clientX - rect.left - rect.width / 2;
+            const dy = rect.top + rect.height / 2 - evento.clientY;
+            // I pulsanti esterni tirano il bordo del disco dalla loro parte.
+            const scala = Math.max(1, raggio, Math.hypot(dx, dy));
+            x = dx / scala;
+            y = dy / scala;
+        }
+        precedente = tocco;
+        angoloGesto = (angoloGesto + ANGOLO_AUREO) % (2 * Math.PI);
+        tocco = creaTocco(x, y, angoloGesto);
+        impulso = 1;
+    }
 
     function imposta(props = {}) {
         if (distrutto) throw new Error('Tessuto: questo tessuto è stato distrutto');
@@ -142,34 +208,61 @@ export function creaTessuto(tela, opzioni = {}) {
             renderer?.aggiorna(uniformiDelMateriale(m));
             ridisegna = true;
         }
-        if ('fase' in v) fase = v.fase;
+        if ('fase' in v && v.fase !== fase) {
+            fase = v.fase;
+            impulso = 1;
+        }
         if ('livello' in v) livelloFisso = v.livello;
+        if ('spazioTesto' in v) spazioFisso = v.spazioTesto;
         if ('tinta' in v) tintaFissa = v.tinta;
         if ('pieno' in v) pienoFisso = v.pieno;
         if ('ridotto' in v) {
             ridottoFisso = v.ridotto;
             riduci = ridottoFisso ?? preferenzaRidotta();
+            if (riduci) {
+                tocco = precedente = riposo;
+                impulso = tensione = 0;
+            }
             ridisegna = true;
         }
         if ('risoluzioneMax' in v) renderer?.cambiaTetto(v.risoluzioneMax);
         bersaglio = meta();
     }
-    if (!renderer) return { imposta, distruggi() { distrutto = true; }, get attivo() { return false; } };
+    if (!renderer) return { imposta, reagisci, guidaLuce, get apertura() { return spazio; }, distruggi() { distrutto = true; }, get attivo() { return false; } };
     istanze.set(tela, true);
     let tPrec = performance.now();
 
     const valori = {};
+    const risucchio = [0, 0, 0];
     function disegna(ora) {
         const respiro = riduci ? 0 : stato.respiro * Math.sin(ora / 1000 * 2 * Math.PI / PERIODO_RESPIRO);
         const limita = (x) => Math.min(1, Math.max(0, x));
         const v = voce.voce, r = voce.raffica;
+        // Il bordo risponde subito anche quando il centro è trasparente (accesso e grafico).
+        const gesto = Math.min(1, richiamo(tocco.onda[2], PRESA_ORLO) + richiamo(precedente.onda[2], PRESA_ORLO));
+        valori.uTocco = tocco.onda;
+        valori.uPrecedente = precedente.onda;
+        valori.uDirezioneTocco = tocco.direzione;
+        valori.uDirezionePrecedente = precedente.direzione;
+        valori.uSpazioTesto = luceGuidata?.apertura ?? spazio;
+        risucchio[0] = luceGuidata?.risucchio ?? 0;
+        risucchio[1] = luceGuidata?.giro ?? 0;
+        risucchio[2] = luceGuidata?.nucleo ?? 0;
+        valori.uRisucchio = risucchio;
         valori.uTempo = tempo;
+        valori.uTensione = riduci ? 0 : tensione;
         valori.uFaseOnde = faseOnde;
         valori.uPresenza = presenza;
-        valori.uCentro = limita(stato.centro + respiro);
+        valori.uCentro = limita(stato.centro + respiro - .13 * gesto);
         valori.uPieno = stato.pieno;
         valori.uChiarore = limita(stato.chiarore + VOCE.chiarore * v);
-        valori.uIntensita = stato.intensita;
+        valori.uIntensita = limita(stato.intensita + .18 * gesto);
+        if (luceGuidata) {
+            const peso = luceGuidata.stoffa;
+            valori.uPieno += (1 - valori.uPieno) * peso;
+            valori.uIntensita += (1 - valori.uIntensita) * peso;
+            valori.uChiarore *= 1 - .85 * peso;
+        }
         valori.uLuce = limita(stato.luce + VOCE.luce * v);
         valori.uTinta = stato.tinta;
         // i moltiplicatori del materiale scalano il valore finale di umore e voce
@@ -187,16 +280,33 @@ export function creaTessuto(tela, opzioni = {}) {
         const dt = Math.min(.05, Math.max(0, (ora - tPrec) / 1000));
         tPrec = ora;
         if (!renderer.pronto || tela.width < 2) return;
+        avanzaTocco(tocco, dt);
+        avanzaTocco(precedente, dt);
+        // Segue direttamente il nuovo ingombro, anche se cambia a metà movimento.
+        // Si allarga subito per le parole in arrivo e cede spazio alla seta con più calma.
+        const apertura = spazioFisso ?? SPAZIO_TESTO[fase];
+        if (riduci && spazio !== apertura) ridisegna = true;
+        spazio = riduci ? apertura : avvicina(spazio, apertura, apertura > spazio ? .14 : .25, dt);
         const livello = livelloFisso ?? livelloDellaPagina();
         voce.passo(livello, ora, dt, riduci);
+        if (riduci || !m.drappeggio) {
+            impulso = tensione = 0;
+        } else {
+            const spinta = Math.min(1, impulso + .65 * voce.voce + .35 * voce.raffica);
+            // Il drappeggio segue la sillaba in fretta e si distende più lentamente, senza rimbalzo.
+            const tau = spinta > tensione ? .10 : .24;
+            tensione += (spinta - tensione) * (1 - Math.exp(-dt / tau));
+            impulso *= Math.exp(-dt / .32);
+        }
         presenza = avvicina(presenza, 1, TAU_PRESENZA, dt);
         const arrivato = avvicinaUmore(stato, bersaglio, dt);
         // con meno movimento il tessuto sta fermo: si ridisegna solo quando cambia l'umore, la voce o il materiale
         if (riduci && !ridisegna && arrivato && voce.voce === livello && presenza === 1 && voce.raffica === 0) return;
         // il tempo si integra: cambiare velocità cambia il passo, non la posizione
         if (!riduci) {
-            tempo += dt * (stato.velocita + VOCE.velocita * voce.voce + RAFFICA.velocita * voce.raffica) * m.velocita;
-            faseOnde += dt * stato.verso * VELOCITA_ONDE * (1 + voce.voce) * m.velocita;
+            const passo = dt * (luceGuidata?.moto ?? 1);
+            tempo += passo * (stato.velocita + VOCE.velocita * voce.voce + RAFFICA.velocita * voce.raffica) * m.velocita;
+            faseOnde += passo * stato.verso * VELOCITA_ONDE * (1 + voce.voce) * m.velocita;
         }
         disegna(ora);
         ridisegna = false;
@@ -204,7 +314,7 @@ export function creaTessuto(tela, opzioni = {}) {
     richiesta = requestAnimationFrame(frame);
 
     return {
-        imposta,
+        imposta, reagisci, guidaLuce, get apertura() { return spazio; },
         // ferma il ciclo, scollega observer e ascoltatori, libera programma e buffer e lascia la tela trasparente
         distruggi() {
             if (distrutto) return;

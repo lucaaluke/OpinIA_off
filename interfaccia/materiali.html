@@ -8,7 +8,20 @@
 <link rel="stylesheet" href="materia.css">
 <style>
     /* Solo il banco: il pannello e la finestra dei preset, con i token di materia.css */
-    .banco-pannello { position: fixed; z-index: 5; top: var(--space-s); right: var(--space-s); width: var(--sx); }
+    .banco-pannello { position: fixed; z-index: 5; top: var(--space-s); right: var(--space-s); width: var(--sx); max-height: calc(100dvh - 2 * var(--space-s)); overflow-y: auto; }
+    .banco-messaggio {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 48%;
+        margin: 0;
+        color: var(--color-neutral-b);
+        font-size: clamp(var(--font-size-2), calc(var(--d) * .032), var(--font-size-5));
+        font-weight: var(--font-weight-medium);
+        text-align: center;
+        pointer-events: none;
+    }
     .banco-preset {
         width: var(--dett);
         padding: var(--space-m);
@@ -54,6 +67,7 @@
     <div class="tondo-disco">
         <div class="pano-sfondo" aria-hidden="true"></div>
         <canvas class="tessuto" id="tessuto" aria-hidden="true"></canvas>
+        <p id="messaggio" class="banco-messaggio" aria-live="polite"></p>
     </div>
 </main>
 <aside class="banco-pannello" id="pannello" aria-label="Regolazioni del tessuto"></aside>

@@ -48,6 +48,7 @@ const PARENTESI = { raggio: 89.67, spessore: 21.82, arco: 42.8 };
 // Dove si trova la parentesi, nelle coordinate della traccia: da lì parte l'anello.
 function partenzaTraccia(traccia, parentesi, sinistra) {
     const riquadro = traccia.getBoundingClientRect();
+    if (!riquadro.width) return null;  // con il tessuto gli anelli sono nascosti
     const forma = parentesi.getBoundingClientRect();
     const unita = riquadro.width / traccia.viewBox.baseVal.width;
     const bordo = ((sinistra ? forma.left : forma.right) - riquadro.left) / unita;
@@ -90,7 +91,8 @@ export function mostraCerchiAccesso(contesto, accesso, completa) {
         timeline.set(livelli, { willChange: 'transform, opacity' }, 0);
         // ogni parentesi diventa la traccia scura nello stesso punto, che cresce e si chiude nel cerchio
         tracce.forEach((traccia, indice) => {
-            timeline.from(traccia.querySelectorAll('circle'), { attr: partenzaTraccia(traccia, parentesi[indice], indice === 0) }, 0);
+            const attr = partenzaTraccia(traccia, parentesi[indice], indice === 0);
+            if (attr) timeline.from(traccia.querySelectorAll('circle'), { attr }, 0);
         });
         timeline
             .to(parentesi, { opacity: 0, duration: dissolvenza / 2 }, 0)

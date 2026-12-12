@@ -23,9 +23,10 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
 
     const costanti = { ...iniziali };
     let u = null, risorse = null;   // risorse: programma, shader e buffer, da liberare in distruggi()
-    // un numero è un float, un array di 2 o 3 numeri un vec2 o un vec3
+    // Un numero è un float, gli array sono vettori di 2, 3 o 4 componenti.
     function uniforme(nome, valore) {
         if (!Array.isArray(valore)) gl.uniform1f(u[nome], valore);
+        else if (valore.length === 4) gl.uniform4fv(u[nome], valore);
         else if (valore.length === 3) gl.uniform3fv(u[nome], valore);
         else gl.uniform2fv(u[nome], valore);
     }
@@ -59,10 +60,10 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
     let pronto = prepara();
     if (!pronto) return null;
 
-    // valori: { uNome: numero } per gli uniform che cambiano a ogni fotogramma
+    // Uniform che cambiano a ogni fotogramma, compresi i vettori dei tocchi.
     function disegna(valori) {
         gl.uniform2f(u.uRis, tela.width, tela.height);
-        for (const nome in valori) gl.uniform1f(u[nome], valori[nome]);
+        for (const nome in valori) uniforme(nome, valori[nome]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 

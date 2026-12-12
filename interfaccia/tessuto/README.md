@@ -1,6 +1,6 @@
 # Il tessuto
 
-La seta in WebGL dentro il cerchio di OpinIA. È disegnata da un solo shader su un triangolo che copre la tela, nei colori dei token di `materia.css`. Cambia umore con le fasi dell'esperienza e risponde alla voce.
+La seta in WebGL dentro il cerchio di OpinIA. È disegnata da un solo shader su un triangolo che copre la tela, nei colori dei token di `materia.css`. Cambia umore con le fasi dell'esperienza e risponde alla voce e ai gesti.
 
 L'app la avvia da `interfaccia/tessuto.js` (`avviaTessuto`, chiamato da `materia.js`). Lo stesso modulo si può usare da solo con `creaTessuto`, come fa il banco di prova.
 
@@ -10,9 +10,10 @@ L'app la avvia da `interfaccia/tessuto.js` (`avviaTessuto`, chiamato da `materia
 | `renderer.js` | Contesto e programma WebGL 1, uniform, misura della tela con tetto di pixel, perdita e ripristino del contesto, disegno. |
 | `shader/vertice.js`, `shader/frammento.js` | Il GLSL, esportato come stringa. |
 | `token.js` | Legge i cinque colori dai token CSS e li normalizza in `#rrggbb` con un canvas 2D. |
-| `materiali.js` | I parametri del materiale (valore predefinito, intervallo, unità, effetto), il preset `seta`, la validazione e l'esportazione dei preset. |
+| `materiali.js` | I parametri del materiale (valore predefinito, intervallo, unità, effetto), i preset `seta` e `raso`, la validazione e l'esportazione dei preset. |
 | `umori.js` | La tabella `UMORI`, l'avvicinamento morbido ai valori e la mappa fase di OpinIA → umore. |
 | `voce.js` | `VOCE`, `RAFFICA`, `PIEGHE_MAX` e gli inseguitori del volume. |
+| `spazioTesto.js` | Misura le righe rispetto al centro del disco per calcolare l'apertura del bianco. |
 | `adattatore.js` | Il collegamento con OpinIA: legge `data-fase`, `data-accesso` e la classe `ruota-visibile` e sposta la tela tra il disco dell'accesso e il tondo. |
 
 Il banco di prova sta fuori da questa cartella: `interfaccia/materiali.html` e `interfaccia/materiali.js`.
@@ -27,10 +28,14 @@ Se `macchina.py` gira in HTTPS con un certificato, usa `https://` e l'indirizzo 
 
 Mostra lo stesso disco dell'app: stesse classi di `materia.css`, stessi token e lo stesso renderer, con il fondo della panoramica (`--color-neutral-100`) dietro la seta. Ha una sua tela e non avvia il flusso di OpinIA: niente microfono, Arduino o chiamate al server.
 
-Il pannello, in alto a destra, contiene:
+L'app e il banco partono da `raso`. Per provare `seta` aggiungi `?materiale=seta` all'indirizzo. Tocca il disco in due punti diversi a breve distanza per vedere le pieghe sovrapporsi. Puoi provare lo stesso gesto durante il parlato attivando *Sillabe*.
+
+Nel pannello in alto a destra trovi questi controlli.
 
 - **FPS:** grafico del ritmo dei fotogrammi. È un'indicazione, non una misura del tempo GPU (vedi *Verifiche*).
 - **Fase:** la chiave di `UMORI` verso cui va la seta. Il passaggio è morbido come nell'app (τ 1,6 s).
+- **Spazio testo** regola il centro chiaro da 0 a 1. Cambiando fase si ripristina il valore previsto per quell'umore. La regolazione resta nella sessione e il preset del materiale rimane invariato.
+- **Simula cambio testo** alterna un saluto, una frase e un paragrafo. Il centro segue la misura di ciascun testo. Al quarto clic il testo scompare e il banco ripristina l'apertura della fase.
 - **Pieghe**, **Luce e superficie**, **Movimento:** i parametri del materiale (tabella sotto).
 - **Voce:**
   - *Livello simulato* da 0 a 1;
@@ -72,13 +77,54 @@ tessuto.distruggi();
 
 Importare il modulo non fa niente. L'istanza nasce quando chiami `creaTessuto`.
 
-`creaTessuto(tela, opzioni)` restituisce `{ imposta(props), distruggi(), attivo }`. Le opzioni e le proprietà di `imposta` sono le stesse:
+`creaTessuto(tela, opzioni)` restituisce `{ imposta(props), reagisci(evento), guidaLuce(luce), apertura, distruggi(), attivo }`.
+
+`reagisci(evento)` prende un evento `click` e fa partire una piega dal punto toccato, oppure dal bordo più vicino per i pulsanti esterni. `reagisci()` e le attivazioni da tastiera partono dal centro. La piega dura circa 1,5 s e può sovrapporsi alla precedente anche a fase invariata. Con movimento ridotto il gesto non avvia animazioni.
+
+Direzione e durata variano a ogni gesto, anche toccando lo stesso punto. La presa segue una curva quadratica. La trama raggiunge la massima trazione dopo circa 160 ms e l'orlo dopo circa 320 ms. Nel rilascio la forza decade in modo esponenziale mentre la piega rallenta, si allarga e scende. Durante il parlato la tensione segue il volume con una salita più rapida della discesa.
+
+### Riutilizzare l'apertura del centro
+
+Per una nuova schermata di OpinIA aggiungi in `TESTI` di `adattatore.js` i selettori dei testi visibili nella fase. Scegli i singoli paragrafi o pulsanti. Il centro si adatta alla riga più lontana dal centro del disco, con un margine per la lettura. Per i testi scorrevoli conta la parte visibile. L'adattatore aggiorna la misura quando cambiano il contenuto o le dimensioni, al massimo una volta per fotogramma.
+
+Nel parlato l'apertura minima è 0,70. Durante la trascrizione si conserva almeno lo spazio dell'ultima frase per evitare che la scomparsa delle parole provvisorie faccia restringere il bianco. Il volume continua a muovere la seta sul bordo.
+
+Per scegliere manualmente la misura di una schermata puoi usare un attributo sul body.
+
+```js
+document.body.dataset.spazioTesto = '0.85';
+// Alla chiusura del messaggio, anche se il flusso viene interrotto
+delete document.body.dataset.spazioTesto;
+```
+
+In un componente autonomo puoi ricalcolare l'apertura dopo ogni modifica al testo o alle dimensioni.
+
+```js
+import { misuraSpazioTesto } from './tessuto/spazioTesto.js';
+
+tessuto.imposta({ spazioTesto: misuraSpazioTesto(tela, [titolo, paragrafo]) });
+```
+
+Il valore 0 lascia libera la seta. A 1 il centro usa il token `--color-neutral-100` sul 60% circa del diametro, con una sfumatura verso le pieghe. Con `null` torna al valore dell'umore in `SPAZIO_TESTO` di `umori.js`.
+
+L'apertura segue direttamente la nuova misura con una curva esponenziale (τ di 140 ms in apertura e 250 ms in chiusura). Se il contenuto cambia durante il movimento, la nuova misura sostituisce la precedente. A ingombro invariato il centro resta fermo. Con movimento ridotto la misura cambia subito.
+
+### Dalla conferma al grafico
+
+Per regolare le sei fasi modifica [`TEMPI` ed `EASING` in ragionamento.js](../ragionamento.js). Le durate sono in millisecondi. `passaggioPallino` e i valori di `ingresso` sono frazioni del collasso e della rivelazione. `TEMPI.messaggi` controlla la cadenza e le dissolvenze. Se il turno tarda a rispondere o è collegato Arduino, l'ultimo messaggio rimane visibile fino all'arrivo dei dati o alla conferma manuale.
+
+Il controller legge `tessuto.apertura` alla conferma e passa a `guidaLuce` un oggetto aggiornato a ogni fotogramma. `apertura` può superare 1 al culmine, `stoffa` regola la copertura della seta e `moto` la velocità. Durante il collasso lo shader riceve in `uRisucchio` l'avanzamento radiale (`risucchio`), la rotazione (`giro`) e il raggio relativo del pallino (`nucleo`). La spirale si stringe verso il punto SVG che cresce al centro. `guidaLuce(null)` restituisce il controllo agli umori. La misura automatica dei testi riprende quando viene rimosso `data-ragionamento` dal tondo.
+
+### Opzioni del tessuto
+
+Le opzioni e le proprietà di `imposta` sono le stesse.
 
 | Proprietà | Valori | Senza valore, o con `null` |
 |---|---|---|
 | `materiale` | Il nome di un materiale di `materiali.js`, un oggetto di parametri o un preset esportato. I parametri mancanti prendono il valore della seta. | `'seta'` |
 | `fase` | Una chiave di `UMORI`: `quiete`, `benvenuto`, `invito`, `voce`, `sospeso`, `lettura`, `giro`, `coro`, `altro`. | `'quiete'`, come all'avvio dell'app |
 | `livello` | Numero da 0 a 1. `0` è un valore valido. | Si legge `--livello` dallo stile inline del body a ogni fotogramma (lo scrive `materia.js` durante l'ascolto). |
+| `spazioTesto` | Apertura del centro chiaro da 0 a 1. | Il valore di `SPAZIO_TESTO` per l'umore attivo |
 | `tinta` | Numero da 0 a 1 al posto della tinta dell'umore. `0` è valido. | La tinta dell'umore |
 | `pieno` | `true` o `false` al posto del valore "pieno" dell'umore. `false` è valido. | Il valore dell'umore, interpolato |
 | `ridotto` | `true` o `false`: movimento ridotto. | `prefers-reduced-motion`, letto quando il tessuto nasce e quando passi `null`. Come faceva l'app, i cambi non vengono seguiti in diretta. |
@@ -111,7 +157,8 @@ Il tempo della seta si integra (`tempo += dt · velocità`): cambiare velocità 
 
 | Gruppo | Parametro | Etichetta nel pannello | Unità | Intervallo | Seta | Effetto |
 |---|---|---|---|---|---|---|
-| Pieghe | `inclinazione` | Direzione | ° | 0–180 | 30,1735 | Direzione delle pieghe lunghe: 0° orizzontali, 90° verticali. |
+| Pieghe | `drappeggio` | Drappeggio | | 0–1 | 0 | Allunga i riflessi lungo i fili e tende la stoffa con la voce, i gesti e i cambi di umore. |
+|  | `inclinazione` | Direzione | ° | 0–180 | 30,1735 | Direzione delle pieghe lunghe: 0° orizzontali, 90° verticali. |
 |  | `ampiezza` | Ampiezza | × | 0–2 | 1 | Quanto sono alte le pieghe, in ogni umore e con la voce (moltiplica il valore finale, tetto compreso). |
 |  | `frequenza` | Frequenza | rad per raggio | 2–12 | 6 | Quante pieghe principali attraversano il disco: più alta, pieghe più fitte e sottili. |
 | Luce e superficie | `direzioneLuce` | Direzione luce | ° | 0–360 | 137,4896 | Da dove arriva la luce: 0° da destra, 90° dall’alto, 180° da sinistra. |
@@ -152,7 +199,7 @@ Il tempo della seta si integra (`tempo += dt · velocità`): cambiare velocità 
 2. Il JSON si può usare in tre modi:
    - **Nel banco**, con *Importa preset*.
    - **Con l'API**: `creaTessuto(tela, { materiale: JSON.parse(testo) })` oppure `tessuto.imposta({ materiale: JSON.parse(testo) })`. È la stessa validazione del banco.
-   - **Nell'app**: in `materiali.js` aggiungi a `MATERIALI` una voce con l'oggetto `parametri` del preset, per esempio `fitta: { … }`. Poi in `adattatore.js` cambia `const MATERIALE = 'seta'` in `'fitta'` e ricarica la pagina dell'app. Se il nome non esiste o un parametro è fuori intervallo, l'app non si ferma: usa la seta e scrive in console quale valore correggere.
+   - **Nell'app** aggiungi a `MATERIALI` in `materiali.js` una voce con l'oggetto `parametri` del preset, per esempio `fitta: { … }`. Apri l'app con `?materiale=fitta`. Per renderlo predefinito cambia `?? 'raso'` in `?? 'fitta'` in `adattatore.js`. Se il nome non esiste o un parametro è fuori intervallo, l'app usa la seta e scrive in console quale valore correggere.
 
 La baseline in `tests/baseline-tessuto/` è quella della seta. Con un altro materiale nell'app i confronti deterministici risulteranno diversi, com'è giusto.
 

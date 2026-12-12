@@ -23,7 +23,9 @@ const INCLINAZIONE = gradi(Math.atan2(A[1], A[0]));                    // 30,17�
 // gruppo: il gruppo del pannello; unita: come si legge il valore; effetto: cosa si vede
 export const PARAMETRI = {
     // pieghe
-    inclinazione:    { gruppo: 'pieghe', etichetta: 'Direzione', predefinito: INCLINAZIONE, min: 0, max: 180, passo: .5, unita: '°',
+    drappeggio:      { gruppo: 'pieghe', etichetta: 'Drappeggio', predefinito: 0, min: 0, max: 1, passo: .01, unita: '',
+        effetto: 'Raccoglie le pieghe, allunga i riflessi lungo i fili e tende il tessuto con la voce e i cambi di fase.' },
+    inclinazione:    { gruppo: 'pieghe', etichetta: 'Direzione', predefinito: INCLINAZIONE, min: 0, max: 180, passo: .1, unita: '°',
         effetto: 'Direzione delle pieghe lunghe: 0° orizzontali, 90° verticali.' },
     ampiezza:        { gruppo: 'pieghe', etichetta: 'Ampiezza', predefinito: 1, min: 0, max: 2, passo: .01, unita: '×',
         effetto: "Quanto sono alte le pieghe, in ogni umore e con la voce (moltiplica il valore finale, tetto compreso)." },
@@ -65,7 +67,14 @@ export const PARAMETRI = {
 // I materiali con un nome. Per aggiungerne uno: copia qui l'oggetto "parametri" di un preset esportato dal banco di
 // prova (interfaccia/materiali.html); i parametri che mancano prendono il valore della seta.
 export const MATERIALI = {
-    seta: Object.freeze(Object.fromEntries(Object.entries(PARAMETRI).map(([nome, p]) => [nome, p.predefinito])))
+    seta: Object.freeze(Object.fromEntries(Object.entries(PARAMETRI).map(([nome, p]) => [nome, p.predefinito]))),
+    raso: Object.freeze({
+        drappeggio: .36, inclinazione: 135.2, ampiezza: 1.59, frequenza: 3.5,
+        direzioneLuce: 195.5, altezzaLuce: 28.5, larghezzaRaso: 1.43, larghezzaLucido: 1.07,
+        grana: .023, orloDentro: .32, orloFuori: .33, velocita: 1.27,
+        ventoLargo: .34, ventoMedio: .15, ventoFine: .145,
+        torsione: .85, cupola: .98, increspature: .85
+    })
 };
 
 const oggetto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);

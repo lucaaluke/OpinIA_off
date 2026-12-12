@@ -7,22 +7,54 @@
 import { Pane } from 'tweakpane';
 import * as Essenziali from '@tweakpane/plugin-essentials';
 import { creaTessuto } from './tessuto/Tessuto.js';
-import { PARAMETRI, MATERIALI, valida, esporta } from './tessuto/materiali.js';
-import { UMORI } from './tessuto/umori.js';
+import { PARAMETRI, MATERIALI, risolvi, valida, esporta } from './tessuto/materiali.js';
+import { UMORI, SPAZIO_TESTO } from './tessuto/umori.js';
+import { misuraSpazioTesto } from './tessuto/spazioTesto.js';
 
 const $ = (id) => document.getElementById(id);
 const SILLABE_AL_SECONDO = 4;
 
-const materiale = { ...MATERIALI.seta };                                    // legato agli slider
-const sessione = { nome: 'seta', fase: 'voce', livello: 0, sillabe: false };   // non fa parte del preset
+const richiesta = new URLSearchParams(location.search).get('materiale');
+const anteprimaRaso = richiesta === 'raso';
+const sessione = { nome: richiesta === 'seta' ? 'seta' : 'raso', fase: 'voce', livello: anteprimaRaso ? .6 : 0, sillabe: anteprimaRaso };
+sessione.spazioTesto = SPAZIO_TESTO[sessione.fase];
+const materiale = risolvi(sessione.nome);
 const tessuto = creaTessuto($('tessuto'), { materiale, fase: sessione.fase, livello: sessione.livello });
+document.querySelector('.tondo-disco').addEventListener('click', tessuto.reagisci);
 
 // ---------------------------------------------------------------- pannello
 const pannello = new Pane({ container: $('pannello'), title: 'Tessuto' });
 pannello.registerPlugin(Essenziali);
 const fps = pannello.addBlade({ view: 'fpsgraph', label: 'FPS', rows: 2 });
+const messaggio = $('messaggio');
+const esempi = ['Buongiorno', 'Ogni voce dà forma', 'Vorrei più spazi verdi nel mio quartiere e percorsi sicuri per raggiungere la scuola a piedi.', ''];
+let esempio = 0;
+pannello.addButton({ title: 'Carica raso' }).on('click', () => riallinea(risolvi('raso'), 'raso'));
+pannello.addButton({ title: 'Ripristina seta' }).on('click', ripristinaSeta);
 pannello.addBinding(sessione, 'fase', { label: 'Fase', options: Object.fromEntries(Object.keys(UMORI).map((k) => [k, k])) })
-    .on('change', ({ value }) => tessuto.imposta({ fase: value }));
+    .on('change', ({ value }) => {
+        messaggio.textContent = '';
+        esempio = 0;
+        sessione.spazioTesto = SPAZIO_TESTO[value];
+        spazioTesto.refresh();
+        tessuto.imposta({ fase: value, spazioTesto: null });
+    });
+const spazioTesto = pannello.addBinding(sessione, 'spazioTesto', { label: 'Spazio testo', min: 0, max: 1, step: .01 })
+    .on('change', ({ value }) => tessuto.imposta({ spazioTesto: value }));
+function adattaMessaggio() {
+    const apertura = misuraSpazioTesto($('tessuto'), [messaggio]);
+    sessione.spazioTesto = apertura ?? SPAZIO_TESTO[sessione.fase];
+    spazioTesto.refresh();
+    tessuto.imposta({ spazioTesto: apertura });
+}
+pannello.addButton({ title: 'Simula cambio testo' }).on('click', () => {
+    messaggio.textContent = esempi[esempio];
+    esempio = (esempio + 1) % esempi.length;
+    adattaMessaggio();
+});
+new ResizeObserver(() => {
+    if (messaggio.textContent) adattaMessaggio();
+}).observe(messaggio);
 if (!tessuto.attivo) pannello.addBlade({ view: 'text', label: 'Avviso', parse: String, value: 'WebGL non disponibile' });
 
 const cartelle = {
@@ -51,7 +83,6 @@ const preset = pannello.addFolder({ title: 'Preset' });
 preset.addBinding(sessione, 'nome', { label: 'Nome' });
 preset.addButton({ title: 'Esporta preset' }).on('click', esportaPreset);
 preset.addButton({ title: 'Importa preset' }).on('click', importaPreset);
-preset.addButton({ title: 'Ripristina seta' }).on('click', ripristinaSeta);
 
 // i valori del materiale tornano nel pannello senza passare dagli slider (che li arrotonderebbero al passo)
 function riallinea(parametri, nome) {

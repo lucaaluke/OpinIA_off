@@ -1,11 +1,11 @@
 // Il flusso completo dell'app con il server di prova: accesso, registrazione con il microfono finto, trascrizione,
-// conferma, analisi, assegnazione sulla ruota, ritorno all'inizio.
+// conferma, ragionamento, rivelazione del grafico, ritorno all'inizio.
 // Con FOTO=1 salva uno screenshot nei momenti chiave (confronto visivo, a tempo reale: non deterministico).
 // Senza, misura solo il ritmo dei fotogrammi (gli screenshot fermerebbero il compositore e falserebbero la misura).
 // Con SENZA=1 il contesto WebGL del tessuto viene negato: la stessa misura senza la seta, per riferimento.
 // Con VOCE_FORTE=1 l'AnalyserNode restituisce una voce sintetica (4 sillabe al secondo, --livello da ~0,2 a ~0,8) al posto
 // del tono debole del microfono finto: il resto del percorso (materia.js, --livello, tessuto) è quello vero.
-// Con RIDUCI=1 il browser chiede movimento ridotto (l'app allora non mostra la ruota: l'assegnazione non si raggiunge).
+// Con RIDUCI=1 il browser chiede movimento ridotto e il grafico segue direttamente la lettura.
 // uso: [FOTO=1] [SENZA=1] [VOCE_FORTE=1] [RIDUCI=1] node flusso.mjs <porta Chrome> <server> <cartella>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +16,7 @@ const FOTO = !!process.env.FOTO, SENZA = !!process.env.SENZA, VOCE_FORTE = !!pro
 fs.mkdirSync(cartella, { recursive: true });
 const cdp = await collega(porta);
 const fase = (f) => `document.body.dataset.fase === '${f}'`;
+const passaggio = (nome) => `document.getElementById('tondo').dataset.ragionamento === '${nome}'`;
 const clic = (id) => `document.getElementById('${id}').click()`;
 // nome: la cattura (stessi nomi del banco deterministico); fai: cosa fare; aspetta: la condizione; attesa: ms dopo la condizione
 const PASSI = [
@@ -28,9 +29,14 @@ const PASSI = [
     { attesa: 5000, segno: 'voce-fine' },
     { nome: '06-trascrizione', fai: clic('anello'), aspetta: fase('trascrizione'), attesa: 800 },
     { nome: '07-conferma', aspetta: fase('conferma'), attesa: 1500 },
-    { nome: '08-analisi', fai: clic('btnConferma'), aspetta: fase('analisi'), attesa: 1500 },
-    { nome: '10-assegnazione', aspetta: `${fase('analisi')} && document.getElementById('tondo').classList.contains('ruota-visibile')`, attesa: 700 },
-    { nome: '09-concetti', aspetta: fase('concetti'), attesa: 1200 },
+    { nome: '08-analisi', fai: clic('btnConferma'), aspetta: passaggio(RIDUCI ? 'lettura' : 'contrazione'), attesa: 650 },
+    ...RIDUCI ? [] : [
+        { nome: '08-riapertura', aspetta: passaggio('riapertura'), attesa: 600 },
+        { nome: '09-accelerazione', aspetta: passaggio('accelerazione'), attesa: 3400 },
+        { nome: '09-tensione', aspetta: passaggio('tensione'), attesa: 150 },
+        { nome: '10-collasso', aspetta: passaggio('collasso'), attesa: 820 },
+        { nome: '10-rivelazione', aspetta: passaggio('rivelazione'), attesa: 1300 }
+    ],
     { nome: '11-inizio', aspetta: fase('inizio'), attesa: 2500 }
 ];
 
@@ -67,7 +73,7 @@ for (const p of PASSI) {
     if (p.segno) await cdp.valuta(`window.__segni.push(['${p.segno}', performance.now()]); 1`);
     if (!p.nome) continue;
     const stato = await cdp.valuta(`(() => { const t = document.getElementById('tessuto'), b = document.body;
-        return { fase: b.dataset.fase, accesso: b.dataset.accesso || null, rec: b.hasAttribute('data-rec'), ruota: document.getElementById('tondo').classList.contains('ruota-visibile'),
+        return { fase: b.dataset.fase, accesso: b.dataset.accesso || null, rec: b.hasAttribute('data-rec'), ragionamento: document.getElementById('tondo').dataset.ragionamento || null,
             livello: b.style.getPropertyValue('--livello') || null, dpr: devicePixelRatio,
             stessaTela: t === window.__telaIniziale && document.querySelectorAll('canvas#tessuto, canvas.tessuto').length === 1, ...window.__conta,
             tela: { w: t.width, h: t.height, cssW: Math.round(t.getBoundingClientRect().width), genitore: t.parentElement.id || t.parentElement.className, prima: t.previousElementSibling?.className } }; })()`);
@@ -78,7 +84,7 @@ for (const p of PASSI) {
         voce.file = p.nome + '.jpg';
     }
     catture.push(voce);
-    console.log(p.nome.padEnd(20), stato.fase, stato.accesso || '-', stato.ruota ? 'ruota' : '', `tela ${stato.tela.w}x${stato.tela.h} in ${stato.tela.genitore}`, 'livello', stato.livello,
+    console.log(p.nome.padEnd(20), stato.fase, stato.accesso || '-', stato.ragionamento || '', `tela ${stato.tela.w}x${stato.tela.h} in ${stato.tela.genitore}`, 'livello', stato.livello,
         `stessa tela ${stato.stessaTela} contesti ${stato.contesti} programmi ${stato.programmi}`);
 }
 const ritmo = await cdp.valuta(`(() => {

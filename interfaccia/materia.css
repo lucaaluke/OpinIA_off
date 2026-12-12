@@ -1220,73 +1220,10 @@ body:not([data-fase="trascrizione"]):not([data-fase="analisi"]) .elabora-passo {
     transition: opacity .5s ease-out;
 }
 body[data-gruppo="inizio"] .tondo-frase, body[data-gruppo="esito"] .tondo-frase { opacity: 0; }
-/* Quando i concetti chiave si accendono (.concetti-accesi) il resto della frase si sfoca leggermente, così l'occhio
-   va ai concetti. La sfocatura sta in una copia della frase sovrapposta (.tondo-frase-sfocata, creata da
-   preparaFraseSfocata): ha i concetti invisibili ed è sfocata una volta sola, su un livello suo. L'animazione è solo
-   un passaggio di opacità tra la frase nitida e la copia, così resta fluida.
-   --sfocatura-contesto regola quanto: .08em è circa 2 px con il testo alla dimensione normale. */
-.tondo-frase { --sfocatura-contesto: .08em; }
-.tondo-frase .contesto-concetti { transition: opacity .9s var(--curva-tondo) .45s; }
-.tondo-frase.concetti-accesi:not(.tondo-frase-sfocata) .contesto-concetti { opacity: 0; }
-.tondo-frase-sfocata {
-    z-index: 3;
-    opacity: 0;
-    filter: blur(var(--sfocatura-contesto));
-    will-change: opacity;
-    transition: opacity 1.3s var(--curva-tondo);
-}
-.tondo-frase-sfocata .ck { visibility: hidden; }
-.tondo-frase-sfocata .ck::before { content: none; }
-.tondo-frase-sfocata.concetti-accesi { opacity: 1; }
-/* Poi il resto svanisce (.contesto-via, .9s come CONCETTI_SPARISCE_MS) mentre i concetti si raccolgono in colonna
-   al centro del cerchio (.concetti-raccolti; lo scivolamento lo anima raccogliConcetti). Svanisce solo l'opacità:
-   far crescere la sfocatura costringeva a ricalcolarla a ogni fotogramma, proprio prima dello scivolamento. */
-.tondo-frase-sfocata.contesto-via { opacity: 0; transition: opacity .9s var(--curva-tondo); }
-@media (prefers-reduced-motion: reduce) {
-    .tondo-frase .contesto-concetti, .tondo-frase-sfocata, .tondo-frase-sfocata.contesto-via { transition: none; }
-}
-/* Prepara il livello del tratto rosa prima che inizi a disegnarsi. */
-.tondo-frase:not(.tondo-frase-sfocata) .ck::before { will-change: transform, opacity; }
-.tondo-frase.contesto-via .ck { will-change: transform; }
-.tondo-frase.concetti-raccolti { top: 50%; transform: translate(-50%, -50%); }
-.tondo-frase.concetti-raccolti .contesto-concetti { display: none; }
-.tondo-frase.concetti-raccolti .ck { display: block; width: fit-content; margin: .18em auto; }
-.tondo.diviso .contesto-concetti { opacity: 0; }
 .tondo-frase .w { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .tondo-frase .w.nuova { animation: tondo-parola .38s var(--curva-tondo) both; }
 @keyframes tondo-parola { from { opacity: 0; transform: translateY(.16em); } }
-/* i concetti: un tratto rosa sfumato si disegna sotto ogni parola, da sinistra a destra (Vector 132-137) */
-.tondo-frase .ck {
-    display: inline-block;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    position: relative;
-    isolation: isolate;
-    background: none !important;
-    color: inherit !important;
-    box-shadow: none !important;
-}
-.tondo-frase .ck::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    left: -.12em;
-    right: -.12em;
-    top: .1em;
-    height: 1.04em;
-    border-radius: 1em;
-    background: radial-gradient(ellipse at center, #ffdde2 58%, rgba(255, 221, 226, .84) 75%, transparent 100%);
-    opacity: 0;
-    transform: scaleX(0);
-    transform-origin: left center;
-}
-.tondo-frase .ck.acceso::before { animation: tondo-evidenza .9s var(--curva-tondo) var(--ritardo-evidenza, 0ms) both; }
-@keyframes tondo-evidenza { to { opacity: 1; transform: scaleX(1); } }
-@media (prefers-reduced-motion: reduce) {
-    .tondo-frase .ck.acceso::before { animation: none; opacity: 1; transform: none; }
-}
-
-/* Elaborazione: opinione sopra il disco che mostra le tappe, dal frame Figma 103:173. */
+/* Elaborazione e anteprima di assegnazione. */
 .tondo-elaborazione { display: contents; }
 .elabora-anello { display: none; }
 body[data-fase="analisi"] { background: var(--color-neutral-b); }
@@ -1323,39 +1260,6 @@ body[data-fase="analisi"] .tondo-frase {
     color: inherit;
     pointer-events: auto;
     overflow-wrap: anywhere;
-}
-body[data-fase="analisi"] :is(.tondo-frase, .elabora-parola) {
-    font-size: clamp(var(--font-size-2), calc(var(--d) * 24 / 838), var(--font-size-5));
-    font-weight: var(--font-weight-medium);
-    line-height: normal;
-}
-.elabora-parola {
-    position: absolute;
-    z-index: 4;
-    background: var(--blu);
-    color: var(--color-neutral-100);
-    text-align: center;
-    overflow-wrap: anywhere;
-    pointer-events: none;
-}
-.tondo-frase .elabora-assorbita, .tondo-frase.concetti-assorbiti { visibility: hidden; }
-body[data-fase="analisi"] .tondo-frase .ck[data-evidenza]::before {
-    content: attr(data-evidenza) / "";
-    z-index: 1;
-    inset: 0;
-    height: auto;
-    border-radius: 0;
-    background: var(--blu);
-    color: var(--color-neutral-100);
-    opacity: 1;
-    transform: none;
-    user-select: none;
-    pointer-events: none;
-    animation: elabora-evidenzia var(--lento) var(--curva-tondo) var(--ritardo-evidenza, 0ms) both;
-}
-@keyframes elabora-evidenzia { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@media (prefers-reduced-motion: reduce) {
-    body[data-fase="analisi"] .tondo-frase .ck[data-evidenza]::before { animation: none; }
 }
 body[data-fase="analisi"] .tondo-elaborazione {
     --d-elaborazione: max(calc(var(--d) * 300 / 838), min(calc(var(--d) / 2), calc(var(--space-xxl) * 4)));
@@ -1414,7 +1318,88 @@ body[data-fase="analisi"] .tondo.analisi-risultato .tondo-elaborazione {
 }
 body[data-fase="analisi"] .tondo.analisi-risultato .tondo-elabora { width: 70%; max-height: 70%; }
 
-/* Assegnazione: logo, curva degli articoli e indicatore, dai frame Figma 12–13.5. */
+/* Dalla conferma al grafico. La sequenza e le dissolvenze sono in ragionamento.js. */
+body:has(#tondo[data-ragionamento]) { background: var(--color-neutral-b); }
+body:has(#tondo[data-ragionamento])::after,
+body:has(#tondo[data-ragionamento]) .testata,
+#tondo[data-ragionamento] :is(.tondo-stato, .tondo-aura, .tondo-tempo, .tondo-anello, .elabora-anello),
+#tondo[data-ragionamento] .tondo-disco::before,
+#tondo[data-ragionamento] .tondo-disco::after { display: none; }
+#tondo[data-ragionamento]:not(.grafico-grande) { --d: min(100vw, 100dvh); }
+#tondo[data-ragionamento] .tondo-disco {
+    color: var(--color-neutral-b);
+    background: var(--color-neutral-100);
+    box-shadow: none;
+    cursor: default;
+}
+#tondo[data-ragionamento],
+#tondo[data-ragionamento] :is(.tondo-frase, .tondo-elabora, .elabora-tappa, .azioni, .tondo-grafico, .pano-centro, .pano-sfondo, .pano-testo, .pano-alone-gruppo) {
+    transition: none;
+    animation: none;
+}
+#tondo[data-ragionamento] .tondo-registrazione,
+#tondo[data-ragionamento] .tondo-elaborazione { display: contents; }
+#tondo[data-ragionamento] .tondo-frase {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(76%, max(calc(var(--d) * 376 / 838), 24ch));
+    max-height: none;
+    overflow: hidden;
+    pointer-events: none;
+    font-size: clamp(var(--font-size-2), calc(var(--d) * 24 / 838), var(--font-size-5));
+    font-weight: var(--font-weight-medium);
+    line-height: normal;
+}
+#tondo[data-ragionamento] .tondo-elabora {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    display: grid;
+    /* Un'unica cella stabile, anche mentre si sovrappongono due messaggi. */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: stretch;
+    font-size: clamp(var(--font-size-1), calc(var(--d) * .019), var(--font-size-2));
+    width: min(22em, 72%);
+    height: min(8.5em, 48%);
+    overflow: hidden;
+    opacity: 1;
+    color: inherit;
+    pointer-events: auto;
+}
+#tondo[data-ragionamento] .elabora-tappa {
+    grid-area: 1 / 1;
+    display: block;
+    align-content: safe center;
+    overflow: auto;
+    scrollbar-width: none;
+    font-size: inherit;
+    line-height: 1.32;
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+}
+#tondo[data-ragionamento] .elabora-tappa-nota {
+    display: block;
+    margin-top: .5em;
+    color: var(--color-neutral-b);
+    font-size: .9em;
+    font-weight: var(--font-weight-light);
+    line-height: 1.3;
+}
+#tondo[data-ragionamento] .azioni { top: 81%; }
+#tondo[data-ragionamento] #btnContinua { max-width: calc(var(--d) * .67); white-space: normal; }
+#tondo[data-ragionamento] .tessuto { transform-origin: center; }
+#tondo[data-ragionamento="collasso"].senza-seta .tessuto {
+    mask-image: radial-gradient(circle closest-side, var(--color-neutral-b) var(--orlo-raccolta, 100%), transparent 100%);
+}
+#tondo[data-ragionamento].senza-seta .tessuto {
+    background:
+        radial-gradient(circle closest-side, var(--color-neutral-100) var(--bagliore, 0%), transparent 100%),
+        conic-gradient(var(--lavanda), var(--pervinca), var(--rosa), var(--lavanda), var(--pervinca), var(--lavanda));
+}
+
+/* Assegnazione: logo, curva degli articoli e indicatore per le anteprime. */
 .assegnazione-articolo {
     position: absolute;
     inset: 0;
