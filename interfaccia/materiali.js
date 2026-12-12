@@ -9,7 +9,7 @@ import * as Essenziali from '@tweakpane/plugin-essentials';
 import { creaTessuto } from './tessuto/Tessuto.js';
 import { PARAMETRI, MATERIALI, risolvi, valida, esporta } from './tessuto/materiali.js';
 import { UMORI, SPAZIO_TESTO } from './tessuto/umori.js';
-import { misuraSpazioTesto } from './tessuto/spazioTesto.js';
+import { misuraRighe } from './tessuto/spazioTesto.js';
 
 const $ = (id) => document.getElementById(id);
 const SILLABE_AL_SECONDO = 4;
@@ -37,16 +37,11 @@ pannello.addBinding(sessione, 'fase', { label: 'Fase', options: Object.fromEntri
         esempio = 0;
         sessione.spazioTesto = SPAZIO_TESTO[value];
         spazioTesto.refresh();
-        tessuto.imposta({ fase: value, spazioTesto: null });
+        tessuto.imposta({ fase: value, spazioTesto: null, righe: null });
     });
-const spazioTesto = pannello.addBinding(sessione, 'spazioTesto', { label: 'Spazio testo', min: 0, max: 1, step: .01 })
+const spazioTesto = pannello.addBinding(sessione, 'spazioTesto', { label: 'Luce tonda', min: 0, max: 1, step: .01 })
     .on('change', ({ value }) => tessuto.imposta({ spazioTesto: value }));
-function adattaMessaggio() {
-    const apertura = misuraSpazioTesto($('tessuto'), [messaggio]);
-    sessione.spazioTesto = apertura ?? SPAZIO_TESTO[sessione.fase];
-    spazioTesto.refresh();
-    tessuto.imposta({ spazioTesto: apertura });
-}
+const adattaMessaggio = () => tessuto.imposta({ righe: misuraRighe($('tessuto'), [messaggio]) });
 pannello.addButton({ title: 'Simula cambio testo' }).on('click', () => {
     messaggio.textContent = esempi[esempio];
     esempio = (esempio + 1) % esempi.length;

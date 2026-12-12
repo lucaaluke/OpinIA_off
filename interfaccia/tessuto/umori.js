@@ -21,10 +21,11 @@ export const UMORI = {
     coro:      { centro: .86, pieno: 0,   chiarore: 0,   intensita: .40, luce: .60, tinta: .75, pieghe: .85, onde: 0,   verso: 1,  giro: 0,   velocita: .28, respiro: .02 },
     altro:     { centro: .80, pieno: 0,   chiarore: 0,   intensita: .40, luce: .65, tinta: .70, pieghe: .70, onde: 0,   verso: 1,  giro: 0,   velocita: .25, respiro: 0 }
 };
-// Apertura del centro chiaro per la lettura. Ha tempi propri, indipendenti dalla voce e dall'umore.
+// La luce tonda al centro quando nessuno misura il testo. Nelle fasi della voce è spenta: lì la luce nasce dalle righe
+// (spazioTesto.js) e senza parole la seta resta intera.
 export const SPAZIO_TESTO = {
-    quiete: 0, benvenuto: .62, invito: .72, voce: 1, sospeso: 1,
-    lettura: .95, giro: 0, coro: 0, altro: 0
+    quiete: 0, benvenuto: 0, invito: 0, voce: 0, sospeso: 0,
+    lettura: .6, giro: 0, coro: 0, altro: 0
 };
 export const TAU_UMORE = 1.6;                  // s: il passaggio da un umore all'altro
 export const AGGANCIO = .005;                  // sotto questa differenza un valore è arrivato
@@ -49,14 +50,15 @@ export function avvicinaUmore(stato, bersaglio, dt) {
 const FASI_ALTRO = ['panoramica', 'dettaglio', 'esito'];
 
 // l'umore di un momento di OpinIA: accesso e fase sono data-accesso e data-fase del body,
-// ruota è la classe ruota-visibile del tondo (l'assegnazione sulla ruota)
-export function umorePer({ accesso, fase, ruota }) {
+// provvedimento è vero mentre il tondo lo prepara o lo mostra
+export function umorePer({ accesso, fase, provvedimento }) {
     if (accesso) return accesso === 'attesa' ? 'quiete' : 'benvenuto';
+    if (provvedimento) return 'benvenuto';
     switch (fase) {
         case 'pronto': return 'invito';
         case 'ascolto': return 'voce';
         case 'trascrizione': case 'conferma': case 'avviso': return 'sospeso';
-        case 'analisi': return ruota ? 'giro' : 'lettura';
+        case 'analisi': return 'lettura';
         case 'concetti': case 'inizio': return 'coro';
         default:
             if (!FASI_ALTRO.includes(fase)) segnala(fase);

@@ -2,6 +2,8 @@
 
 Riferimento per il refactoring di `interfaccia/tessuto.js`: come appare e come si comporta la seta **prima** di qualsiasi modifica. È stata catturata l'11 dicembre 2026 dal commit `303c8a5` ("nuovo gradiente materico"), con `tessuto.js` invariato.
 
+> **Da rigenerare.** Dal 12 dicembre 2026 l'app usa il materiale `raso`, la luce segue le righe del testo, i pulsanti sono gocce e la panoramica è disegnata anche dal tessuto (i programmi sono due). Le immagini qui sotto mostrano la versione precedente: `confronta.mjs` segnala differenze in tutti i casi finché non si rifanno le catture. Anche i passi 8-10 del flusso visivo hanno nomi nuovi (`08-lettura`, `09-associata`, `10-distanza`, `10-posa`).
+
 Contiene due tipi di confronto, da non mescolare:
 
 | | Deterministico | Visivo |
@@ -18,7 +20,7 @@ Le misure di fluidità e di tempo GPU stanno in `misure/` e in `deterministico/r
 - **Computer:** MacBook Pro con Apple M3 Pro, macOS 26.6.2, schermo Liquid Retina XDR. È il Mac di sviluppo, **non** quello dell'installazione.
 - **Alimentazione:** a batteria (81 %, in scarica).
 - **Browser:** Chrome 159 headless (`HeadlessChrome/159.0.0.0`). Renderer WebGL: `ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro)`. Avvio con `strumenti/avvia_chrome.sh`: GPU vera, microfono finto (un tono), autoplay senza gesto.
-- **Dati:** il server di prova `strumenti/server_prova.py` risponde con dati finti in memoria. Non legge né scrive `contributi.jsonl`, `turno.json` o `provvedimenti.json`, e non usa Whisper né Ollama. Trascrizione e analisi rispondono dopo 2 s e 3 s, sempre con la stessa opinione (Art. 34).
+- **Dati:** il server di prova `strumenti/server_prova.py` risponde con dati finti in memoria. Non legge né scrive `contributi.jsonl`, `turno.json` o `provvedimenti.json`, e non usa Whisper né Ollama. Trascrizione e analisi rispondono dopo 2 s e 3 s (il secondo si cambia con `ATTESA_ANALISI`; `POCHE=1` dà un turno appena iniziato, `TOCCATI=34,4,18` un'opinione su più articoli, `ATTESA_STESURA` i secondi per scrivere il provvedimento), con le stesse tappe di avanzamento di `macchina.py`, sempre con la stessa opinione (Art. 34).
 
 ## 1. Confronto deterministico
 

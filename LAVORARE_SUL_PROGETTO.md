@@ -77,6 +77,10 @@ Con **F5** si avvia `macchina.py` sotto il debugger di VS Code, utile per fermar
 | Aspetto dell'interfaccia: colori, misure, posizioni, animazioni CSS | `interfaccia/materia.css`, in particolare il blocco "IL TONDO" e "il grafico come schermata finale" |
 | Testi fissi e struttura della pagina | `interfaccia/materia.html` |
 | Comportamento: fasi, tempi, cerchio delle voci, timer, FAST FORWARD | `interfaccia/materia.js`, con le costanti in cima (`DURATA_MAX_SECONDI`, `SECONDI_AVVISO`…) |
+| Il movimento: passaggi tra le fasi, parole del parlato, opinione che cresce e diventa una pallina | `interfaccia/transizioni.js` (`PASSAGGIO`, `PAROLA`) e `interfaccia/ragionamento.js` (`TEMPI`, `CRESCITA`) |
+| La panoramica: misure, scala dei colori, testo al centro | `interfaccia/panorama.js`, con le costanti in cima |
+| Il provvedimento: tempi, testi, pulsanti | `interfaccia/provvedimento.js` (`TEMPI`, `RAGGIO`) |
+| Quanto la luce è morbida o materica | `interfaccia/regia.js` (`ASPETTO`) |
 | Il tessuto, la seta dentro il cerchio: umori delle fasi, risposta alla voce, grana | `interfaccia/tessuto/`: la tabella `UMORI` in `umori.js`, la voce in `voce.js`, il materiale in `materiali.js`. Si regola dal vivo nel banco di prova `http://127.0.0.1:8080/interfaccia/materiali.html`; guida in `interfaccia/tessuto/README.md` |
 | Durata del turno, scelta del vincitore, prompt di Qwen, Whisper | `macchina.py`: `DURATA_TURNO_SECONDI`, `concludi_turno()`, `ISTRUZIONI_…`, `WHISPER_MODELLO` |
 | Articoli, titoli, parole chiave, testo vigente | `costituzione.json` |

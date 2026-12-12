@@ -95,7 +95,7 @@
                 <p class="tondo-tempo" id="tondoTempo">1:00</p>
                 <p id="recTempoResiduo" aria-hidden="true">1:00:00</p>
                 <p class="tondo-stato" id="tondoStato"></p>
-                <p class="rec-grazie">Grazie del contributo.</p>
+                <p class="rec-grazie">Ho capito bene?</p>
                 <p class="tondo-frase" id="tondoFrase"></p>
                 <div class="tondo-elaborazione">
                     <span class="elabora-anello" id="elaboraAnello" aria-hidden="true"></span>
@@ -103,10 +103,11 @@
                 </div>
                 <button class="rec-comando" id="btnRec" type="button">Tieni premuto per registrare</button>
                 <div class="azioni" id="azioni">
-                    <button class="azione primaria" id="btnConferma" type="button">Conferma</button>
-                    <button class="azione" id="btnRiregistra" type="button">Riprova</button>
-                    <button class="azione primaria" id="btnRiprova" type="button">RIPROVA</button>
-                    <button class="azione primaria" id="btnContinua" type="button" hidden>VEDI IL GRAFICO</button>
+                    <!-- data-goccia: la forma del pulsante è una goccia di seta disegnata dal tessuto (adattatore.js) -->
+                    <button class="azione" id="btnRiregistra" type="button" data-goccia="lieve">Riprova</button>
+                    <button class="azione primaria" id="btnConferma" type="button" data-goccia="pieno">Conferma</button>
+                    <button class="azione primaria" id="btnRiprova" type="button" data-goccia="pieno">Riprova</button>
+                    <button class="azione primaria" id="btnContinua" type="button" data-goccia="pieno" hidden>Vedi la panoramica</button>
                 </div>
             </div>
             <svg class="rec-anello" id="recAnello" viewBox="0 0 838 838" aria-hidden="true">
@@ -122,71 +123,43 @@
             </svg>
             <div class="tondo-grafico" id="tondoGrafico" aria-hidden="true">
                 <div class="tondo-vista" id="tondoVista">
-                    <!-- il cerchio delle voci (Figma "speculiamo", nodo 6423:231): viewBox nei px del frame, disco di 813 -->
-                    <svg id="tondoSpicchi" viewBox="-406.5 -406.5 813 813"></svg>
+                    <!-- la panoramica del turno (panorama.js): qui le scritte e i fili, le palline le disegna il tessuto -->
+                    <svg id="tondoSpicchi" viewBox="-1000 -1000 2000 2000"></svg>
                 </div>
             </div>
-            <!-- panoramica del turno: al centro del cerchio delle voci l'articolo più discusso (nodo 6423:229), nello stesso viewBox -->
-            <div class="pano-centro" id="panoCentro">
-                <svg class="pano-centro-svg" viewBox="-406.5 -406.5 813 813">
-                    <text class="pano-primo" id="panoPrimo" text-anchor="middle" dominant-baseline="central"></text>
-                </svg>
-            </div>
+            <div class="pano-centro" id="panoCentro" aria-live="off"></div>
             <div class="tondo-articoli" id="tondoArticoli"></div>
+            <!-- il provvedimento (provvedimento.js): il testo sul corpo di luce e i pulsanti, gocce come gli altri -->
             <div class="tondo-decisione" id="tondoDecisione">
-                <div class="dec-attesa" id="decAttesa">
-                    <p class="dec-articolo" id="decArticolo"></p>
-                    <div class="dec-centro">
-                        <p class="dec-stato" id="decStato" role="status"></p>
-                        <button class="dec-pulsante" id="btnVediProvvedimento" type="button" hidden>Vedi provvedimento</button>
-                        <button class="dec-pulsante" id="btnRiprovaProvvedimento" type="button" hidden>Riprova</button>
-                    </div>
-                    <div class="dec-citazioni" aria-hidden="true"><div id="decVociFluttuanti"></div></div>
-                    <section class="dec-voci" id="decVoci" aria-labelledby="decVociTitolo" hidden>
-                        <h2 id="decVociTitolo">Opinioni del turno</h2>
-                        <p id="decVociStato" role="status"></p>
-                        <ul class="dec-opinioni" id="decOpinioni" aria-labelledby="decVociTitolo" tabindex="0" hidden></ul>
-                    </section>
-                </div>
-                <div class="dec-presentazione" id="decPresentazione" hidden inert>
-                    <p class="dec-intervento" id="decInterventoPresentazione"></p>
-                    <h2 class="dec-titolo" id="decTitoloPresentazione"></h2>
-                    <img class="dec-logo" src="/interfaccia/provvedimento/logo.svg" width="76" height="80" alt="">
-                </div>
-                <div class="dec-risultato" id="decRisultato" hidden>
-                    <button class="dec-pulsante" id="btnOpinioniTurno" type="button">Torna alle opinioni</button>
-                    <div class="dec-risultato-testo" id="decRisultatoTesto" tabindex="0" aria-label="Provvedimento">
-                        <p class="dec-articolo" id="decArticoloProposta"></p>
-                        <h2 class="dec-titolo" id="decTitolo"></h2>
-                        <p class="dec-intervento" id="decIntervento"></p>
-                        <div class="dec-modifica" id="decTestoFinale"></div>
-                        <p class="dec-nota" id="decNota"></p>
-                    </div>
+                <div class="dec-foglio" id="decFoglio" role="status"></div>
+                <div class="dec-azioni">
+                    <button class="azione" id="btnDecOpinioni" type="button" data-goccia="lieve" hidden>Le opinioni</button>
+                    <button class="azione" id="btnDecPanorama" type="button" data-goccia="pieno" hidden>La panoramica</button>
+                    <button class="azione" id="btnDecRiprova" type="button" data-goccia="pieno" hidden>Riprova</button>
                 </div>
             </div>
-        </div>
-        <div class="assegnazione-articolo" id="assegnazioneArticolo" hidden>
-            <img class="assegnazione-superficie" src="/interfaccia/articoli/superficie.svg" width="838" height="838" alt="">
-            <img class="assegnazione-curva" src="/interfaccia/articoli/curva.svg" width="645" height="645" alt="">
-            <div class="assegnazione-voci" aria-hidden="true"></div>
-            <svg class="assegnazione-logo" width="166" height="176" viewBox="0 0 166 176" aria-hidden="true">
-                <defs>
-                    <linearGradient id="assegnazioneGradiente" x1="-92" x2="166" gradientUnits="userSpaceOnUse">
-                        <stop class="accesso-stop-blu" offset="0"/>
-                        <stop class="accesso-stop-pervinca" offset=".5"/>
-                        <stop class="accesso-stop-lavanda" offset=".75"/>
-                        <stop class="accesso-stop-rosa" offset="1"/>
-                    </linearGradient>
-                </defs>
-                <g fill="url(#assegnazioneGradiente)">
-                    <path d="M83 0 A83 88 0 0 1 83 176 L83 170 A77 82 0 0 0 83 6Z"/>
-                    <path d="M83 0 A83 88 0 0 0 83 176 L83 170 A77 82 0 0 1 83 6Z"/>
-                    <path/>
-                </g>
-            </svg>
-            <p class="assegnazione-annuncio" role="status"></p>
         </div>
     </section>
+
+    <!-- la panoramica si legge da sola: a sinistra che cosa dice ogni segno, a destra di cosa si parla -->
+    <aside class="pano-lato pano-legenda" id="panoLegenda" aria-label="Come si legge">
+        <h2>Come si legge</h2>
+        <dl>
+            <div><dt><svg viewBox="0 0 48 20" aria-hidden="true"><circle class="l-perla" cx="24" cy="10" r="7"/></svg></dt>
+                <dd>Una pallina è un’opinione, sul raggio del suo articolo</dd></div>
+            <div><dt><i class="l-tempo" aria-hidden="true"></i></dt>
+                <dd>Il colore è l’età: le ultime arrivate sono blu, poi schiariscono</dd></div>
+            <div><dt><svg viewBox="0 0 48 20" aria-hidden="true"><path class="l-filo" d="M5 5Q24 24 43 5"/><circle class="l-perla" cx="5" cy="5" r="3.5"/><circle class="l-perla" cx="43" cy="5" r="3.5"/></svg></dt>
+                <dd>Un filo unisce due articoli toccati dalla stessa opinione</dd></div>
+            <div><dt><i class="l-velo" aria-hidden="true"></i></dt>
+                <dd>La seta si alza e si fa blu dove si parla di più</dd></div>
+        </dl>
+    </aside>
+    <aside class="pano-lato pano-temi" id="panoTemi" aria-label="Di cosa si parla">
+        <h2>Di cosa si parla</h2>
+        <p class="pano-temi-dove"></p>
+        <ol></ol>
+    </aside>
 
     <!-- 01 ESPRESSIONE -->
     <section class="voce" id="voce" aria-label="Registrazione">
@@ -269,13 +242,15 @@
 
     <p class="vuoto" id="vuoto">LA MATERIA È ANCORA VUOTA.<br>LA PRIMA VOCE LE DARÀ FORMA.</p>
 
-    <!-- turno di 15 minuti: AVANTI VELOCE porta subito il countdown a zero; a turno concluso diventa NUOVO TURNO -->
+    <!-- turno di 15 minuti: FAST FORWARD lo chiude subito; a turno concluso diventa NUOVO TURNO -->
     <button class="tondo-pausa" id="btnPausa" type="button">PAUSA</button>
     <button class="turno-pulsante" id="btnTurno" type="button">FAST FORWARD ▸▸</button>
+    <!-- il gemello di FAST FORWARD: torna a leggere il provvedimento del turno prima -->
+    <button class="turno-pulsante turno-indietro" id="btnPrecedente" type="button" hidden>◂◂ PROVVEDIMENTO PRECEDENTE</button>
     <div class="turno-prova">
         <p class="turno-prova-stato" id="statoOpinioniProva" role="status"></p>
         <p class="turno-indicazione" id="indicazioneRegistrazione">Clicca per registrare</p>
-        <button id="btnEsitoTurno" type="button" hidden>Vedi l’esito del turno</button>
+        <button id="btnEsitoTurno" type="button" hidden>Vedi il provvedimento</button>
         <p class="turno-prova-stato" id="statoArduino" role="status"></p>
         <button id="btnArduino" type="button" hidden>Collega Arduino</button>
         <button id="btnAddOpinion" type="button" title="Aggiunge un’opinione di prova al grafico" disabled>Add opinion</button>

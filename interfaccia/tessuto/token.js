@@ -1,7 +1,7 @@
 // I colori del tessuto sono solo i token di materia.css (:root).
 export const TOKEN = {
     uBlu: '--color-blue-500', uPervinca: '--color-pervinca', uLavanda: '--color-lavanda',
-    uRosa: '--color-rosa', uChiaro: '--color-neutral-100'
+    uRosa: '--color-rosa', uChiaro: '--color-neutral-100', uNotte: '--color-neutral-b'
 };
 
 // un colore CSS qualsiasi in [r, g, b] da 0 a 1 (il canvas 2D lo riscrive come #rrggbb)

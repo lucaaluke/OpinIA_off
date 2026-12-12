@@ -12,10 +12,26 @@ import { PARAMETRI, SHADER, valida, risolvi } from './materiali.js';
 import { UMORI, SPAZIO_TESTO, avvicina, avvicinaUmore } from './umori.js';
 import { VOCE, RAFFICA, PIEGHE_MAX, creaVoce } from './voce.js';
 import { creaRenderer, PIXEL_MAX } from './renderer.js';
+import { RIGHE_MAX, GOCCE_MAX } from './shader/frammento.js';
 
 const TAU_PRESENZA = .9;                // s: la seta che compare alla prima accensione
 const VELOCITA_ONDE = 2.2;              // rad/s: quanto corrono le increspature (più la voce)
 const PERIODO_RESPIRO = 7;              // s
+// La luce che fa posto al testo: si apre con decisione quando arriva una parola e si richiude con più calma.
+// Sono molle senza rimbalzo: se la riga cambia a metà movimento ripartono dalla velocità che hanno già.
+const LUCE_SPOSTA = 7.5, LUCE_ACCENDE = 6, LUCE_SPEGNE = 3.2;   // rad/s: più alto, più rapido
+const LUCE_VICINA = .32;                // entro questa distanza una luce passa da una riga all'altra
+// I pulsanti sono gocce di seta appoggiate sulla luce: nascono dal loro centro, si gonfiano sotto il dito o il mouse e
+// si schiacciano quando si premono. Il colore è un miscuglio di due token.
+const GOCCIA_NASCE = 8, GOCCIA_SVANISCE = 9, GOCCIA_REAGISCE = 14;   // rad/s
+const GOCCIA_GONFIA = .09, GOCCIA_SCHIACCIA = -.07;                  // in quote del suo raggio
+const STILI = {
+    // la tinta oltre 1 vuol dire opaco: la luce del testo non lo schiarisce (vedi corpo in frammento.js)
+    pieno: { da: 'uBlu', a: 'uNotte', quanto: .30, tinta: 2 },
+    lieve: { da: 'uLavanda', a: 'uChiaro', quanto: .22, tinta: 2 }
+};
+const LUCE_ALONE = .21;                 // quanto si allarga oltre le righe, in raggi del disco
+const LUCE_VOCE = .07;                  // in più con il volume: la luce respira con chi parla
 const ANGOLO_AUREO = Math.PI * (3 - Math.sqrt(5));
 const PRESA = .16 / 1.5;                // frazione del gesto, la trama si tende prima dell'orlo
 const PRESA_ORLO = .32 / 1.5;
@@ -44,6 +60,13 @@ function avanzaTocco({ onda, durata }, dt) {
     if (onda[2] >= 1) return;
     onda[2] = Math.min(1, onda[2] + dt / durata);
     onda[3] = richiamo(onda[2], PRESA);
+}
+
+// Un passo di molla critica, esatto per ogni dt: x va verso la meta senza superarla. Restituisce la nuova velocità.
+function molla(x, v, meta, rigidezza, dt, scrivi) {
+    const d = x - meta, k = v + rigidezza * d, e = Math.exp(-rigidezza * dt);
+    scrivi(meta + (d + k * dt) * e);
+    return (v - rigidezza * k * dt) * e;
 }
 
 // il volume che materia.js scrive sul body durante l'ascolto
@@ -85,6 +108,7 @@ function uniformiDelMateriale(m) {
 
 const preferenzaRidotta = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const tra0e1 = (x) => typeof x === 'number' && x >= 0 && x <= 1;
+const riga = (x) => Array.isArray(x) && (x.length === 4 || x.length === 5) && x.every(Number.isFinite);
 const istanze = new WeakMap();   // tela → il suo tessuto: un solo ciclo di disegno per tela
 
 // Controlla le opzioni di creaTessuto e le proprietà di imposta prima di applicarle. Un valore undefined (o una chiave
@@ -108,6 +132,14 @@ function controlla(props) {
             case 'livello': case 'tinta': case 'spazioTesto':
                 if (x === null || tra0e1(x)) v[k] = x; else errori.push(`${k}: serve un numero tra 0 e 1 (o null), non ${JSON.stringify(x)}`);
                 break;
+            case 'righe':
+                if (x === null || (Array.isArray(x) && x.length <= RIGHE_MAX && x.every(riga))) v.righe = x ?? [];
+                else errori.push(`righe: serve un elenco di al più ${RIGHE_MAX} righe [x, y, metà larghezza, metà altezza, luce] (o null)`);
+                break;
+            case 'pulsanti':
+                if (x === null || (Array.isArray(x) && x.every((p) => p && riga(p.riga) && Object.hasOwn(STILI, p.stile)))) v.pulsanti = x ?? [];
+                else errori.push('pulsanti: serve un elenco di { id, riga: [x, y, metà larghezza, metà altezza], stile: "pieno" o "lieve", tocco } (o null)');
+                break;
             case 'pieno': case 'ridotto':
                 if (x === null || typeof x === 'boolean') v[k] = x; else errori.push(`${k}: serve true, false o null, non ${JSON.stringify(x)}`);
                 break;
@@ -127,11 +159,13 @@ function controlla(props) {
 //   fase            la chiave di UMORI da cui partire, già arrivata; predefinita 'quiete', come all'avvio dell'app
 //   livello         il volume, 0-1; senza, si legge --livello dallo stile inline del body a ogni fotogramma
 //   tinta           0-1, al posto della tinta dell'umore; pieno: true/false, al posto del "pieno" dell'umore
-//   spazioTesto     apertura animata del centro chiaro, 0-1. Con null segue l'umore.
+//   righe           le righe di testo a cui la luce fa posto, da misuraRighe (spazioTesto.js). Con null nessuna.
+//   pulsanti        le gocce dei pulsanti: { id, riga, stile, tocco }, con tocco 1 sotto il mouse e -1 premuto
+//   spazioTesto     apertura animata di una luce tonda al centro, 0-1. Con null segue l'umore.
 //   ridotto         movimento ridotto (tempo fermo, niente raffiche, onde, torsione e cupola); senza, si legge
 //                   prefers-reduced-motion quando il tessuto nasce (come faceva l'app) e quando si passa null
 //   risoluzioneMax  il tetto di pixel della tela; predefinito 2,4 milioni
-// Restituisce { imposta, reagisci, guidaLuce, apertura, distruggi, attivo }. attivo è false senza WebGL o con shader non
+// Restituisce { imposta, reagisci, guidaLuce, prendi, collega, perle, densita, posa, apertura, distruggi, attivo }. attivo è false senza WebGL o con shader non
 // compilati. La tela resta trasparente e imposta non ha effetti visibili. Opzioni non valide lanciano un TypeError.
 export function creaTessuto(tela, opzioni = {}) {
     if (!(tela instanceof HTMLCanvasElement)) throw new TypeError('Tessuto: serve un elemento <canvas>');
@@ -142,7 +176,49 @@ export function creaTessuto(tela, opzioni = {}) {
     let m = iniziali.materiale ?? risolvi('seta');
     let fase = iniziali.fase ?? 'quiete';
     let spazioFisso = iniziali.spazioTesto ?? null;
-    let spazio = spazioFisso ?? SPAZIO_TESTO[fase];
+    let spazio = spazioFisso ?? SPAZIO_TESTO[fase], velocitaSpazio = 0;
+    // le sorgenti di luce, una per riga: centro x e y, metà larghezza, metà altezza, quanto è accesa
+    const luci = Array.from({ length: RIGHE_MAX }, () => ({ ora: [0, 0, 0, 0, 0], vel: [0, 0, 0, 0, 0], meta: [0, 0, 0, 0, 0] }));
+    // Ogni riga prende la luce accesa più vicina, che scivola al posto nuovo. Se non ce n'è una libera ne nasce un'altra
+    // dentro la riga accanto: così la forma si allunga con il testo, invece di accendersi a pezzi.
+    function illumina(righe) {
+        const libere = new Set(luci);
+        const lontano = (l, [x, y]) => Math.hypot(l.ora[0] - x, l.ora[1] - y);
+        const vicina = (elenco, nuova) => {
+            let scelta = null, minimo = LUCE_VICINA;
+            for (const l of elenco) {
+                if (l.ora[4] < .02) continue;
+                const d = lontano(l, nuova);
+                if (d < minimo) { minimo = d; scelta = l; }
+            }
+            return scelta;
+        };
+        for (const nuova of righe) {
+            let l = vicina(libere, nuova);
+            if (!l) {
+                l = Array.from(libere).sort((a, b) => a.ora[4] - b.ora[4])[0];
+                if (!l) break;
+                const accanto = vicina(luci, nuova);
+                const [x, y, w, h] = accanto?.ora ?? [nuova[0], nuova[1], nuova[2] * .3, nuova[3]];
+                l.ora = [x, y, w, h, 0];
+                l.vel.fill(0);
+            }
+            libere.delete(l);
+            l.meta = [nuova[0], nuova[1], nuova[2], nuova[3], nuova[4] ?? 1];
+        }
+        for (const l of libere) l.meta[4] = 0;
+        ridisegna = true;
+    }
+    function muoviLuci(dt) {
+        for (const l of luci) {
+            if (riduci) { l.ora = [...l.meta]; l.vel.fill(0); continue; }
+            for (let k = 0; k < 5; k++) {
+                const rigidezza = k < 4 ? LUCE_SPOSTA : l.meta[4] > l.ora[4] ? LUCE_ACCENDE : LUCE_SPEGNE;
+                l.vel[k] = molla(l.ora[k], l.vel[k], l.meta[k], rigidezza, dt, (x) => { l.ora[k] = x; });
+            }
+            if (!l.meta[4] && l.ora[4] < .004) l.ora[4] = l.vel[4] = 0;
+        }
+    }
     // Durante una sequenza sincronizzata il chiamante pilota la luce con il
     // proprio orologio. Gli umori continuano a evolvere sotto la sequenza.
     let luceGuidata = null;
@@ -162,6 +238,45 @@ export function creaTessuto(tela, opzioni = {}) {
     }
     let bersaglio = meta();
     const stato = { ...bersaglio };
+    // I pulsanti: ogni goccia ha il suo posto, quanto è nata e quanto è gonfia.
+    const pulsanti = new Map();
+    const colori = leggiColori();
+    function disponi(elenco) {
+        const presenti = new Set();
+        for (const { id, riga: [x, y, w, h], stile, tocco = 0 } of elenco) {
+            presenti.add(id);
+            let p = pulsanti.get(id);
+            if (!p) pulsanti.set(id, p = { x, y, w, h, nata: 0, vNata: 0, gonfia: 0, vGonfia: 0 });
+            const { da, a, quanto, tinta } = STILI[stile];
+            Object.assign(p, { x, y, w, h, stile, meta: 1, tocco, tinta: [...colori[da].map((c, i) => c + (colori[a][i] - c) * quanto), tinta] });
+        }
+        for (const [id, p] of pulsanti) if (!presenti.has(id)) p.meta = p.tocco = 0;
+        ridisegna = true;
+    }
+    function muoviPulsanti(dt) {
+        for (const [id, p] of pulsanti) {
+            if (riduci) { p.nata = p.meta; p.gonfia = 0; } else {
+                p.vNata = molla(p.nata, p.vNata, p.meta, p.meta ? GOCCIA_NASCE : GOCCIA_SVANISCE, dt, (x) => { p.nata = x; });
+                const verso = p.tocco > 0 ? GOCCIA_GONFIA : p.tocco < 0 ? GOCCIA_SCHIACCIA : 0;
+                p.vGonfia = molla(p.gonfia, p.vGonfia, verso, GOCCIA_REAGISCE, dt, (x) => { p.gonfia = x; });
+            }
+            if (!p.meta && p.nata < .02) pulsanti.delete(id);
+        }
+    }
+    // una pillola è fatta di due gocce unite da un collo dello stesso raggio
+    function formaPulsante(p) {
+        const raggio = p.h * p.nata * (1 + p.gonfia), mezzo = Math.max(0, p.w - p.h) * p.nata * (1 + p.gonfia * .4);
+        return [[p.x - mezzo, p.y, raggio, 0], [p.x + mezzo, p.y, raggio, 1]];
+    }
+    // Chi comincia una sequenza da un pulsante prende la sua goccia com'è in quel momento.
+    function prendi(id) {
+        const p = pulsanti.get(id);
+        if (!p) return null;
+        pulsanti.delete(id);
+        return { gocce: formaPulsante(p), tinta: p.tinta };
+    }
+    // Chi disegna la panoramica: chiamato a ogni fotogramma prima del disegno, dà la camera e quanto alzare il velo.
+    let panorama = null;
     let ridisegna = false;   // un valore visibile è cambiato: si ridisegna anche a tempo fermo
     let tempo = 40, faseOnde = 0, presenza = 0;   // tempo 40: pieghe già ben disposte
     const voce = creaVoce();
@@ -214,6 +329,8 @@ export function creaTessuto(tela, opzioni = {}) {
         }
         if ('livello' in v) livelloFisso = v.livello;
         if ('spazioTesto' in v) spazioFisso = v.spazioTesto;
+        if ('righe' in v) illumina(v.righe);
+        if ('pulsanti' in v) disponi(v.pulsanti);
         if ('tinta' in v) tintaFissa = v.tinta;
         if ('pieno' in v) pienoFisso = v.pieno;
         if ('ridotto' in v) {
@@ -228,12 +345,16 @@ export function creaTessuto(tela, opzioni = {}) {
         if ('risoluzioneMax' in v) renderer?.cambiaTetto(v.risoluzioneMax);
         bersaglio = meta();
     }
-    if (!renderer) return { imposta, reagisci, guidaLuce, get apertura() { return spazio; }, distruggi() { distrutto = true; }, get attivo() { return false; } };
+    if (!renderer) return { imposta, reagisci, guidaLuce, prendi, collega() {}, perle() {}, densita() {}, posa() {}, get apertura() { return spazio; }, distruggi() { distrutto = true; }, get attivo() { return false; } };
     istanze.set(tela, true);
     let tPrec = performance.now();
 
-    const valori = {};
-    const risucchio = [0, 0, 0];
+    const valori = {
+        uRighe: new Float32Array(RIGHE_MAX * 4), uPesi: new Float32Array(RIGHE_MAX),
+        uGocce: new Float32Array(GOCCE_MAX * 4), uTinte: new Float32Array(GOCCE_MAX * 4)
+    };
+    const FORMA = [.004, .030, .42, 0], FUORI = [1, 0], CAMERA = [0, 0, 1];
+    let vista = null;
     function disegna(ora) {
         const respiro = riduci ? 0 : stato.respiro * Math.sin(ora / 1000 * 2 * Math.PI / PERIODO_RESPIRO);
         const limita = (x) => Math.min(1, Math.max(0, x));
@@ -245,10 +366,31 @@ export function creaTessuto(tela, opzioni = {}) {
         valori.uDirezioneTocco = tocco.direzione;
         valori.uDirezionePrecedente = precedente.direzione;
         valori.uSpazioTesto = luceGuidata?.apertura ?? spazio;
-        risucchio[0] = luceGuidata?.risucchio ?? 0;
-        risucchio[1] = luceGuidata?.giro ?? 0;
-        risucchio[2] = luceGuidata?.nucleo ?? 0;
-        valori.uRisucchio = risucchio;
+        let accese = 0;
+        luci.forEach(({ ora: l }, i) => {
+            valori.uRighe.set(l.slice(0, 4), i * 4);
+            valori.uPesi[i] = limita(l[4]);
+            accese += l[4];
+        });
+        valori.uAlone = accese ? LUCE_ALONE + (riduci ? 0 : LUCE_VOCE * v) : 0;
+        // I corpi fluidi: quello di chi guida la sequenza (ragionamento.js) e i pulsanti.
+        const corpo = luceGuidata?.corpo;
+        let n = 0;
+        const aggiungi = (goccia, tinta) => {
+            if (n >= GOCCE_MAX) return;
+            valori.uGocce.set(goccia, n * 4);
+            valori.uTinte.set(tinta, n++ * 4);
+        };
+        corpo?.gocce.forEach((goccia, i) => aggiungi(goccia, corpo.tinte[i]));
+        for (const p of pulsanti.values()) if (p.nata > .01) for (const goccia of formaPulsante(p)) aggiungi(goccia, p.tinta);
+        if (n < GOCCE_MAX) valori.uGocce[n * 4 + 3] = -1;
+        valori.uCorpi = n ? 1 : 0;
+        valori.uForma = corpo?.forma ?? FORMA;
+        valori.uVelo = corpo?.velo ?? 0;
+        valori.uFuori = luceGuidata?.fuori ?? FUORI;
+        valori.uCamera = vista?.camera ?? CAMERA;
+        valori.uVista = vista?.perle ?? CAMERA;
+        valori.uSollevata = vista?.sollevata ?? 0;
         valori.uTempo = tempo;
         valori.uTensione = riduci ? 0 : tensione;
         valori.uFaseOnde = faseOnde;
@@ -279,14 +421,19 @@ export function creaTessuto(tela, opzioni = {}) {
         richiesta = requestAnimationFrame(frame);
         const dt = Math.min(.05, Math.max(0, (ora - tPrec) / 1000));
         tPrec = ora;
+        // chi guida la sequenza e la panoramica si aggiornano qui, così tutto quello che si vede è dello stesso istante
+        luceGuidata?.passo?.(ora);
+        vista = panorama?.(ora, dt) ?? null;
         if (!renderer.pronto || tela.width < 2) return;
         avanzaTocco(tocco, dt);
         avanzaTocco(precedente, dt);
-        // Segue direttamente il nuovo ingombro, anche se cambia a metà movimento.
-        // Si allarga subito per le parole in arrivo e cede spazio alla seta con più calma.
+        // Le luci e l'apertura seguono il testo, anche se cambia a metà movimento.
+        muoviLuci(dt);
+        muoviPulsanti(dt);
         const apertura = spazioFisso ?? SPAZIO_TESTO[fase];
         if (riduci && spazio !== apertura) ridisegna = true;
-        spazio = riduci ? apertura : avvicina(spazio, apertura, apertura > spazio ? .14 : .25, dt);
+        if (riduci) spazio = apertura;
+        else velocitaSpazio = molla(spazio, velocitaSpazio, apertura, apertura > spazio ? LUCE_ACCENDE : LUCE_SPEGNE, dt, (x) => { spazio = Math.max(0, x); });
         const livello = livelloFisso ?? livelloDellaPagina();
         voce.passo(livello, ora, dt, riduci);
         if (riduci || !m.drappeggio) {
@@ -301,7 +448,7 @@ export function creaTessuto(tela, opzioni = {}) {
         presenza = avvicina(presenza, 1, TAU_PRESENZA, dt);
         const arrivato = avvicinaUmore(stato, bersaglio, dt);
         // con meno movimento il tessuto sta fermo: si ridisegna solo quando cambia l'umore, la voce o il materiale
-        if (riduci && !ridisegna && arrivato && voce.voce === livello && presenza === 1 && voce.raffica === 0) return;
+        if (riduci && !ridisegna && !vista?.viva && arrivato && voce.voce === livello && presenza === 1 && voce.raffica === 0) return;
         // il tempo si integra: cambiare velocità cambia il passo, non la posizione
         if (!riduci) {
             const passo = dt * (luceGuidata?.moto ?? 1);
@@ -314,7 +461,13 @@ export function creaTessuto(tela, opzioni = {}) {
     richiesta = requestAnimationFrame(frame);
 
     return {
-        imposta, reagisci, guidaLuce, get apertura() { return spazio; },
+        imposta, reagisci, guidaLuce, prendi, get apertura() { return spazio; },
+        collega(fn) { panorama = fn; },
+        // le palline e la densità della panoramica (vedi renderer.js)
+        perle(elenco) { renderer.aggiornaPerle(elenco); ridisegna = true; },
+        densita(valoriDensita) { renderer.aggiornaDensita(valoriDensita); ridisegna = true; },
+        // l'umore arriva subito: serve quando un corpo copre tutto il disco e il cambio non si vede
+        posa() { Object.assign(stato, bersaglio); },
         // ferma il ciclo, scollega observer e ascoltatori, libera programma e buffer e lascia la tela trasparente
         distruggi() {
             if (distrutto) return;

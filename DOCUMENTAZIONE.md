@@ -62,20 +62,20 @@ Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il cerchio de
 
 | Fase | Cosa si vede nel tondo | Come si esce |
 |---|---|---|
-| **Riposo (il grafico)** | Il cerchio delle voci del turno (vedi 7.1) mostra al centro l'**articolo più discusso** e, nell'anello interno, il **tempo del turno**; sotto c'è l'indicazione **Clicca per registrare** sopra **Add opinion**. In basso a destra c'è **FAST FORWARD ▸▸**. | Un clic nel tondo o Spazio avviano l'ascolto. FAST FORWARD chiude il turno. |
-| **Ascolto** | Il grafico svanisce e sale un conto alla rovescia grigio da **1:00**. Sul bordo compare un'aura blu-lavanda-rosa che pulsa con il volume della voce. La frase si scrive **lettera per lettera** mentre si parla (anteprima del browser). In basso, piccolo: "TI ASCOLTO · TOCCA IL CERCHIO PER FINIRE". | Clic nel tondo o Spazio: fine. A zero si ferma da sola. Esc: annulla. |
-| **Trascrizione** | Appena la persona finisce di parlare, l'aura si spegne e sul bordo compare l'**anello sfumato**, che gira finché Whisper lavora e frena quando arriva il testo. Il tempo si ferma. In basso un messaggio dice che cosa sta facendo la macchina ("Sto trascrivendo la tua voce…"). Le lettere diverse dall'anteprima compaiono a loro volta. | Automatica. |
-| **Conferma** | Il testo di Whisper, "HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE" e i pulsanti CONFERMA E INVIA (pieno, blu) e RIREGISTRA (bordo sfumato). | CONFERMA E INVIA fa ripartire il gradiente rotante e avvia l'analisi. RIREGISTRA avvia un nuovo ascolto. |
+| **Riposo (la panoramica)** | Tutte le opinioni del turno (vedi 7.1). Al centro c'è sempre l'articolo più discusso in quel momento; a sinistra la legenda, a destra i temi. Il tempo del turno scorre ma non si vede. | Un clic nel tondo o Spazio avviano l'ascolto. FAST FORWARD chiude il turno. |
+| **Ascolto** | Il grafico si allontana e la seta riempie il disco, mossa dalla voce. In alto scorre il tempo, da **1:00**. Le parole emergono **una alla volta** mentre si parla (anteprima del browser) e la seta si illumina attorno a loro: lo spazio per leggere cresce con la frase. | Clic nel tondo o Spazio: fine. A zero si ferma da sola. Esc: annulla. |
+| **Trascrizione** | Le parole dette restano in vista, più leggere, e sotto compare "Sto trascrivendo la tua voce…". Quando arriva il testo di Whisper le parole uguali scivolano al loro posto e cambiano solo quelle corrette. | Automatica. |
+| **Conferma** | "Ho capito bene?", il testo di Whisper e due gocce di seta: **Conferma** e **Riprova**. | Conferma avvia l'analisi. Riprova avvia un nuovo ascolto. |
 | **Avviso** | Silenzio o errore: il messaggio al posto della frase e il pulsante RIPROVA. | Clic nel tondo o RIPROVA: nuovo ascolto. Dopo 7 s: riposo. |
-| **Analisi** | La frase resta e l'anello torna a girare. In basso il messaggio segue il passo vero ("Sto cercando i concetti chiave…", "Sto cercando l'articolo della Costituzione…") e sopra compaiono le **tappe del ragionamento**: che è un'opinione e non rumore, i concetti chiave, gli articoli vicini, poi l'articolo scelto con una frase che spiega perché. L'articolo scelto resta da leggere 2,4 s, poi partono i concetti. | Automatica. |
-| **Concetti** | Appena arriva l'analisi, mentre l'anello frena, sotto ogni concetto si disegna un **tratto rosa sfumato**, uno ogni mezzo secondo, e il resto della frase si sfoca. Dopo un secondo il resto svanisce mentre le parole chiave scivolano **in colonna al centro del cerchio**, dove restano tre secondi. | Automatica. |
-| **Il cerchio** | L'anello compare **ravvicinato** sulla colonna dell'articolo, appena sotto la frase. Le parole chiave svaniscono mentre il primo cerchio libero si riempie, con un alone; se l'opinione tocca due articoli la vista scorre dall'uno all'altro. Poi la vista si **allontana** piano fino all'anello intero, con le opinioni di tutti, e la scheda centrale ricompare. | Automatica. |
-| **Provvedimento** | Alla scadenza o con FAST FORWARD le opinioni dell'articolo vincitore si staccano verso l'esterno, con il bordo blu pieno, e il resto dell'anello si attenua. Durante la stesura, le voci appaiono, fluttuano e svaniscono a turno. Quando la proposta è pronta, convergono verso il centro e il testo finale si apre da solo (vedi 7.2). | **Torna alle opinioni** riapre le trascrizioni integrali del turno. **NUOVO TURNO** (o il tasto **N**) fa ripartire il ciclo. |
+| **Analisi** | La goccia di Conferma va al centro, beve la frase e si apre in luce: un **gradiente che si allarga a ogni passo del ragionamento**, cioè le parole chiave, gli articoli possibili e l'articolo scelto con una frase che spiega perché. Quando l'associazione è completa riempie tutto il cerchio. | Automatica. |
+| **Collocazione** | La luce prende colore e il cerchio **è la pallina** dell'opinione vista da vicinissimo: la scena si allontana, entrano le opinioni vicine, poi gli articoli, infine le scritte. Se tocca più articoli si divide, e il collo che si tira diventa il filo che li unisce. | Automatica. Con Arduino collegato si aspetta il tasto azione. |
+| **Provvedimento** | Alla scadenza o con FAST FORWARD resta acceso l'articolo vincitore. Le sue palline vanno al centro e si fondono in una luce sola; mentre Qwen scrive si leggono le opinioni, una alla volta; poi la luce riempie il cerchio e il testo emerge parola per parola (vedi 7.2). | **Le opinioni** mostra tutte le voci, **La panoramica** torna al disegno. **NUOVO TURNO** (o il tasto **N**) fa ripartire il ciclo. |
 
 **Comandi per chi gestisce l'installazione**
 
-- **FAST FORWARD ▸▸** (in basso a destra): chiude subito il turno e attiva il provvedimento.
-- **NUOVO TURNO**, o il tasto **N**, a turno concluso: riparte un countdown di 15:00 con il grafico vuoto.
+- **FAST FORWARD ▸▸** (in basso a destra): chiude subito il turno e porta al provvedimento.
+- **◂◂ PROVVEDIMENTO PRECEDENTE** (sopra FAST FORWARD): rilegge quello del turno prima, senza toccare il turno in corso. Compare solo se ce n'è uno.
+- **NUOVO TURNO**, o il tasto **N**, a turno concluso: riparte un turno di 15 minuti con la panoramica vuota.
 - **Esc:** annulla la registrazione o torna al grafico.
 - **Tasto indietro di Chrome:** fa lo stesso passo indietro di Esc e non esce dalla pagina.
 - **Spazio:** come premere il cerchio. Un pulsante fisico che simula lo Spazio funziona allo stesso modo.
@@ -148,7 +148,7 @@ Se nessuna stesura va bene, compare "Provvedimento non disponibile" con il pulsa
 
 ### 4.4 Il turno e il provvedimento
 
-- **Durata e stato:** il turno dura `DURATA_TURNO_SECONDI = 15 * 60` (in `macchina.py`). Lo stato è salvato in `turno.json`, accanto all'archivio, quindi riavviare il server non azzera il countdown. Il primo turno parte alla prima apertura della pagina.
+- **Durata e stato:** il turno dura `DURATA_TURNO_SECONDI = 15 * 60` (in `macchina.py`). Lo stato è salvato in `turno.json`, accanto all'archivio, quindi riavviare il server non azzera il tempo. Nella panoramica il tempo non si vede: il turno si chiude comunque da solo alla scadenza. Il primo turno parte alla prima apertura della pagina.
 - **Cosa conta:** il turno conta solo le opinioni archiviate dopo il suo inizio, un tassello per opinione.
 - **Fine del turno:** il server sceglie l'articolo con più tasselli. Se più articoli condividono il massimo, sorteggia il vincitore fra questi. La stessa regola vale allo scadere del timer e con FAST FORWARD. Il provvedimento usa solo le opinioni di quel turno sull'articolo scelto (punto 4.3). Sono fissate alla chiusura, quindi avviare subito un turno nuovo non le cambia.
 - **Anteprima con Add opinion:** le opinioni di prova partecipano alla scelta del vincitore nel browser. Alla chiusura del turno, il modello genera una proposta per l'articolo vincitore usando le opinioni del turno e contributi sintetici per quell'articolo. **Vedi provvedimento** apre la proposta di prova senza archiviarla.
@@ -163,7 +163,7 @@ Durante la trascrizione e l'analisi l'anello sfumato gira e in basso, nel tondo,
   - trascrizione: `coda` (solo se un'altra trascrizione è in corso), `trascrizione`;
   - analisi: `concetti`, `articolo`, eventualmente `nuovo_diritto`.
 - **Messaggi.** Sono in `MESSAGGI_PASSI`, in `materia.js`. Prima della prima risposta del server l'analisi mostra "Sto elaborando il tuo pensiero…".
-- **Tappe.** Durante l'analisi `/avanzamento` restituisce anche `tappe`: i risultati veri di ogni passaggio, aggiunti da `segna_tappa()` in `analizza_testo()` (opinione comprensibile, concetti e temi, articoli vicini per le parole, articolo scelto). La frase sotto l'articolo scelto è il campo `motivo` (`motivi` per più temi) che Qwen scrive nella stessa risposta in cui sceglie l'articolo, dopo il numero; `pulisci_motivo()` la riduce a una frase sola e la scarta se manca o supera 22 parole. È una spiegazione scritta dal modello, non il suo percorso interno. Il tondo mostra le tappe una alla volta (`mostraTappa()`, al massimo 3, le precedenti attenuate). L'ultima arriva insieme alla risposta, quindi il browser legge `/avanzamento` un'ultima volta e lascia `TAPPA_FINALE_MS` per leggerla.
+- **Tappe.** Durante l'analisi `/avanzamento` restituisce anche `tappe`: i risultati veri di ogni passaggio, aggiunti da `segna_tappa()` in `analizza_testo()` (opinione comprensibile, concetti e temi, articoli vicini per le parole, articolo scelto). La frase sotto l'articolo scelto è il campo `motivo` (`motivi` per più temi) che Qwen scrive nella stessa risposta in cui sceglie l'articolo, dopo il numero; `pulisci_motivo()` la riduce a una frase sola e la scarta se manca o supera 22 parole. È una spiegazione scritta dal modello, non il suo percorso interno. Il tondo mostra le tappe una alla volta (`messaggi()` in `ragionamento.js`), ciascuna per il tempo che serve a leggerla. Ogni tappa ha un `tipo` e i suoi dati (`concetti`, `articoli`, `articolo` e `titolo`), da cui il tondo compone le righe. L'ultima tappa arriva insieme alla risposta, quindi il browser legge `/avanzamento` un'ultima volta.
 - **Aspetto.** Il messaggio (`#tondoElabora`, stili in `materia.css`) prende il posto della scritta grigia in basso, più grande, con un riflesso che lo attraversa. Con "riduci movimento" attivo il riflesso e la rotazione sono spenti.
 
 Tempi misurati il 26 novembre, a modelli caricati: trascrizione circa 5 s per 7,5 s di voce; concetti circa 6 s; articolo circa 1 s. La prima analisi dopo l'avvio di Ollama è molto più lenta (oltre 20 s), perché Qwen si carica in memoria.
@@ -260,31 +260,46 @@ Tutto questo è in `materia.js`: `MACRO` elenca i gruppi, `NUCLEI` le loro posiz
 | `SECONDI_AVVISO` | 7 | Quanto resta un avviso di errore. |
 | `SECONDI_INATTIVITA` | 75 | Dopo quanto la panoramica e il dettaglio tornano all'inizio. |
 
-**7.1 Il cerchio delle voci.** È la panoramica di tutte le opinioni del turno, la schermata di riposo e quella da cui si prende il provvedimento. Viene dal file Figma "speculiamo", nodo 6423:231 (`preparaSpicchi()` in `materia.js`, stili nel blocco "Il cerchio delle voci" di `materia.css`). Sta su fondo blu notte e prende quasi tutta l'altezza dello schermo; sul suo bordo c'è un velo del tessuto (7.3).
+**7.1 La panoramica.** Tutte le opinioni del turno: è la schermata di riposo e quella da cui si prende il provvedimento. Sta in `interfaccia/panorama.js`. Le palline e il velo li disegna il tessuto (7.3), le scritte e i fili sono SVG. Ogni segno dice una cosa sola:
 
-- **I 5 gruppi.** I 54 articoli stanno in cerchio, in senso orario, divisi nei gruppi della Costituzione (`MACRO`). Ogni gruppo ha un arco con il nome e il totale delle sue opinioni. Tra due gruppi c'è uno stacco, più largo in alto e in basso.
-- **Un pallino per opinione.** Ogni articolo è un raggio. Le opinioni del turno sono pallini che vanno dall'interno verso l'esterno, ognuno un po' più piccolo del precedente. Oltre 16 opinioni l'etichetta dice quante sono in più ("art. 3 +4"). Un articolo senza opinioni ha un cerchio vuoto. Tre cerchi tratteggiati segnano la 5ª, la 10ª e la 15ª opinione.
-- **Colori.** Ogni pallino è lavanda, pervinca o blu, sempre lo stesso per articolo e posto (`coloriPanoramica()`); in ogni articolo i colori vanno dal lavanda all'interno al blu all'esterno, come nel file. Per ora il colore non ha un significato.
-- **Il più discusso.** Al centro c'è sempre un solo articolo ("Art. 3"): il più discusso; a pari merito quello discusso per ultimo, secondo l'ordine delle opinioni nell'archivio e di quelle appena entrate (`segnaDiscusso()`). L'alone rosa sta sul suo gruppo (`aggiornaRilievo()`). A turno concluso al centro c'è il vincitore, che il server sceglie ancora a sorte fra i primi a pari merito.
-- **Il tempo del turno.** Un anello di tacche dentro il cerchio, dall'alto in senso orario: piene per il tempo passato, chiare per quello che resta, con un arco che segue il tempo passato (`aggiornaTimer()`). Nel file Figma la lunghezza delle tacche sembra dire quante opinioni sono arrivate in ogni momento: per farlo servirebbero gli orari delle opinioni in `/turno`.
+| Segno | Cosa dice |
+|---|---|
+| Posizione | L'articolo, dentro i 5 gruppi della Costituzione, in senso orario dall'alto. |
+| Altezza della fila | Quante opinioni ha l'articolo. Le palline sono tutte uguali; un cerchio sottile segna ogni 5 opinioni. Se non ci stanno il numero dice quante sono in più ("3 +4"). |
+| Centro | L'articolo più discusso in questo momento; a pari merito, quello toccato per ultimo. Il suo numero sul cerchio ha un fondo scuro. |
+| Colore della pallina | L'età dell'opinione: le ultime arrivate sono blu, poi schiariscono fino al lavanda mentre ne arrivano altre. |
+| Filo | Due articoli toccati dalla stessa opinione. Più spesso se sono più opinioni. |
+| Velo di seta | Quanto si parla in quella direzione: si alza verso il centro e si fa blu dove le opinioni sono di più. Con poche opinioni resta basso. |
+| "la tua voce" | L'opinione di chi ha appena parlato, con un cerchio attorno. |
+
+- **Con il mouse.** Sopra un articolo si accende il suo raggio e a destra compaiono i suoi dati e i suoi temi. Il centro non cambia.
+- **Conteggi.** Il numero al centro conta le opinioni. Un'opinione su due articoli ha due palline e conta in tutti e due i gruppi, quindi la somma dei gruppi può essere più alta.
+- **Colori.** La scala è fatta solo di token ed è ordinata: luminosità sempre decrescente, passi distinguibili, estremo chiaro a più di 2:1 sul fondo.
+- **Dati.** `GET /turno` manda `voci`: per ogni opinione gli articoli, i temi e il `momento` (secondi del turno, senza le pause), mai il testo. Il momento serve a metterle in ordine di arrivo; si salva nell'archivio.
+- **Fine del turno.** L'articolo vincitore resta acceso e gli altri si spengono, poi il disco lascia il posto al provvedimento.
+- **Schermi stretti.** Legenda e temi compaiono solo se c'è spazio accanto al disco.
 - **Nuovi diritti** (solo con `NUOVI_ARTICOLI = True`). Un nuovo articolo ("51-bis") prende un posto subito dopo il suo articolo affine, nello stesso gruppo.
-- **Misure.** Il viewBox usa i pixel del frame Figma (disco di 813), così i token in px valgono così come sono. Raggi e pallini stanno in un livello scalato come nel file (disco di 960): `PANO_R_RAGGI`, `PANO_GUIDE`, `PANO_PUNTO`, `PANO_RIDUZIONE` e gli stacchi `PANO_STACCO`, in cima alla sezione in `materia.js`.
 
-- **La ruota dell'assegnazione.** Quando arriva un'opinione (e con Add opinion), la curva degli articoli dell'assegnazione è il cerchio delle voci visto da vicino: il centro della ruota sta fuori dal disco, dove nel Figma (frame 12–13.5) c'è il centro della curva, e il primo pallino cade sulla curva. La ruota gira fino a portare l'articolo scelto in orizzontale, il logo entra nel posto vuoto della sua opinione nuova, che si riempie, e al posto dell'etichetta compare la scheda "Articolo NN / titolo". Poi la ruota si allontana e si raddrizza fino alla panoramica completa, in un solo movimento. Per gli articoli della metà sinistra del cerchio la ruota sta a destra e tutto si specchia, così si raddrizza al massimo di un quarto di giro. Codice: `ruotaAssegnazione()` e `preparaRuota()` in `materia.js`, il ramo `ruota` di `animaAssegnazione()` in `articoli/animazione.js`, stili nel blocco "La ruota dell'assegnazione" di `materia.css`. Misure in `RUOTA_CENTRO`, `RUOTA_SCALA`, `RUOTA_PASSI` (articoli che girano prima di quello scelto) e `RUOTA_ALLONTANA_MS`; il posto del logo mentre la ruota gira in `LOGO_RUOTA`. Se è collegato Arduino (si aspetta il tasto azione) o se il sistema chiede meno movimento resta l'assegnazione di prima, con la curva disegnata, e il grafico compare dopo, ravvicinato sul pallino che entra (`muoviVista()`, `inquadratura()`, `SP_ZOOM`, `SP_SOSTA_RAVVICINATA_MS`, `SP_PASSA_MS`, `SP_ALLONTANA_MS`).
+**7.2 Il provvedimento.** Sta in `interfaccia/provvedimento.js` ed è il racconto dell'opinione al contrario: là una voce diventava una pallina, qui le palline dell'articolo vincitore diventano un testo.
 
-**7.2 Il provvedimento finale.** In ordine di importanza:
+| Passo (`data-provvedimento`) | Cosa succede |
+|---|---|
+| (nessuno) | La panoramica tiene acceso solo l'articolo che ha vinto. |
+| `raccolta` | Le sue palline vanno al centro una dopo l'altra e si fondono. |
+| `stesura` | Le opinioni si leggono una alla volta mentre Qwen scrive; a ognuna la luce cresce un poco. Dura almeno `TEMPI.minimo`. |
+| `proposta` | La luce riempie il cerchio e il testo emerge. |
+| `opinioni` | Tutte le voci da cui è nata. |
+| `riprova`, `vuoto` | La stesura non è riuscita, oppure nel turno nessuno ha parlato. |
 
-- **Intestazione:** l'articolo e il suo titolo, piccoli e in maiuscolo.
-- **Titolo della proposta:** grande, è la cosa che cambia.
-- **Tipo di modifica:** un'etichetta: comma aggiunto, comma aggiunto in fine, parole aggiunte, parole sostituite, comma sostituito, nuovo articolo. La calcola `tipoModifica()` dal confronto che manda il server.
-- **Solo la modifica, non l'articolo intero:** il testo nuovo è grande, con il tratto rosa. L'eventuale testo tolto è piccolo e barrato. Se il testo nuovo riprende frasi già presenti, `veriCambiamenti()` evidenzia solo le parole cambiate.
-- **Scorrimento:** se il testo è lungo, scorre da solo fino alla modifica (`portaAllaModifica()`).
+- **Gerarchia del testo:** l'articolo, il titolo (che cosa cambia), una riga che dice dove si interviene (`cosaCambia()`), il testo nuovo, da quante opinioni è nato. La fa la misura, non il grassetto.
+- **Solo la modifica, non l'articolo intero:** l'eventuale testo tolto è piccolo e barrato. Se il testo nuovo riprende frasi già presenti, `veriCambiamenti()` lascia tenui le parole che c'erano già.
+- **Rilettura:** un provvedimento già visto, o quello del turno precedente, si apre direttamente sul testo.
 
 **7.3 Il tessuto.** È il tratto vivo dell'esperienza, **dentro il cerchio**: una seta nei colori del progetto, disegnata in WebGL dal modulo `interfaccia/tessuto/` (l'app lo avvia da `interfaccia/tessuto.js`) sulla tela `#tessuto` (stili nei blocchi "il tessuto" e "prova: la seta protagonista" di `materia.css`). Fuori dal cerchio non c'è: lì resta il fondo blu notte vuoto.
 
 - **Dove sta.** Nel tondo, subito sopra la sua superficie (`.pano-sfondo`) e sotto testi e grafico. Durante l'accesso la stessa tela passa nel disco dell'accesso, sopra `.accesso-superficie`, e torna nel tondo quando l'accesso si chiude: è sempre la stessa seta, che non si ricrea mai.
 - **Com'è fatta.** Pieghe lunghe in diagonale, mosse da un vento a tre strati e illuminate come da una finestra, con il lucido doppio del raso (uno largo e uno stretto) e una grana leggera. Il colore segue la luce lungo la rampa dei token blu → pervinca → lavanda → rosa → neutral-100: l'ombra di ogni colore è il colore prima (seta cangiante).
-- **Quanto occupa il disco.** Dipende dalla fase. Nell'ascolto lo riempie tutto ed è la protagonista; dove servono testi la seta resta piena ma schiarisce il centro (`chiarore`), o si ritira verso il bordo con un orlo mosso dalle pieghe (`centro`, `pieno`); nella panoramica resta un velo sul bordo, per non disturbare i dati.
+- **Quanto occupa il disco.** Dipende dalla fase. Nell'ascolto lo riempie tutto ed è la protagonista. Dove ci sono testi si illumina attorno alle loro righe, seguendo le pieghe, e torna intera quando il testo se ne va; nella panoramica resta un velo sul bordo, per non disturbare i dati.
 
 | Fase | Umore | Cosa fa |
 |---|---|---|
@@ -299,14 +314,14 @@ Tutto questo è in `materia.js`: `MACRO` elenca i gruppi, `NUCLEI` le loro posiz
 | Esito, dettaglio, panoramica a organismi | altro | Velo leggero. |
 
 - **La voce.** Durante l'ascolto il tessuto legge `--livello` e risponde in tre modi: il volume gonfia la seta dal centro come un respiro (la luce scorre sul rilievo), la colora e la muove; ogni sillaba, cioè un salto del volume sopra la sua media, è una raffica di vento che accelera e alza le pieghe e poi si calma da sola (`RAFFICA`); a voce alta le pieghe hanno un tetto (`PIEGHE_MAX`), perché oltre diventano taglienti. Le increspature non nascono nel centro, così non disegnano anelli.
-- **Prova: la seta protagonista.** Con `data-prova="tessuto"` sul body (in `materia.html`) sopra la seta non nascono più cerchi: niente bolle dell'accesso (restano i testi), niente anello del tempo né ombra interna nell'ascolto, niente bolla dell'analisi (resta la scritta, la bolla tiene il suo posto invisibile perché da lì si misurano scritte e logo). Il tempo che resta nell'ascolto si legge come numero in alto (`#tondoTempo`); i testi posati sulla seta hanno un alone chiaro, come la scheda sulla ruota. Il logo dell'assegnazione compare dalla seta mentre si apre nelle parentesi, invece di partire dalla bolla (`dallaSeta` in `articoli/animazione.js`). Togliendo l'attributo torna tutto com'era, cerchi compresi.
+- **Prova: la seta protagonista.** Con `data-prova="tessuto"` sul body (in `materia.html`) sopra la seta non nascono più cerchi: niente bolle dell'accesso (restano i testi), niente anello del tempo né ombra interna nell'ascolto, niente bolla dell'analisi (resta la scritta, la bolla tiene il suo posto invisibile perché da lì si misurano scritte e logo). Il tempo che resta nell'ascolto si legge come numero in alto (`#tondoTempo`); i testi posati sulla seta hanno un alone chiaro, come la scheda sulla ruota. Togliendo l'attributo torna tutto com'era, cerchi compresi.
 - **Regolazioni.** In `interfaccia/tessuto/`: la tabella `UMORI` e `TAU_UMORE` in `umori.js` (centro, pieno, chiarore, intensità, luce, tinta, pieghe, onde, giro, velocità e respiro di ogni umore), `VOCE`, `RAFFICA` e `PIEGHE_MAX` in `voce.js`; grana, pieghe, luce, riflessi, orlo, vento e moltiplicatori di movimento e voce nel materiale `seta` di `materiali.js`, con intervalli e significato di ogni parametro. Si regolano dal vivo nel banco di prova `interfaccia/materiali.html` (con la macchina avviata: `http://127.0.0.1:8080/interfaccia/materiali.html`), che esporta e importa i preset; la guida completa, con l'API e come aggiungere materiali e fasi, è `interfaccia/tessuto/README.md`. Per movimento e intensità non ci sono token: questi valori sono scelte di disegno. I colori invece sono solo token (`--color-blue-500`, `--color-pervinca`, `--color-lavanda`, `--color-rosa`, `--color-neutral-100`).
 - **Meno movimento e riserve.** Con "riduci movimento" la seta sta ferma: niente raffiche, respiro, increspature né cupola; cambia solo da un umore all'altro e schiarisce con la voce. Se WebGL manca, o la scheda grafica perde il contesto, la tela resta trasparente e il disco è quello di sempre; quando il contesto torna, la seta riappare.
 - **Prestazioni.** La tela ha la misura del disco; oltre 2,4 milioni di pixel si disegna più piccola (`PIXEL_MAX`). Nelle prove il flusso completo e l'ascolto con la voce vanno a 60 fotogrammi al secondo senza scatti.
 
 **Il tondo.** HTML in `materia.html` (sezione `#tondo`), stili in `materia.css` (blocco "IL TONDO"), logica in `materia.js`:
 
-- **Funzioni:** `tondoFrase()` per le lettere; `avviaElaborazione()`, `giraAnello()` e `frenaAnello()` per l'attesa; `mostraConcetti()` e `raccogliConcetti()` per i tratti e le parole che si raccolgono al centro; `preparaSpicchi()`, `alimentaSpicchi()` e `muoviVista()` per il cerchio delle voci (SVG `#tondoGrafico`), il pallino che entra e lo zoom; `leggiTurno()`, `aggiornaTimer()`, `mostraDecisione()` e `avantiVeloce()` per il turno, l'anello del tempo, il provvedimento e FAST FORWARD.
+- **Funzioni:** `passaggio()` prima di ogni cambio di schermata e `tondoFrase()` per le parole (`transizioni.js`); `avviaElaborazione()` per l'attesa; `rivelaContributo()` per la collocazione dell'opinione (`ragionamento.js`); `disegnaPanorama()` per la panoramica (`panorama.js`); `leggiTurno()`, `mostraDecisione()`, `apriPrecedente()` e `avantiVeloce()` per il turno e il provvedimento.
 - **Misure:** sono tutte frazioni del diametro `--d` (`min(88vmin, 1400px)`, su telefono `min(94vw, 88dvh)`), come nel frame Figma di 3000 px.
 - **Grafiche:** quelle esportate da Figma (aura e anello) sono in `interfaccia/tondo/`.
 - **Tempi:** durate e curve delle animazioni vengono dal file Figma. Le scritte arrivano lettera per lettera, una ogni 31 ms. Il tratto rosa si disegna in 0,9 s. L'anello compare in 1,9 s e gira a un giro ogni 3,6 s finché la macchina lavora, poi frena in 0,6 s, mentre partono già i concetti. Le scritte del cerchio delle voci usano `text-rendering: geometricPrecision`: senza, durante lo zoom Chrome le reimpagina e ridisegna a ogni fotogramma, e l'allontanamento va a scatti. Le pillole compaiono in 0,5 s ciascuna. I tempi complessivi seguono invece quelli reali: quanto parla la persona, quanto impiegano Whisper e Qwen.
@@ -323,6 +338,11 @@ Le interfacce sperimentali precedenti sono state rimosse dal server: resta una s
 | `costituzione.json` | Gli articoli: titoli, parole chiave, gruppi, testo vigente. |
 | `interfaccia/materia.html`, `materia.css`, `materia.js` | L'interfaccia principale. |
 | `interfaccia/organismi.js` | Forma, crescita e disegno WebGL degli organismi. |
+| `interfaccia/transizioni.js` | I passaggi tra una fase e l'altra: i testi vecchi si sciolgono, i nuovi emergono, quelli che restano scivolano. Contiene anche le parole del parlato. |
+| `interfaccia/ragionamento.js` | Dalla conferma alla panoramica: l'opinione che cresce con il ragionamento, riempie il cerchio e diventa una pallina. |
+| `interfaccia/panorama.js` | La panoramica del turno: dati, impaginazione, fili e camera. |
+| `interfaccia/provvedimento.js` | Il provvedimento: le palline che si raccolgono, le voci, il testo. |
+| `interfaccia/regia.js` | Quello che hanno in comune le due sequenze: il corpo di luce, le molle e l'orologio. |
 | `interfaccia/tessuto.js` | Punto d'ingresso del tessuto per l'app: avvia `interfaccia/tessuto/adattatore.js`. |
 | `interfaccia/tessuto/` | Il tessuto: la seta in WebGL dentro il cerchio. `Tessuto.js` compone umore e voce a ogni fotogramma, `renderer.js` disegna, `shader/` contiene il GLSL, `token.js` legge i colori, `umori.js` e `voce.js` le tabelle, `materiali.js` il materiale e i preset, `adattatore.js` lo collega alle fasi e ai dischi. Guida: `README.md`. |
 | `interfaccia/materiali.html`, `interfaccia/materiali.js` | Banco di prova del tessuto: lo stesso disco dell'app con un pannello per regolare il materiale, la voce simulata e i preset. Non avvia il flusso dell'app e non è collegato da `materia.html`. |
@@ -354,7 +374,8 @@ Le interfacce sperimentali precedenti sono state rimosse dal server: resta una s
 | `POST /analizza` | Testo confermato (JSON `{"testo": …}`) → concetti, articolo, archiviazione. |
 | `GET /avanzamento/<chiave>` | In che passo è la trascrizione o l'analisi avviata con l'intestazione `X-Avanzamento: <chiave>`, e le tappe dell'analisi già concluse (`tappe`: testo, nota, tipo). |
 | `GET /dati` | Tutte le opinioni archiviate. |
-| `GET /turno` | Il turno in corso: tempo che resta, tasselli per articolo, stato, vincitore. |
+| `GET /turno` | Il turno in corso: tempo che resta, tasselli per articolo, stato, vincitore, `voci` (le opinioni una per una senza il testo, 7.1) e `precedente`, l'articolo dell'ultimo provvedimento dei turni passati. |
+| `GET /provvedimento/precedente` | Il provvedimento del turno prima, con i testi delle opinioni da cui è nato. |
 | `GET /turno/<numero>/opinioni/<codice>` | Testi delle opinioni che compongono la barra indicata nel turno concluso. Con `anteprima=1` restituisce anche le frasi di prova. |
 | `POST /turno/<numero>/provvedimento-prova/<codice>` | Stesura di prova per la barra selezionata, con il numero di opinioni simulate indicato in `opinioni_prova`. |
 | `POST /turno/avanti` | FAST FORWARD: chiude subito il turno e sceglie l'articolo con più tasselli. |

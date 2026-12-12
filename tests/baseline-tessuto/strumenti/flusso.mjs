@@ -1,5 +1,5 @@
 // Il flusso completo dell'app con il server di prova: accesso, registrazione con il microfono finto, trascrizione,
-// conferma, ragionamento, rivelazione del grafico, ritorno all'inizio.
+// conferma, ragionamento, opinione che diventa una pallina della panoramica, ritorno all'inizio.
 // Con FOTO=1 salva uno screenshot nei momenti chiave (confronto visivo, a tempo reale: non deterministico).
 // Senza, misura solo il ritmo dei fotogrammi (gli screenshot fermerebbero il compositore e falserebbero la misura).
 // Con SENZA=1 il contesto WebGL del tessuto viene negato: la stessa misura senza la seta, per riferimento.
@@ -29,13 +29,12 @@ const PASSI = [
     { attesa: 5000, segno: 'voce-fine' },
     { nome: '06-trascrizione', fai: clic('anello'), aspetta: fase('trascrizione'), attesa: 800 },
     { nome: '07-conferma', aspetta: fase('conferma'), attesa: 1500 },
-    { nome: '08-analisi', fai: clic('btnConferma'), aspetta: passaggio(RIDUCI ? 'lettura' : 'contrazione'), attesa: 650 },
+    { nome: '08-analisi', fai: clic('btnConferma'), aspetta: passaggio(RIDUCI ? 'lettura' : 'bevuta'), attesa: 350 },
     ...RIDUCI ? [] : [
-        { nome: '08-riapertura', aspetta: passaggio('riapertura'), attesa: 600 },
-        { nome: '09-accelerazione', aspetta: passaggio('accelerazione'), attesa: 3400 },
-        { nome: '09-tensione', aspetta: passaggio('tensione'), attesa: 150 },
-        { nome: '10-collasso', aspetta: passaggio('collasso'), attesa: 820 },
-        { nome: '10-rivelazione', aspetta: passaggio('rivelazione'), attesa: 1300 }
+        { nome: '08-lettura', aspetta: passaggio('lettura'), attesa: 1500 },
+        { nome: '09-associata', aspetta: "document.querySelector('.rag-scelta')", attesa: 1800 },
+        { nome: '10-distanza', aspetta: passaggio('distanza'), attesa: 1200 },
+        { nome: '10-posa', aspetta: passaggio('posa'), attesa: 500 }
     ],
     { nome: '11-inizio', aspetta: fase('inizio'), attesa: 2500 }
 ];

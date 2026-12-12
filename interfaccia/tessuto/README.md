@@ -8,12 +8,13 @@ L'app la avvia da `interfaccia/tessuto.js` (`avviaTessuto`, chiamato da `materia
 |---|---|
 | `Tessuto.js` | API pubblica (`creaTessuto`) e composizione a ogni fotogramma: materiale → umore → voce → uniform. |
 | `renderer.js` | Contesto e programma WebGL 1, uniform, misura della tela con tetto di pixel, perdita e ripristino del contesto, disegno. |
-| `shader/vertice.js`, `shader/frammento.js` | Il GLSL, esportato come stringa. |
+| `shader/vertice.js`, `shader/frammento.js` | Il GLSL della seta, dei corpi fluidi e del velo, esportato come stringa. |
+| `shader/perle.js` | Il GLSL delle palline della panoramica, con la stessa stoffa. |
 | `token.js` | Legge i cinque colori dai token CSS e li normalizza in `#rrggbb` con un canvas 2D. |
 | `materiali.js` | I parametri del materiale (valore predefinito, intervallo, unità, effetto), i preset `seta` e `raso`, la validazione e l'esportazione dei preset. |
 | `umori.js` | La tabella `UMORI`, l'avvicinamento morbido ai valori e la mappa fase di OpinIA → umore. |
 | `voce.js` | `VOCE`, `RAFFICA`, `PIEGHE_MAX` e gli inseguitori del volume. |
-| `spazioTesto.js` | Misura le righe rispetto al centro del disco per calcolare l'apertura del bianco. |
+| `spazioTesto.js` | Misura dove sta il testo nel disco: riga per riga (`misuraRighe`) o come luce tonda per le viste piene (`misuraSpazioTesto`). |
 | `adattatore.js` | Il collegamento con OpinIA: legge `data-fase`, `data-accesso` e la classe `ruota-visibile` e sposta la tela tra il disco dell'accesso e il tondo. |
 
 Il banco di prova sta fuori da questa cartella: `interfaccia/materiali.html` e `interfaccia/materiali.js`.
@@ -34,8 +35,8 @@ Nel pannello in alto a destra trovi questi controlli.
 
 - **FPS:** grafico del ritmo dei fotogrammi. È un'indicazione, non una misura del tempo GPU (vedi *Verifiche*).
 - **Fase:** la chiave di `UMORI` verso cui va la seta. Il passaggio è morbido come nell'app (τ 1,6 s).
-- **Spazio testo** regola il centro chiaro da 0 a 1. Cambiando fase si ripristina il valore previsto per quell'umore. La regolazione resta nella sessione e il preset del materiale rimane invariato.
-- **Simula cambio testo** alterna un saluto, una frase e un paragrafo. Il centro segue la misura di ciascun testo. Al quarto clic il testo scompare e il banco ripristina l'apertura della fase.
+- **Luce tonda** apre una luce al centro da 0 a 1. Cambiando fase si ripristina il valore previsto per quell'umore. La regolazione resta nella sessione e il preset del materiale rimane invariato.
+- **Simula cambio testo** alterna un saluto, una frase e un paragrafo. La luce si apre attorno alle righe di ciascun testo e passa da una forma all'altra. Al quarto clic il testo scompare e la seta si richiude.
 - **Pieghe**, **Luce e superficie**, **Movimento:** i parametri del materiale (tabella sotto).
 - **Voce:**
   - *Livello simulato* da 0 a 1;
@@ -77,19 +78,35 @@ tessuto.distruggi();
 
 Importare il modulo non fa niente. L'istanza nasce quando chiami `creaTessuto`.
 
-`creaTessuto(tela, opzioni)` restituisce `{ imposta(props), reagisci(evento), guidaLuce(luce), apertura, distruggi(), attivo }`.
+`creaTessuto(tela, opzioni)` restituisce `{ imposta(props), reagisci(evento), guidaLuce(luce), prendi(id), collega(funzione), perle(elenco), densita(valori), posa(), apertura, distruggi(), attivo }`.
 
 `reagisci(evento)` prende un evento `click` e fa partire una piega dal punto toccato, oppure dal bordo più vicino per i pulsanti esterni. `reagisci()` e le attivazioni da tastiera partono dal centro. La piega dura circa 1,5 s e può sovrapporsi alla precedente anche a fase invariata. Con movimento ridotto il gesto non avvia animazioni.
 
 Direzione e durata variano a ogni gesto, anche toccando lo stesso punto. La presa segue una curva quadratica. La trama raggiunge la massima trazione dopo circa 160 ms e l'orlo dopo circa 320 ms. Nel rilascio la forza decade in modo esponenziale mentre la piega rallenta, si allarga e scende. Durante il parlato la tensione segue il volume con una salita più rapida della discesa.
 
-### Riutilizzare l'apertura del centro
+### La luce che fa posto al testo
 
-Per una nuova schermata di OpinIA aggiungi in `TESTI` di `adattatore.js` i selettori dei testi visibili nella fase. Scegli i singoli paragrafi o pulsanti. Il centro si adatta alla riga più lontana dal centro del disco, con un margine per la lettura. Per i testi scorrevoli conta la parte visibile. L'adattatore aggiorna la misura quando cambiano il contenuto o le dimensioni, al massimo una volta per fotogramma.
+Il testo non sta su un cerchio bianco: ogni riga è una sorgente di luce dentro la seta. La luce porta il colore su per la rampa (blu, pervinca, lavanda, rosa, chiaro) e si allarga sulle creste delle pieghe, quindi il suo margine è fatto di stoffa. Righe vicine si fondono in una forma sola, che cresce con le parole. Senza testo la seta resta intera.
 
-Nel parlato l'apertura minima è 0,70. Durante la trascrizione si conserva almeno lo spazio dell'ultima frase per evitare che la scomparsa delle parole provvisorie faccia restringere il bianco. Il volume continua a muovere la seta sul bordo.
+Per una nuova schermata di OpinIA aggiungi in `TESTI` di `adattatore.js` i selettori dei testi visibili nella fase. Il numero accanto è quanta luce ricevono (1 se manca). L'adattatore rimisura quando cambiano il contenuto o le dimensioni, al massimo una volta per fotogramma. Nei testi che scorrono conta la parte visibile. Le viste con molto testo stanno in `VISTE_PIENE` e hanno una luce sola, tonda.
 
-Per scegliere manualmente la misura di una schermata puoi usare un attributo sul body.
+In un componente autonomo si misura dopo ogni modifica al testo o alle dimensioni.
+
+```js
+import { misuraRighe } from './tessuto/spazioTesto.js';
+
+tessuto.imposta({ righe: misuraRighe(tela, [titolo, paragrafo]) });   // null le spegne
+```
+
+Ogni riga misurata prende la luce accesa più vicina, che ci scivola sopra; se non ce n'è una libera ne nasce un'altra dentro la riga accanto. Il movimento è una molla senza rimbalzo, che riparte dalla velocità che ha già se il testo cambia a metà. In cima a `Tessuto.js` si regolano:
+
+| Costante | Cosa regola |
+|---|---|
+| `LUCE_ALONE` | Quanto la luce si allarga oltre le righe, in raggi del disco. Più alto, margini più larghi e morbidi. |
+| `LUCE_VOCE` | Quanto l'alone respira con il volume. |
+| `LUCE_SPOSTA`, `LUCE_ACCENDE`, `LUCE_SPEGNE` | Rapidità con cui la luce segue le righe, si apre e si richiude. |
+
+Per forzare una luce tonda in una schermata c'è un attributo sul body, da 0 a 1.
 
 ```js
 document.body.dataset.spazioTesto = '0.85';
@@ -97,23 +114,27 @@ document.body.dataset.spazioTesto = '0.85';
 delete document.body.dataset.spazioTesto;
 ```
 
-In un componente autonomo puoi ricalcolare l'apertura dopo ogni modifica al testo o alle dimensioni.
+### I corpi fluidi: pulsanti e opinione
 
-```js
-import { misuraSpazioTesto } from './tessuto/spazioTesto.js';
+Sopra la seta possono stare dei corpi: gocce della stessa stoffa, tinte di un colore, con il bordo che ondeggia. Lo shader li disegna da una catena di cerchi (`uGocce`) uniti da colli continui.
 
-tessuto.imposta({ spazioTesto: misuraSpazioTesto(tela, [titolo, paragrafo]) });
-```
+- **I pulsanti.** Un pulsante del tondo con `data-goccia="pieno"` o `"lieve"` prende la forma di una goccia. L'adattatore ne misura l'ingombro e il tocco; gli stili sono in `STILI`, in cima a `Tessuto.js`. Il pulsante HTML resta per la scritta, la tastiera e l'area da toccare. Senza WebGL ha un fondo normale.
+- **L'opinione.** È la goccia di Conferma: `prendi('btnConferma')` la consegna a [ragionamento.js](../ragionamento.js), che da lì la guida fino alla panoramica.
 
-Il valore 0 lascia libera la seta. A 1 il centro usa il token `--color-neutral-100` sul 60% circa del diametro, con una sfumatura verso le pieghe. Con `null` torna al valore dell'umore in `SPAZIO_TESTO` di `umori.js`.
+| Passaggio (`data-ragionamento`) | Cosa succede |
+|---|---|
+| `bevuta` | La goccia va al centro e la frase ci entra. |
+| `lettura` | Si apre in luce e si allarga a ogni passo (`CRESCITA`), senza bordo né pieghe, mentre le righe del ragionamento si sommano. Con l'articolo scelto riempie il cerchio. Ogni passo resta il tempo di leggerlo (`TEMPI.lettura`). |
+| `distanza` | La luce ha preso colore e il cerchio è la pallina vista da vicino: la camera si allontana fino alla panoramica intera. |
+| `posa` | La pallina passa alla panoramica e si scoprono il centro e i fili. |
 
-L'apertura segue direttamente la nuova misura con una curva esponenziale (τ di 140 ms in apertura e 250 ms in chiusura). Se il contenuto cambia durante il movimento, la nuova misura sostituisce la precedente. A ingombro invariato il centro resta fermo. Con movimento ridotto la misura cambia subito.
+Chi guida la sequenza passa a `guidaLuce` un oggetto: `corpo` (`gocce` `[x, y, raggio, legame]`, `tinte` `[r, g, b, quanto]`, `forma` `[morbidezza, ondulazione, volume, luce interna]`, `velo` da 0, materia, a 1, un gradiente senza pieghe), `fuori` (`[quanta seta attorno, quanta ombra]`), `apertura`, `stoffa`, `moto` e `passo`, la funzione chiamata a ogni fotogramma. Una tinta oltre 1 è di un corpo opaco, che sta sopra gli altri. `guidaLuce(null)` restituisce il controllo agli umori. I tre aspetti che usa l'app, `materia`, `perla` e `luce`, sono in `ASPETTO`, in [regia.js](../regia.js).
 
-### Dalla conferma al grafico
+### La panoramica
 
-Per regolare le sei fasi modifica [`TEMPI` ed `EASING` in ragionamento.js](../ragionamento.js). Le durate sono in millisecondi. `passaggioPallino` e i valori di `ingresso` sono frazioni del collasso e della rivelazione. `TEMPI.messaggi` controlla la cadenza e le dissolvenze. Se il turno tarda a rispondere o è collegato Arduino, l'ultimo messaggio rimane visibile fino all'arrivo dei dati o alla conferma manuale.
+[panorama.js](../panorama.js) si collega con `collega(funzione)`, chiamata a ogni fotogramma prima del disegno: restituisce la camera e quanto alzare il velo. Le palline si passano con `perle(elenco)`, la densità con `densita(valori)`, 64 direzioni dall'alto in senso orario. Le palline hanno un programma loro (`shader/perle.js`) ma la stessa stoffa (`COMUNE` in `shader/frammento.js`).
 
-Il controller legge `tessuto.apertura` alla conferma e passa a `guidaLuce` un oggetto aggiornato a ogni fotogramma. `apertura` può superare 1 al culmine, `stoffa` regola la copertura della seta e `moto` la velocità. Durante il collasso lo shader riceve in `uRisucchio` l'avanzamento radiale (`risucchio`), la rotazione (`giro`) e il raggio relativo del pallino (`nucleo`). La spirale si stringe verso il punto SVG che cresce al centro. `guidaLuce(null)` restituisce il controllo agli umori. La misura automatica dei testi riprende quando viene rimosso `data-ragionamento` dal tondo.
+I testi che entrano ed escono tra una fase e l'altra, le parole del parlato e il cambio di misura del disco sono in [transizioni.js](../transizioni.js).
 
 ### Opzioni del tessuto
 
@@ -124,7 +145,9 @@ Le opzioni e le proprietà di `imposta` sono le stesse.
 | `materiale` | Il nome di un materiale di `materiali.js`, un oggetto di parametri o un preset esportato. I parametri mancanti prendono il valore della seta. | `'seta'` |
 | `fase` | Una chiave di `UMORI`: `quiete`, `benvenuto`, `invito`, `voce`, `sospeso`, `lettura`, `giro`, `coro`, `altro`. | `'quiete'`, come all'avvio dell'app |
 | `livello` | Numero da 0 a 1. `0` è un valore valido. | Si legge `--livello` dallo stile inline del body a ogni fotogramma (lo scrive `materia.js` durante l'ascolto). |
-| `spazioTesto` | Apertura del centro chiaro da 0 a 1. | Il valore di `SPAZIO_TESTO` per l'umore attivo |
+| `righe` | Le righe di testo a cui la luce fa posto, da `misuraRighe`: `[x, y, metà larghezza, metà altezza, luce]` in raggi del disco, al più 8. | Nessuna |
+| `pulsanti` | Le gocce dei pulsanti: `{ id, riga, stile, tocco }`, con `tocco` 1 sotto il mouse e -1 premuto. | Nessuna |
+| `spazioTesto` | Apertura di una luce tonda al centro, da 0 a 1. | Il valore di `SPAZIO_TESTO` per l'umore attivo |
 | `tinta` | Numero da 0 a 1 al posto della tinta dell'umore. `0` è valido. | La tinta dell'umore |
 | `pieno` | `true` o `false` al posto del valore "pieno" dell'umore. `false` è valido. | Il valore dell'umore, interpolato |
 | `ridotto` | `true` o `false`: movimento ridotto. | `prefers-reduced-motion`, letto quando il tessuto nasce e quando passi `null`. Come faceva l'app, i cambi non vengono seguiti in diretta. |

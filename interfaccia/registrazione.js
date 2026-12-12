@@ -34,29 +34,16 @@ export function creaIndicatoreRegistrazione(anello) {
     };
 }
 
+// L'anello del tempo che si disegna all'invito. I testi entrano ed escono con transizioni.js.
 export function animaRegistrazione(contenitore, fase, riduci) {
     return gsap.context(() => {
-        if (riduci) return;
-        if (fase === 'pronto') {
-            const timer = contenitore.querySelector('#recTempoResiduo');
-            const cerchio = contenitore.querySelector('#recAnello circle');
-            const dissolvenza = dissolvenzaRegistrazione(contenitore);
-            const timeline = gsap.timeline({ defaults: dissolvenza });
-            timeline.from(timer, { opacity: 0 }, 0);
-            // Un quarto di giro porta l’inizio della traccia dalla destra alla sommità del cerchio.
-            timeline.fromTo(cerchio, { strokeDasharray: '0, 100', strokeDashoffset: 25 }, {
-                strokeDasharray: '100, 0',
-                duration: dissolvenza.duration * 4,
-                clearProps: 'strokeDasharray,strokeDashoffset',
-            }, 0);
-        } else if (fase === 'conferma') {
-            const conferma = contenitore.querySelectorAll('.rec-grazie, .azioni');
-            gsap.from(conferma, { opacity: 0, ...dissolvenzaRegistrazione(contenitore), stagger: .08 });
-        }
+        if (riduci || fase !== 'pronto') return;
+        const cerchio = contenitore.querySelector('#recAnello circle');
+        const { duration, ease } = dissolvenzaRegistrazione(contenitore);
+        // Un quarto di giro porta l’inizio della traccia dalla destra alla sommità del cerchio.
+        gsap.fromTo(cerchio, { strokeDasharray: '0, 100', strokeDashoffset: 25 }, {
+            strokeDasharray: '100, 0', duration: duration * 4, ease,
+            clearProps: 'strokeDasharray,strokeDashoffset',
+        });
     }, contenitore);
-}
-
-export function sfumaParoleRegistrazione(contesto, elementi, stagger, riduci) {
-    if (riduci || !contesto || !elementi.length) return;
-    contesto.add(() => gsap.from(elementi, { opacity: 0, ...dissolvenzaRegistrazione(elementi[0]), stagger }));
 }

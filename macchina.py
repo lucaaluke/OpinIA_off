@@ -200,12 +200,14 @@ def segna_passo(nome, *, concetti=None):
         if concetti is not None:
             voce["concetti"] = concetti
 
-def segna_tappa(testo, nota="", tipo=""):
-    """Un risultato dell'analisi da mostrare durante l'attesa (tipo "scelta": l'articolo scelto, che resta in evidenza).
+def segna_tappa(testo, nota="", tipo="", **dati):
+    """Un risultato dell'analisi da mostrare durante l'attesa (tipo "scelta": l'articolo scelto, che resta in evidenza;
+    tipo "candidati": gli articoli vicini, che si saltano se la scelta è già arrivata). dati: le stesse informazioni
+    in forma strutturata, per l'interfaccia (concetti, articoli, articolo e titolo).
     Come segna_passo, fuori da una richiesta non fa nulla."""
     voce = _avanzamento_corrente.get()
     if voce is not None:
-        voce["tappe"].append({"testo": testo, "nota": nota, "tipo": tipo})
+        voce["tappe"].append({"testo": testo, "nota": nota, "tipo": tipo, **dati})
         voce["aggiornato"] = time.time()
 
 def segna_motivo(numero, motivo):
@@ -285,6 +287,8 @@ def carica_archivio():
                 if dati.get("nuovo_diritto"):
                     contributo["nuovo_diritto"] = True
                     contributo["affine"] = dati.get("affine")
+                if isinstance(dati.get("momento"), (int, float)):
+                    contributo["momento"] = dati["momento"]
                 assegnazioni = dati.get("assegnazioni")
                 if isinstance(assegnazioni, list) and all(
                     isinstance(a, dict) and isinstance(a.get("articolo"), str)
@@ -313,6 +317,8 @@ def archivia_contributo(dati):
         contributo = {"id": len(contributi_archiviati) + 1}
         contributo.update(dati)
         finalizza_nuovi_diritti(contributo)
+        if turno["stato"] == "aperto":
+            contributo["momento"] = momento_del_turno(time.time())
         contributi_archiviati.append(contributo)
         numero_turno = turno["numero"] if turno["stato"] == "aperto" else None
         try:
@@ -396,6 +402,27 @@ def opinioni_del_turno():
     primo, ultimo = turno.get("primo_id") or 1, turno.get("ultimo_id")
     return [c for c in contributi_archiviati if c["id"] >= primo and (ultimo is None or c["id"] <= ultimo)]
 
+def momento_del_turno(adesso):
+    """I secondi del turno già passati, sull'orologio del turno: le pause non contano."""
+    if turno.get("stato") != "aperto":
+        return float(turno["durata"])
+    resta = turno.get("resta_pausa") if turno.get("in_pausa") else turno["inizio"] + turno["durata"] - adesso
+    return round(min(turno["durata"], max(0.0, turno["durata"] - float(resta or 0))), 1)
+
+def voci_turno():
+    """Le opinioni del turno una per una, per il grafico: articoli toccati (il principale per primo), temi e momento
+    in cui sono arrivate. Senza il testo. Il momento manca nelle opinioni archiviate prima che venisse registrato."""
+    voci = []
+    for c in opinioni_del_turno():
+        assegnazioni = assegnazioni_contributo(c)
+        etichette = [etichetta for _, etichetta in coppie_concetti(c)]
+        di_chi = {i: codice_articolo(a["articolo"]) for a in assegnazioni for i in a.get("indici_concetti", [])}
+        principale = codice_articolo(c["articolo"])
+        articoli = list(dict.fromkeys([principale] + [codice_articolo(a["articolo"]) for a in assegnazioni]))
+        voci.append({"id": c["id"], "articoli": articoli, "momento": c.get("momento"),
+                     "temi": [{"tema": e, "articolo": di_chi.get(i, principale)} for i, e in enumerate(etichette)]})
+    return voci
+
 def conteggi_turno():
     """Restituisce il numero di tasselli e il titolo per ciascun articolo del turno."""
     conti = {}
@@ -461,6 +488,13 @@ def chiudi_turno_scaduto(adesso):
             and adesso >= turno["inizio"] + turno["durata"]):
         concludi_turno("tempo")
 
+def provvedimento_precedente():
+    """L'ultima modifica scritta in un turno prima di quello attuale, oppure None. Si riconosce dalle opinioni da cui
+    è nata: sono tutte arrivate prima che cominciasse questo turno."""
+    primo = turno.get("primo_id") or 1
+    passati = [p for p in provvedimenti.values() if p.get("opinioni_id") and max(p["opinioni_id"]) < primo]
+    return max(passati, key=lambda p: max(p["opinioni_id"]), default=None)
+
 def stato_turno():
     with turno_lock:
         if not turno:
@@ -477,7 +511,9 @@ def stato_turno():
                 "durata": turno.get("durata"), "in_pausa": in_pausa,
                 "vincitore": turno.get("vincitore"), "motivo": turno.get("motivo"),
                 "opinioni": len(opinioni_del_turno()),
-                "articoli": [{"codice": k, "n": v["n"], "titolo": v["titolo"]} for k, v in conti.items()]}
+                "articoli": [{"codice": k, "n": v["n"], "titolo": v["titolo"]} for k, v in conti.items()],
+                "voci": voci_turno(),
+                "precedente": (provvedimento_precedente() or {}).get("numero")}
 
 carica_archivio()
 
@@ -1115,9 +1151,10 @@ def segna_tappa_candidati(testo, concetti, etichette, gruppi):
     else:
         vicini = articoli_candidati(testo + " " + " ".join(etichette)) or []
     if vicini:
-        segna_tappa("Articoli vicini per le parole: " + ", ".join(str(n) for n in vicini[:5]), "Ora scelgo quello giusto.")
+        segna_tappa("Articoli vicini per le parole: " + ", ".join(str(n) for n in vicini[:5]), "Ora scelgo quello giusto.", "candidati",
+                    articoli=[{"codice": str(n), "titolo": ARTICOLI[n]["titolo"]} for n in vicini[:5] if n in ARTICOLI])
     else:
-        segna_tappa("Nessun articolo vicino per le parole.", "Cerco in tutta la Costituzione.")
+        segna_tappa("Nessun articolo vicino per le parole.", "Cerco in tutta la Costituzione.", "candidati")
 
 def segna_tappe_scelta(assegnazioni):
     """L'ultima tappa: l'articolo scelto per ogni tema, con la frase del modello che spiega perché, se l'ha data."""
@@ -1125,10 +1162,11 @@ def segna_tappe_scelta(assegnazioni):
     motivi = voce["motivi"] if voce is not None else {}
     for a in assegnazioni:
         if a["nuovo_diritto"]:
-            segna_tappa(f"Propongo un nuovo articolo: {a['titolo_articolo']}", tipo="scelta")
+            segna_tappa(f"Propongo un nuovo articolo: {a['titolo_articolo']}", tipo="scelta", titolo=a["titolo_articolo"])
             continue
         numero = numero_articolo_valido(a["articolo"])
-        segna_tappa(f"Scelgo l'{a['articolo']} · {a['titolo_articolo']}", motivi.get(numero, ""), "scelta")
+        segna_tappa(f"Scelgo l'{a['articolo']} · {a['titolo_articolo']}", motivi.get(numero, ""), "scelta",
+                    articolo=codice_articolo(a["articolo"]), titolo=a["titolo_articolo"])
 
 def analizza_testo(testo_grezzo):
     """Estrae i concetti e li associa agli articoli nel contesto dell'opinione completa."""
@@ -1139,7 +1177,7 @@ def analizza_testo(testo_grezzo):
     if not comprensibile(testo_grezzo):
         print("Opinione non archiviata: sembra rumore")
         raise OpinioneNonCompresa()
-    segna_tappa("È un'opinione comprensibile, non rumore.")
+    segna_tappa("È un'opinione comprensibile, non rumore.", tipo="capita")
     concetti, etichette, materie, offensivo = estrai_concetti(testo_grezzo, con_materie=True)
     if offensivo:
         raise OpinioneRifiutata()
@@ -1161,7 +1199,8 @@ def analizza_testo(testo_grezzo):
             print(f"Materie separate dalle parole dei concetti: {separati}")
             gruppi = separati
     segna_tappa("Concetti chiave: " + " · ".join(etichette),
-                f"{len(gruppi)} temi distinti: li colloco uno per uno." if len(gruppi) > 1 else "")
+                f"{len(gruppi)} temi distinti: li colloco uno per uno." if len(gruppi) > 1 else "",
+                "concetti", concetti=list(etichette))
     segna_tappa_candidati(testo_grezzo, concetti, etichette, gruppi)
     if len(gruppi) > 1:
         try:
@@ -1796,6 +1835,19 @@ def provvedimento(codice):
     if esito is None:
         return risposta_errore("Nessuna opinione su questo articolo nel turno.", 404)
     return risposta_provvedimento(codice, esito)
+
+@app.route("/provvedimento/precedente")
+def get_provvedimento_precedente():
+    """Il provvedimento del turno prima, con le opinioni da cui è nato."""
+    with turno_lock:
+        esito = provvedimento_precedente()
+        ids = set(esito["opinioni_id"]) if esito else set()
+        opinioni = [c for c in contributi_archiviati if c["id"] in ids]
+    if not esito:
+        return risposta_errore("Non c'è ancora un provvedimento precedente.", 404)
+    testi = [c["testo"] for c in opinioni_per_articolo(opinioni, esito["numero"])]
+    risposta = risposta_provvedimento(esito["numero"], esito).get_json()
+    return jsonify({**risposta, "opinioni": testi})
 
 def riferimento_opinioni_prova(codice, opinioni):
     if opinioni:
