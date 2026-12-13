@@ -27,7 +27,7 @@ const pannello = new Pane({ container: $('pannello'), title: 'Tessuto' });
 pannello.registerPlugin(Essenziali);
 const fps = pannello.addBlade({ view: 'fpsgraph', label: 'FPS', rows: 2 });
 const messaggio = $('messaggio');
-const esempi = ['Buongiorno', 'Ogni voce dà forma', 'Vorrei più spazi verdi nel mio quartiere e percorsi sicuri per raggiungere la scuola a piedi.', ''];
+const esempi = ['Bentornato in Opinia', 'Per i prossimi sessanta secondi la tua voce conta davvero.', 'Vorrei più spazi verdi nel mio quartiere e percorsi sicuri per raggiungere la scuola a piedi.', ''];
 let esempio = 0;
 pannello.addButton({ title: 'Carica raso' }).on('click', () => riallinea(risolvi('raso'), 'raso'));
 pannello.addButton({ title: 'Ripristina seta' }).on('click', ripristinaSeta);

@@ -23,7 +23,8 @@ test('scarta dati incompleti e tempi incompatibili prima di applicarli', () => {
     for (const dati of [null, [], {}, { versione: 1, nome: 'raso', parametri: { velocita: 1.27 } }]) assert.ok(valida(dati));
     for (const modifica of [
         p => p.onda.giro = NaN, p => p.voce.pieghe = '1', p => p.tempi.lettura = {},
-        p => p.tempi.distanza = 0, p => p.tempi.raccordo = .75, p => p.tempi.congedo = 2000,
+        p => p.tempi.distanza = 0, p => p.tempi.raccordo = .75,
+        p => Object.assign(p.tempi, { congedo: 2000, ritardoBordo: 120, colore: 1500 }),
         p => p.crescita.piena = p.crescita.scelta, p => p.tocco.orlo = p.tocco.durata,
         p => { p.tempi.distanza = 2000; p.tempi.scatto = 800; }
     ]) {
@@ -36,7 +37,8 @@ test('scarta dati incompleti e tempi incompatibili prima di applicarli', () => {
 test('la corsa resta continua e avanza anche con tensione corta o scatto lungo', t => {
     t.after(() => trasferisci(PRESET.parametri, MOVIMENTO));
     const { tempi, finale } = MOVIMENTO;
-    for (const [tensione, scatto, attrazione, convogliato] of [[2300, 320, .18, .24], [100, 50, .5, .01], [8000, 1500, .01, .65]]) {
+    const attuale = [tempi.tensione, tempi.scatto, finale.attrazione, finale.convogliato];
+    for (const [tensione, scatto, attrazione, convogliato] of [attuale, [2300, 320, .18, .24], [100, 50, .5, .01], [8000, 1500, .01, .65]]) {
         Object.assign(tempi, { tensione, scatto });
         Object.assign(finale, { attrazione, convogliato });
         const fine = tensione + tempi.distanza * tempi.raccordo;

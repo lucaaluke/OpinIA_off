@@ -4,7 +4,7 @@
  * Le rotte del server sono le stesse di sempre: /trascrivi, /analizza, /dati, /provvedimento/<codice>, /provvedimenti,
  * /test_td, /azzera, più /articoli (titolo e argomento breve di ogni articolo).
  */
-import { animaAccesso, avviaContatoreAccesso, mostraCerchiAccesso, sfumaTestoAccesso } from './accesso/animazione.js';
+import { animaAccesso, sfumaTestoAccesso } from './accesso/animazione.js';
 import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione } from './registrazione.js';
 import { creaPanorama } from './panorama.js';
 import { creaProvvedimento } from './provvedimento.js';
@@ -23,7 +23,6 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     const SECONDI_INATTIVITA = 75;     // la panoramica e il dettaglio, se nessuno li tocca, tornano all'inizio
     const INTERVALLO_DATI_MS = 3000;
     const INTERVALLO_TURNO_MS = 3000;
-    const INTERVALLO_PARTECIPANTI_MS = 150;   // contatore dimostrativo dell'accesso: una persona in più ogni 150 ms
     const MAX_VOCI_FLUSSO = 240;
     const COLORI = [['#4e73f5', '#ffffff'], ['#ffdde2', '#19214a'], ['#dfc2f2', '#19214a'], ['#8b89e8', '#ffffff']];
     const riduci = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -925,10 +924,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
 
     function puoParlare() { return !ffInCorso && (!turnoStato || turnoStato.stato === 'aperto'); }
     let contestoAccesso = null;
-    let fermaContatoreAccesso = null;
     function fermaAnimazioneAccesso() {
-        fermaContatoreAccesso?.();
-        fermaContatoreAccesso = null;
         contestoAccesso?.revert();
         contestoAccesso = null;
     }
@@ -943,7 +939,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     }
     function apriRegistrazione() {
         if (fase !== 'inizio') return;
-        // l'accesso (tessera, saluto, cerchi) va avanti anche a turno chiuso: il turno si riapre sui cerchi
+        // Il turno chiuso si riapre dopo la domanda finale.
         if (document.body.dataset.accesso) {
             if (document.body.dataset.accesso !== 'attesa') return;
             const prosegui = $('btnProseguiAccesso');
@@ -1869,26 +1865,18 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         const voce = $('accessoVoce');
         const avevaFocus = document.activeElement === pulsante;
         pulsante.disabled = true;
-        if (voce.hidden) {
-            sfumaTestoAccesso(contestoAccesso, pulsante, () => {
+        const prossimo = voce.hidden ? pulsante : $('btnAccessoRegistra');
+        sfumaTestoAccesso(contestoAccesso, pulsante.parentElement, () => {
+            if (voce.hidden) {
                 $('accessoSaluto').hidden = true;
                 voce.hidden = false;
-            }, () => {
-                pulsante.disabled = false;
-                if (avevaFocus && document.activeElement === document.body) pulsante.focus();
-            });
-        } else {
-            sfumaTestoAccesso(contestoAccesso, pulsante, () => {
-                const registra = $('btnAccessoRegistra');
-                registra.disabled = true;
+            } else {
                 document.body.dataset.accesso = 'cerchi';
-                mostraCerchiAccesso(contestoAccesso, $('accesso'), () => {
-                    registra.disabled = false;
-                    fermaContatoreAccesso = avviaContatoreAccesso($('accessoPartecipanti'), INTERVALLO_PARTECIPANTI_MS);
-                    if (avevaFocus && document.activeElement === document.body) registra.focus();
-                });
-            });
-        }
+            }
+        }, () => {
+            prossimo.disabled = false;
+            if (avevaFocus && document.activeElement === document.body) prossimo.focus();
+        });
     });
     $('accesso').addEventListener('click', async (evento) => {
         const registra = $('btnAccessoRegistra');
@@ -1896,8 +1884,6 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         registra.disabled = true;
         if (turnoStato?.stato === 'concluso' && !ffInCorso) {
             const accessoCorrente = contestoAccesso;
-            fermaContatoreAccesso?.();
-            fermaContatoreAccesso = null;
             await apriNuovoTurno();
             if (contestoAccesso !== accessoCorrente) return;   // nel frattempo si è tornati indietro
         }

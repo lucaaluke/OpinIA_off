@@ -889,17 +889,6 @@ body[data-fase="panoramica"][data-livello="articoli"] .sezione { opacity: 1; tra
     /* Misure dei frame Figma, in proporzione al disco di riferimento da 838 px. */
     --diametro-accesso: min(100vw, 100dvh);
     --larghezza-simbolo: calc(var(--diametro-accesso) * 166 / 838);
-    /* Cerchi delle informazioni: frame "5". */
-    --diametro-cerchio-accesso: calc(var(--diametro-accesso) * 349 / 838);
-    --larghezza-riquadro: calc(var(--diametro-accesso) * 752 / 838);
-    --quota-cerchio-accesso: calc(var(--diametro-accesso) * -5.5 / 838);
-    --larghezza-testo-accesso: calc(var(--diametro-accesso) * 245 / 838);
-    --bordo-riquadro: calc(var(--diametro-accesso) * 10 / 838);
-    /* Nessun token per opacità e ombre: valori del frame "5" (opacità 50%, ombra interna 16 / 8 px).
-       In Figma l'ombra parte dal bordo esterno, sotto il tratto da 10: in CSS parte dal bordo interno,
-       quindi alla diffusione si toglie lo spessore del tratto (8 - 10). */
-    --opacita-cerchio-accesso: .5;
-    --ombra-cerchio-accesso: inset 0 0 calc(var(--diametro-accesso) * 16 / 838) calc(var(--diametro-accesso) * (8 - 10) / 838) var(--color-neutral-b);
     position: relative;
     display: grid;
     place-items: center;
@@ -933,15 +922,6 @@ body[data-fase="panoramica"][data-livello="articoli"] .sezione { opacity: 1; tra
     display: block;
     transition-property: none;
 }
-.accesso-istruzione {
-    position: absolute;
-    top: calc(100% + var(--space-m));
-    left: 50%;
-    width: max-content;
-    max-width: calc(var(--diametro-accesso) - 2 * var(--space-s));
-    transform: translateX(-50%);
-    text-align: center;
-}
 .accesso-parentesi.sinistra { clip-path: inset(0 56.3% 0 0); }
 .accesso-parentesi.destra { clip-path: inset(0 0 0 56%); }
 .accesso-quadrato { clip-path: inset(0 44% 0 43.6%); }
@@ -949,90 +929,34 @@ body[data-fase="panoramica"][data-livello="articoli"] .sezione { opacity: 1; tra
     position: absolute;
     display: grid;
     place-items: center;
-    width: max-content;
-    max-width: calc(var(--diametro-accesso) - 2 * var(--space-s));
+    width: 66%;
     visibility: hidden;
+    opacity: 0;
     pointer-events: none;
 }
-body[data-accesso="saluto"] .accesso-messaggio { visibility: visible; }
-.accesso-saluto {
-    position: relative;
-    display: grid;
-    padding: var(--space-m) clamp(var(--space-m), calc(var(--diametro-accesso) * 48 / 838), var(--space-xxl));
+body:is([data-accesso="saluto"], [data-accesso="cerchi"]) .accesso-messaggio { visibility: visible; }
+body:not([data-accesso="cerchi"]) .accesso-indicazione,
+body[data-accesso="cerchi"] .accesso-saluto { display: none; }
+body[data-accesso="cerchi"] .accesso:has(#btnAccessoRegistra:enabled) { cursor: pointer; }
+.accesso-saluto, .accesso-indicazione {
+    width: 100%;
+    padding: var(--space-xs) 0;
     border: 0;
-    border-radius: var(--diametro-accesso);
     background: transparent;
-    opacity: 0;
-    font-size: var(--font-size-7);
+    font-size: clamp(var(--font-size-1), calc(var(--diametro-accesso) * .046), var(--font-size-7));
+    line-height: 1.18;
     font-weight: var(--font-weight-medium);
     text-align: center;
+    text-wrap: balance;
 }
-.accesso-saluto > span { grid-area: 1 / 1; align-self: center; }
-.accesso-saluto > [hidden] { display: block; visibility: hidden; }
-.accesso-saluto:enabled { pointer-events: auto; cursor: pointer; }
-.accesso-saluto:focus-visible {
+#accessoSaluto { font-size: min(var(--font-size-7), calc(var(--diametro-accesso) * .065)); }
+.accesso-indicazione { font-size: clamp(var(--font-size-1), calc(var(--diametro-accesso) * .039), var(--font-size-7)); }
+.accesso-messaggio button:enabled { pointer-events: auto; cursor: pointer; }
+.accesso-messaggio button:focus-visible {
     outline: none;
     text-decoration: underline var(--blu);
     text-underline-offset: var(--space-xs);
 }
-.accesso-cerchi {
-    position: absolute;
-    width: var(--larghezza-riquadro);
-    height: var(--diametro-cerchio-accesso);
-    visibility: hidden;
-    pointer-events: none;
-}
-body[data-accesso="cerchi"] .accesso-cerchi { visibility: visible; }
-body[data-accesso="cerchi"] .accesso:has(#btnAccessoRegistra:enabled) { cursor: pointer; }
-.accesso-anelli, .accesso-indicazioni { position: absolute; inset: 0; display: flex; justify-content: space-between; }
-/* Nel frame "5" i cerchi stanno appena sopra il centro del disco, i testi al centro. */
-.accesso-anelli { transform: translateY(var(--quota-cerchio-accesso)); }
-.accesso-anello { position: relative; width: var(--diametro-cerchio-accesso); }
-/* Riempimento e ombra interna; il bordo sfumato è la traccia SVG, che resta sopra. */
-.accesso-anello-pieno {
-    position: absolute;
-    inset: 0;
-    border: var(--bordo-riquadro) solid transparent;
-    border-radius: 50%;
-    background: var(--color-neutral-100) padding-box;
-    box-shadow: var(--ombra-cerchio-accesso);
-    opacity: 0;
-}
-.accesso-traccia {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    fill: none;
-}
-.accesso-traccia-scura { stroke: var(--color-neutral-b); }
-.accesso-traccia-sfumata { stroke: url(#accessoTracciaGradiente); opacity: 0; }
-.accesso-stop-blu { stop-color: var(--blu); }
-.accesso-stop-pervinca { stop-color: var(--pervinca); }
-.accesso-stop-lavanda { stop-color: var(--lavanda); }
-.accesso-stop-rosa { stop-color: var(--rosa); }
-.accesso-indicazione {
-    display: block;
-    align-content: center;
-    width: var(--diametro-cerchio-accesso);
-    padding: var(--space-xs) calc((var(--diametro-cerchio-accesso) - var(--larghezza-testo-accesso)) / 2);
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    opacity: 0;
-    /* 24 px sul disco da 838, ridotto in proporzione sugli schermi piccoli */
-    font-size: clamp(var(--font-size-1), calc(var(--diametro-accesso) * 24 / 838), var(--font-size-5));
-    font-weight: var(--font-weight-medium);
-    line-height: normal;
-    text-align: center;
-}
-.accesso-indicazione strong { font-weight: var(--font-weight-bold); white-space: nowrap; }
-/* Neue Haas Display non ha cifre tabellari: ogni cifra del contatore sta in una cella larga quanto lo "0",
-   la più larga, così il numero cresce senza far ballare la riga. */
-.accesso-cifra { display: inline-block; width: 1ch; text-align: center; }
-.accesso-indicazione:enabled { pointer-events: auto; cursor: pointer; }
-.accesso-indicazione:focus-visible { outline-offset: calc(-1 * var(--bordo-riquadro)); }
 body[data-accesso] :is(.testata, .turno-indicazione) { visibility: hidden; }
 body[data-accesso] :is(.turno-prova-stato, .comando) {
     background: var(--color-neutral-100);
@@ -1944,11 +1868,9 @@ body:not([data-gruppo="riposo"]) .voce { opacity: 0; pointer-events: none; }
 }
 
 /* ------------------------------------------------------------------ prova: la seta protagonista */
-/* Con data-prova="tessuto" sul body (materia.html) sopra la seta non nascono più cerchi: niente bolle dell'accesso,
-   niente anello del tempo né ombra interna nell'ascolto, niente bolla dell'analisi. Restano i testi, posati sulla
+/* Con data-prova="tessuto" sul body (materia.html) sopra la seta non nascono più cerchi: niente anello del tempo né ombra interna nell'ascolto, niente bolla dell'analisi. Restano i testi, posati sulla
    seta; il tempo che resta nell'ascolto si legge come numero in alto. Per tornare ai cerchi basta togliere
    l'attributo. Stanno qui in fondo perché devono vincere sulle regole delle singole fasi. */
-body[data-prova="tessuto"] .accesso-anelli,
 body[data-prova="tessuto"] .rec-anello { display: none; }
 body[data-prova="tessuto"][data-rec] .tondo-disco { box-shadow: none; }
 body[data-prova="tessuto"][data-fase="ascolto"] .tondo-disco::after { display: none; }

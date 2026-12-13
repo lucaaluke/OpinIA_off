@@ -31,51 +31,19 @@
     <section class="accesso" id="accesso" aria-label="Accesso a OpinIA">
         <div class="accesso-disco">
             <img class="accesso-superficie" src="/interfaccia/accesso/superficie.svg" alt="">
-            <button class="accesso-invito" id="btnTessera" type="button">
+            <button class="accesso-invito" id="btnTessera" type="button" aria-label="Appoggia la tessera">
                 <span class="accesso-simbolo" aria-hidden="true">
                     <img class="accesso-parentesi sinistra" src="/interfaccia/accesso/tessera.svg" alt="">
                     <img class="accesso-parentesi destra" src="/interfaccia/accesso/tessera.svg" alt="">
                     <img class="accesso-quadrato" src="/interfaccia/accesso/tessera.svg" alt="">
                 </span>
-                <span class="accesso-istruzione">appoggia la tessera</span>
             </button>
             <div class="accesso-messaggio">
                 <button class="accesso-saluto" id="btnProseguiAccesso" type="button" disabled>
-                    <span id="accessoSaluto">Buongiorno</span>
-                    <span id="accessoVoce" hidden>Ogni voce dà forma</span>
+                    <span id="accessoSaluto">Bentornato in OpinIA</span>
+                    <span id="accessoVoce" hidden>Per i prossimi sessanta secondi<br>la tua voce conta davvero.</span>
                 </button>
-            </div>
-            <div class="accesso-cerchi">
-                <!-- frame Figma "5": ogni parentesi del logo si chiude nel suo cerchio (la traccia parte dalla forma
-                     della parentesi, vedi mostraCerchiAccesso); qui c'è la forma finale -->
-                <div class="accesso-anelli" aria-hidden="true">
-                    <div class="accesso-anello">
-                        <span class="accesso-anello-pieno"></span>
-                        <svg class="accesso-traccia" viewBox="0 0 349 349">
-                            <defs>
-                                <linearGradient id="accessoTracciaGradiente" x2=".85">
-                                    <stop class="accesso-stop-blu" offset="0"/>
-                                    <stop class="accesso-stop-pervinca" offset=".5"/>
-                                    <stop class="accesso-stop-lavanda" offset=".75"/>
-                                    <stop class="accesso-stop-rosa" offset="1"/>
-                                </linearGradient>
-                            </defs>
-                            <circle class="accesso-traccia-scura" cx="174.5" cy="174.5" r="169.5" stroke-width="10" pathLength="100" stroke-dasharray="100 0" stroke-dashoffset="0"/>
-                            <circle class="accesso-traccia-sfumata" cx="174.5" cy="174.5" r="169.5" stroke-width="10" pathLength="100" stroke-dasharray="100 0" stroke-dashoffset="0"/>
-                        </svg>
-                    </div>
-                    <div class="accesso-anello">
-                        <span class="accesso-anello-pieno"></span>
-                        <svg class="accesso-traccia" viewBox="0 0 349 349">
-                            <circle class="accesso-traccia-scura" cx="174.5" cy="174.5" r="169.5" stroke-width="10" pathLength="100" stroke-dasharray="100 0" stroke-dashoffset="50"/>
-                            <circle class="accesso-traccia-sfumata" cx="174.5" cy="174.5" r="169.5" stroke-width="10" pathLength="100" stroke-dasharray="100 0" stroke-dashoffset="50"/>
-                        </svg>
-                    </div>
-                </div>
-                <div class="accesso-indicazioni" id="accessoIndicazioni">
-                    <button class="accesso-indicazione" id="btnAccessoRegistra" type="button" disabled><strong>Un minuto</strong> per dire la tua opinione</button>
-                    <p class="accesso-indicazione" title="Contatore dimostrativo"><strong id="accessoPartecipanti"><span class="accesso-cifra">1</span><span class="accesso-cifra">0</span><span class="accesso-cifra">3</span><span class="accesso-cifra">0</span><span class="accesso-cifra">0</span><span class="accesso-cifra">1</span><span class="accesso-cifra">2</span><span class="accesso-cifra">3</span></strong> stanno votando ora</p>
-                </div>
+                <button class="accesso-indicazione" id="btnAccessoRegistra" type="button" disabled>Accetti che le tue parole contribuiscano al cambiamento dei servizi dello stato?</button>
             </div>
         </div>
     </section>
