@@ -20,7 +20,7 @@ uniform float uTempo, uFaseOnde, uPresenza, uGrana;
 uniform float uCentro, uPieno, uChiarore, uIntensita, uLuce, uTinta, uPieghe, uOnde, uGiro, uSoffio;
 uniform vec3 uBlu, uPervinca, uLavanda, uRosa, uChiaro, uNotte;
 uniform float uFrequenza;           // la piega principale (6.0)
-uniform float uDrappeggio, uTensione;
+uniform float uDrappeggio, uTensione, uForzaTocco;
 uniform vec4 uTocco, uPrecedente;   // posizione, tempo, forza
 uniform vec2 uDirezioneTocco, uDirezionePrecedente;
 uniform float uSpazioTesto;         // la luce tonda al centro (il ragionamento, le viste con molto testo)
@@ -65,7 +65,7 @@ vec2 trazione(vec2 p, vec4 gesto, vec2 direzione, vec2 asse) {
     float lungo = dot(d, vec2(-tiro.y, tiro.x));
     float distanza = length(vec3(traverso, 0.65 * lungo, 0.08));
     float fronte = (distanza - 1.50 * viaggio) / mix(0.32, 0.53, viaggio);
-    return tiro * (0.115 * gesto.w * exp(-fronte * fronte));
+    return tiro * (uForzaTocco * gesto.w * exp(-fronte * fronte));
 }
 
 // le coordinate della trama: lo spazio torto verso il bordo e mosso da un vento a tre strati, dal più ampio al più fine
@@ -214,6 +214,9 @@ uniform vec4 uGocce[${GOCCE_MAX}];           // centro, raggio, legame: 1 con la
 uniform vec4 uTinte[${GOCCE_MAX}];           // il colore di ogni goccia e quanto è tinta
 uniform vec4 uForma;                // morbidezza del bordo, ondulazione (in raggi locali), volume, luce all'interno
 uniform float uVelo;                // 1: il corpo non è materia ma luce colorata, un gradiente senza pieghe né spessore
+uniform vec3 uSpirale;              // giro, piega, concentrazione della cresta
+uniform vec3 uCresta;               // spinta radiale, rilievo, luminosità interna
+uniform vec3 uOnda;                 // accumulo dell'opinione: intensità, posizione del fronte, avanzamento
 uniform vec2 uFuori;                // la seta attorno ai corpi: quanta se ne vede, quanto è in ombra
 uniform vec3 uCamera;               // la panoramica vista da vicino: punto al centro e inverso dell'ingrandimento
 uniform sampler2D uDensita;         // quanto si parla in ogni direzione, dall'alto in senso orario
@@ -280,6 +283,25 @@ float corpo(inout vec2 p, float u, float strato) {
     pieno = 1.0;
     intensita = 1.0;
     p = o * ingrandimento;
+    if (strato < 0.5 && uOnda.x > 0.0) {
+        // Il bordo è quello visibile anche quando la goccia supera il disco.
+        // La cresta insegue le pieghe, tira la trama e raccoglie la luce.
+        float carica = uOnda.x, corsa = uOnda.z;
+        float r = length(o) / min(1.0, raggio);
+        float spinta = 4.0 * corsa * (1.0 - corsa);
+        float giro = corsa * uSpirale.x * (1.0 - min(1.0, r));
+        vec2 radiale = ruota(o, giro) / max(length(o), 0.001);
+        float piega = 0.06 * onda + uSpirale.y * spinta * radiale.x * radiale.y;
+        float d = r - uOnda.y + piega;
+        float fasciaOnda = mix(0.31, 0.15, carica) - 0.05 * spinta;
+        float lato = smoothstep(-fasciaOnda, fasciaOnda, d);
+        float cresta = exp(-uSpirale.z * d * d);
+        p = mix(p, ruota(p, giro) + radiale * (uCresta.x * cresta * spinta), carica);
+        rilievo += carica * radiale * (0.28 * lato + uCresta.y * spinta * cresta);
+        interno = mix(interno, uCresta.z * (1.0 - lato), carica);
+        tinta.a *= 1.0 - 0.86 * carica;
+        verso = mix(verso, vec2(0.43 + 0.28 * onda - 0.27 * lato + 0.24 * cresta, 0.46), carica);
+    }
     return copre;
 }
 
@@ -312,7 +334,14 @@ void main() {
         if (uSollevata > 0.0) {
             // Il velo della panoramica è un dato: dove si parla di più si alza verso il centro, è più denso e va verso il
             // blu; dove non si parla resta un orlo quasi bianco. Le pieghe da sole non devono far sembrare che ci sia altro.
-            float quanto = texture2D(uDensita, vec2(atan(q.x, q.y) / 6.2831853, 0.5)).r;
+            vec2 uv = vec2(atan(q.x, q.y) / 6.2831853, 0.5);
+            // Al margine della goccia i pixel vicini possono saltare questo ramo.
+            // Il livello esplicito evita di calcolare le derivate fra quei pixel.
+            #ifdef LIVELLO_ESPLICITO
+            float quanto = texture2DLodEXT(uDensita, uv, 0.0).r;
+            #else
+            float quanto = texture2D(uDensita, uv).r;
+            #endif
             centro -= uSollevata * (0.40 * quanto - 0.06);
             intensita += uSollevata * (0.48 * quanto - 0.14);
             densita = quanto;

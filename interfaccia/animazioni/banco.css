@@ -1,0 +1,89 @@
+body {
+    --linea: color-mix(in srgb, var(--color-neutral-100) 18%, transparent);
+    --fondo: color-mix(in srgb, var(--color-neutral-b) 95%, var(--color-neutral-100));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 430px);
+    background: var(--color-neutral-b);
+    color: var(--color-neutral-100);
+    font-size: var(--font-size-1);
+}
+body::after { display: none; }
+main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; min-height: 0; padding: 22px 28px; }
+header, .riga { display: flex; align-items: center; gap: 8px; }
+header, .stato { justify-content: space-between; }
+h1, h2 { font-size: 22px; font-weight: var(--font-weight-medium); margin: 0; }
+h1 span, a { color: var(--color-lavanda); }
+h1 span { margin-left: .3em; font-weight: var(--font-weight-light); }
+a { text-underline-offset: 4px; }
+#anteprima { container-type: size; position: relative; }
+#anteprima #tondo { --d: min(100cqw, 100cqh); position: absolute; transition: none; }
+#anteprima #tondo.grafico-grande { --d: min(100cqw - 32px, 100cqh - 32px); }
+#anteprima #btnConferma {
+    position: absolute;
+    top: 81%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: calc(var(--d) * .032);
+    color: var(--color-neutral-100);
+}
+#anteprima .tondo-disco { background: var(--color-neutral-100); }
+#anteprima .tondo-disco::before, #anteprima .tondo-disco::after { display: none; }
+#anteprima #tondo:not([data-ragionamento]) .tondo-frase { top: 50%; transform: translate(-50%, -50%); }
+#anteprima #tondo:not(.grafico-grande) :is(.tondo-grafico, .pano-centro) { display: none; }
+footer { width: min(100%, 630px); margin: auto; }
+progress { display: block; width: 100%; height: 4px; margin: 10px 0 16px; border: 0; background: var(--linea); accent-color: var(--color-lavanda); }
+progress::-webkit-progress-bar { background: var(--linea); }
+progress::-webkit-progress-value { background: var(--color-lavanda); }
+#durata { font-variant-numeric: tabular-nums; color: var(--color-lavanda); }
+aside { min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--linea); background: var(--fondo); }
+.testa { padding: 18px 16px 10px; }
+.riga + .riga { margin-top: 12px; }
+button, select, #nome, textarea {
+    min-width: 0;
+    background: var(--fondo);
+    color: inherit;
+    border: 1px solid var(--linea);
+    border-radius: 7px;
+    padding: 9px 12px;
+    font: inherit;
+}
+button, select, label { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button:hover, select:hover { border-color: var(--color-lavanda); }
+.primario { background: var(--color-lavanda); color: var(--color-neutral-b); }
+.primario:hover { background: var(--color-neutral-100); }
+#nome, #esporta, #modo { flex: 1; }
+input[type=checkbox] { accent-color: var(--color-lavanda); }
+#pannello {
+    padding: 4px 16px 18px;
+    overflow-y: auto;
+    --tp-base-background-color: var(--color-neutral-b);
+    --tp-base-shadow-color: transparent;
+    --tp-base-border-radius: 8px;
+    --tp-base-font-family: var(--font-ui);
+    --tp-base-spacing-unit: 7px;
+    --tp-blade-unit-size: 26px;
+    --tp-blade-spacing: 3px;
+    --tp-container-foreground-color: var(--color-neutral-100);
+    --tp-label-foreground-color: var(--color-neutral-100);
+    --tp-monitor-foreground-color: var(--color-lavanda);
+    --tp-input-foreground-color: var(--color-lavanda);
+}
+#pannello .tp-dfwv, #pannello .tp-rotv { font-size: 13px; }
+#avviso, #esito { color: var(--color-rosa); }
+#avviso:empty, #esito:empty { display: none; }
+#avviso:not(:empty) { margin-top: 10px; }
+dialog { width: min(520px, 94vw); border: 1px solid var(--linea); border-radius: 14px; padding: 24px; color: inherit; background: var(--fondo); }
+dialog::backdrop { background: color-mix(in srgb, var(--color-neutral-b) 72%, transparent); }
+dialog p { margin: 12px 0; line-height: 1.4; }
+textarea { width: 100%; background: var(--color-neutral-b); font: 13px/1.5 monospace; resize: vertical; max-height: 52dvh; }
+@media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: 52% 48%; font-size: 13px; }
+    main { padding: 12px; gap: 8px; }
+    h1 { font-size: 17px; }
+    aside { border-top: 1px solid var(--linea); border-left: 0; }
+    .testa { padding: 10px 12px 6px; }
+    button, select, #nome { padding: 7px; }
+    progress { margin: 5px 0 8px; }
+    #pannello { padding: 4px 12px 12px; }
+}

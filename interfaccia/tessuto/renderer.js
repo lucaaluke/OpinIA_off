@@ -52,7 +52,11 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
     }
     function prepara() {
         try {
-            seta = programma(VERTICE, FRAMMENTO);
+            // La densità ha un solo livello. Se disponibile, selezioniamolo
+            // esplicitamente anche dove il corpo copre solo parte del fondo.
+            const livello = gl.getExtension('EXT_shader_texture_lod')
+                ? '#extension GL_EXT_shader_texture_lod : enable\n#define LIVELLO_ESPLICITO\n' : '';
+            seta = programma(VERTICE, livello + FRAMMENTO);
             gl.bindBuffer(gl.ARRAY_BUFFER, seta.buffer);
             gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
             seta.punto = gl.getAttribLocation(seta.p, 'aPunto');

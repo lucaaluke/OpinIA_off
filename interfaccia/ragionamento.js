@@ -5,22 +5,55 @@
 // Tutti i tempi sono in millisecondi, le misure in raggi del disco.
 import { componi } from './transizioni.js';
 import { ASPETTO, creaMolla, creaScena, limita, mescola, sfuma, tra } from './regia.js';
+import { MOVIMENTO } from './movimento.js';
 
-export const TEMPI = {
-    bevuta: 900,             // la goccia va al centro e la frase ci entra
-    respiro: 200,            // tra la frase bevuta e il primo messaggio
-    lettura: { capita: 1150, concetti: 1500, candidati: 1500, scelta: 2400, altro: 1400, parola: 90, massimo: 3400 },
-    congedo: 420,            // i testi si sciolgono quando l'associazione è stata letta
-    colore: 1350,            // la luce prende il colore dell'opinione
-    distanza: 3900,          // l'allontanamento
-    posa: 900
+export const TEMPI = MOVIMENTO.tempi;
+const { crescita: CRESCITA, finale: FINALE } = MOVIMENTO;
+const EASING = {
+    numero: 'cubic-bezier(.3, 0, .1, 1)',
+    accumulo: t => 1 - (1 - sfuma(t)) ** 2,
+    bordo: t => tra(sfuma(t), t ** 2, .09),
+    scatto: t => sfuma(Math.expm1(FINALE.esponente * t) / Math.expm1(FINALE.esponente)),
+    rilascio: t => sfuma((t - .52) / .28)
 };
-// Fin dove arriva la luce a ogni passo. Il bordo è sfumato: per coprire tutto il disco deve andare ben oltre 1.
-const CRESCITA = { inizio: .17, ascolto: .52, capita: .62, concetti: .78, candidati: .96, scelta: 1.62 };
-const PIENA = 1.42;
-const MOLLA = { cresce: 2.7, riempie: 1.9 };        // rad/s: sempre distesa, la luce si allarga e non scatta
-// parte piano, corre presto e rallenta molto prima di arrivare: è la curva di chi si allontana guardando
-const allontana = t => 1 - (1 - limita(t) ** 1.6) ** 2.6;
+
+// Un'unica parabola per tensione e convogliamento. Quando il disco è ancora
+// più grande dello schermo, la sua contrazione si legge solo nelle pieghe.
+// Lo scatto eredita la velocità della parabola e arriva a quella dello zoom.
+export function creaImplosione(velocitaFinale) {
+    const durata = TEMPI.raccordo * TEMPI.distanza;
+    const avvio = TEMPI.tensione + durata - TEMPI.scatto;
+    const quota = tra(FINALE.attrazione, 1, FINALE.convogliato);
+    // corsa(ms) = v * ms + k * ms², passa per FINALE.attrazione e per quota.
+    const media = TEMPI.tensione ? FINALE.attrazione / TEMPI.tensione : 0;
+    const k = (quota / avvio - media) / (avvio - TEMPI.tensione);
+    const v = media - k * TEMPI.tensione;
+    // Con tempi molto diversi dalla configurazione iniziale la parabola può invertire
+    // il moto. In quel caso raccordiamo due tratti monotoni con la stessa velocità.
+    const tratto = avvio - TEMPI.tensione;
+    const passo = (quota - FINALE.attrazione) / tratto;
+    const cambio = Math.min(media, passo);
+    const parabola = v >= 0 && k >= 0;
+    const velocita = parabola ? v + 2 * k * avvio : 2 * passo - cambio;
+    const entrata = velocita * TEMPI.scatto;
+    const uscita = velocitaFinale * TEMPI.scatto / durata;
+    // Se lo scatto occupa quasi tutto il raccordo, concentrare le velocità
+    // agli estremi lascia spazio all'esponenziale senza andare oltre il centro.
+    const grado = Math.max(2, Math.ceil((entrata + uscita) / (1 - quota)));
+    const restante = 1 - quota - (entrata + uscita) / grado;
+    return ms => {
+        if (ms <= avvio) {
+            if (parabola) return ms * (v + k * ms);
+            if (ms <= TEMPI.tensione) return ms * tra(2 * media - cambio, media, ms / TEMPI.tensione);
+            const t = ms - TEMPI.tensione;
+            return FINALE.attrazione + t * tra(cambio, passo, t / tratto);
+        }
+        if (ms >= avvio + TEMPI.scatto) return 1;
+        const x = (ms - avvio) / TEMPI.scatto;
+        const inerzia = (entrata * (1 - (1 - x) ** grado) + uscita * x ** grado) / grado;
+        return quota + inerzia + restante * EASING.scatto(x);
+    };
+}
 
 // ---------------------------------------------------------------- il racconto
 // Le righe del ragionamento si sommano: le parole chiave restano in vista mentre si cercano gli articoli, e l'articolo
@@ -43,6 +76,7 @@ function creaRacconto(contenitore, riduci) {
         if (prima) contenitore.insertBefore(nuovo, prima);
     };
     const cambia = (muta, opzioni) => componi(contenitore, riduci, muta, opzioni);
+    const ingresso = { entra: TEMPI.ingresso };
     return {
         attesa(testo) { cambia(togli => passo(togli, testo)); },
         concetti(elenco) {
@@ -50,7 +84,7 @@ function creaRacconto(contenitore, riduci) {
                 passo(togli, elenco.length > 1 ? 'Le tue parole chiave' : 'La tua parola chiave');
                 const riga = crea('rag-concetti');
                 elenco.forEach(c => { const s = document.createElement('span'); s.textContent = c; riga.append(s); });
-            });
+            }, ingresso);
         },
         candidati(elenco) {
             cambia(togli => {
@@ -64,7 +98,7 @@ function creaRacconto(contenitore, riduci) {
                     s.textContent = 'art. ' + codice;
                     riga.append(s);
                 }
-            });
+            }, ingresso);
         },
         scelta({ codice, titolo, nota }) {
             const partenza = trova('rag-candidati')?.querySelector('[data-codice="' + codice + '"]')?.getBoundingClientRect();
@@ -86,14 +120,14 @@ function creaRacconto(contenitore, riduci) {
                 riga('span', titolo || '');
                 if (nota) riga('small', nota);
                 contenitore.append(blocco);
-            }, { ritardo: partenza ? 420 : 0 });
+            }, { ...ingresso, ritardo: partenza ? TEMPI.ritardoTitolo : 0 });
             if (riduci || !partenza) return;
             numero.getAnimations().forEach(a => a.cancel());
             const r = numero.getBoundingClientRect();
             const scala = partenza.height / r.height;
             numero.animate([{
                 transform: 'translate(' + (partenza.left + partenza.width / 2 - r.left - r.width / 2) + 'px, ' + (partenza.top + partenza.height / 2 - r.top - r.height / 2) + 'px) scale(' + scala + ')'
-            }, { transform: 'none' }], { duration: 1050, easing: 'cubic-bezier(.3, 0, .1, 1)' });
+            }, { transform: 'none' }], { duration: TEMPI.numero, easing: EASING.numero });
         }
     };
 }
@@ -116,7 +150,7 @@ function creaCoda(racconto, alPasso) {
         else racconto.attesa(tipo === 'capita' ? 'La tua opinione è chiara' : testo);
         alPasso(CRESCITA[tipo] ? tipo : 'ascolto');
         const { lettura } = TEMPI;
-        const parole = tipo === 'scelta' ? (nota || '').split(/\s+/).length : 0;
+        const parole = tipo === 'scelta' && nota ? nota.trim().split(/\s+/).length : 0;
         return Math.min(lettura.massimo, (lettura[tipo] ?? lettura.altro) + parole * lettura.parola);
     }
     return {
@@ -146,13 +180,16 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
     const partenza = nata?.gocce.map(([x, y, r]) => [x, y, r]) ?? [[0, 0, .01], [0, 0, .01]];
     const coloreNata = nata?.tinta ?? colore;
     const scena = creaScena(tessuto), { luce, scorri } = scena;
+    // Peso del gradiente, raggio del fronte e avanzamento del risucchio.
+    const onda = [0, 0, 0];
+    luce.onda = onda;
     const raggio = creaMolla(partenza[0][2]);
     const bevute = [];
-    let meta = CRESCITA.inizio, rigidezza = MOLLA.cresce, pronto = false;
+    let meta = CRESCITA.inizio, rigidezza = CRESCITA.cresce, pronto = false;
     const racconto = creaRacconto(testo, riduci);
     const coda = creaCoda(racconto, tipo => {
         meta = CRESCITA[tipo];
-        rigidezza = tipo === 'scelta' ? MOLLA.riempie : MOLLA.cresce;
+        rigidezza = tipo === 'scelta' ? CRESCITA.riempie : CRESCITA.cresce;
     });
 
     function fase(nome) {
@@ -164,7 +201,8 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
         // senza WebGL l'opinione è un cerchio sfumato che cresce e si allontana allo stesso modo
         const [x, y, r] = gocce[0];
         tela.style.transform = 'translate(' + x * 50 + '%, ' + -y * 50 + '%) scale(' + Math.max(.001, Math.min(1.02, r)) + ')';
-        tela.style.setProperty('--bagliore', 76 * aspetto.forma[3] + '%');
+        const bianco = tra(.76 * aspetto.forma[3], Math.max(0, onda[1] - .12), onda[0]);
+        tela.style.setProperty('--bagliore', bianco * 100 + '%');
     }
 
     // La goccia del pulsante va al centro e la frase ci entra: tutte le parole si avvicinano nella stessa proporzione,
@@ -182,7 +220,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
         }
     }
 
-    async function inizia() {
+    async function inizia({ dalFinale = false } = {}) {
         testo.replaceChildren();
         testo.classList.remove('piu-scelte');
         fase('bevuta');
@@ -200,6 +238,13 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
             return scorri(ms => coda.passo(ms, pronto));
         }
         tessuto?.guidaLuce(luce);
+        // Il banco può ripartire dalla luce già aperta, senza riprodurre le tappe.
+        if (dalFinale) {
+            raggio.valore = CRESCITA.scelta;
+            fase('lettura');
+            colora(0);
+            return true;
+        }
         beviFrase();
         await scorri(ms => {
             const t = sfuma(ms / TEMPI.bevuta);
@@ -213,7 +258,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
         if (scena.annullata) return false;
         fase('lettura');
         meta = CRESCITA.ascolto;
-        rigidezza = MOLLA.cresce;
+        rigidezza = CRESCITA.cresce;
         return scorri((ms, dt) => {
             raggio.passo(meta, rigidezza, dt);
             // la goccia si apre: il bordo si scioglie, le pieghe si distendono, il colore diventa luce
@@ -221,24 +266,44 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
             const aspetto = mescola(ASPETTO.materia, ASPETTO.luce, aperta);
             aspetto.tinta = tra(2, ASPETTO.luce.tinta, sfuma(aperta * 2.2));
             disegna([[0, 0, raggio.valore, 0]], colore, aspetto);
-            return coda.passo(ms - TEMPI.respiro, pronto) && raggio.valore > PIENA;
+            return coda.passo(ms - TEMPI.respiro, pronto) && raggio.valore > CRESCITA.piena;
         });
     }
 
-    // L'associazione è stata letta: i testi si sciolgono e la luce prende il colore dell'opinione.
+    // Il fronte chiaro e la torsione della seta avanzano insieme, anche
+    // durante la tensione che precede il movimento del disco.
+    function attira(bordo, corsa) {
+        onda[1] = tra(bordo, -.38, corsa);
+        onda[2] = corsa;
+    }
+
+    function colora(ms) {
+        const tempo = limita((ms - TEMPI.ritardoBordo) / TEMPI.colore);
+        const carica = EASING.accumulo(tempo);
+        onda[0] = carica;
+        attira(tra(1.06, FINALE.bordo, EASING.bordo(tempo)), 0);
+        luce.stoffa = .6 * (1 - carica);
+        luce.moto = tra(1, .07, carica);
+        const aspetto = mescola(ASPETTO.luce, ASPETTO.perla, carica);
+        aspetto.forma[3] = ASPETTO.luce.forma[3];
+        disegna([[0, 0, raggio.valore, 0]], colore, aspetto);
+    }
+
+    // Appena il testo è sparito, la pagina può preparare il grafico e
+    // ridimensionare la tela sotto il bianco, prima che la seta si tenda.
     async function sfumaLettura() {
         if (riduci) return;
+        fase('accumulo');
         const continua = tondo.querySelector('#btnContinua');
         await scorri((ms, dt) => {
-            raggio.passo(1.28, 2.6, dt);      // la misura da cui partirà l'allontanamento
+            raggio.passo(1.28, 2.6, dt);
             const t = limita(ms / TEMPI.congedo);
             testo.style.opacity = 1 - sfuma(t);
             testo.style.filter = 'blur(' + 6 * t + 'px)';
             if (!continua.hidden) continua.style.opacity = 1 - sfuma(t);
-            disegna([[0, 0, raggio.valore, 0]], colore, mescola(ASPETTO.luce, ASPETTO.perla, sfuma((ms - TEMPI.congedo * .4) / TEMPI.colore)));
-            // sparite le righe si spengono anche le loro luci, e il centro prende colore insieme al resto
+            colora(Math.min(ms, TEMPI.congedo));
             if (t === 1 && testo.firstChild) testo.replaceChildren();
-            return ms >= TEMPI.congedo * .4 + TEMPI.colore;
+            return t === 1;
         });
     }
 
@@ -249,15 +314,33 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
         if (riduci || scena.annullata) return;
         const posti = panorama.posti(id);
         if (!posti.length) return;
-        fase('distanza');
         panorama.nascondi(id);
-        tessuto?.posa();        // il fondo è coperto: il velo della panoramica può essere già al suo posto
+        const inizioTensione = TEMPI.ritardoBordo + TEMPI.colore - TEMPI.congedo;
         const [mia, ...altri] = posti.slice(0, 3);
         const vicino = Math.log(Math.max(1.12, raggio.valore) / mia.raggio), dopo = [];
+        const { inizioZoom: inizio, fineZoom: fine } = FINALE;
+        const zoom = t => Math.exp(vicino * (1 - t ** inizio) ** fine);
+        const zInizio = zoom(0), zRaccordo = zoom(TEMPI.raccordo);
+        // Velocità dello zoom al raccordo (-dz/du), in frazioni della corsa del raggio.
+        const p = TEMPI.raccordo ** inizio;
+        const velocita = zRaccordo * vicino * inizio * fine * p * (1 - p) ** (fine - 1);
+        const implosione = creaImplosione(velocita / (zInizio - zRaccordo));
         for (const altro of altri) dopo.push({ ...altro, filo: panorama.filo(mia.angolo, altro.angolo) });
         const finita = await scorri(ms => {
-            const t = limita(ms / TEMPI.distanza);
-            const z = Math.exp(vicino * (1 - allontana(t)));
+            if (ms < inizioTensione) {
+                colora(ms + TEMPI.congedo);
+                return false;
+            }
+            const trascorso = ms - inizioTensione;
+            if (trascorso >= TEMPI.tensione) fase('distanza');
+            const t = limita((trascorso - TEMPI.tensione) / TEMPI.distanza);
+            // Stesso orologio e stessa corsa per il fronte, la torsione e il raggio.
+            const corsa = implosione(trascorso);
+            const z = t < TEMPI.raccordo ? tra(zInizio, zRaccordo, corsa) : zoom(t);
+            const impulso = limita((corsa - FINALE.attrazione) / (1 - FINALE.attrazione));
+            onda[0] = 1 - EASING.rilascio(impulso);
+            attira(FINALE.bordo, corsa);
+            luce.moto = tra(.07, 1, sfuma(corsa));
             const posa = sfuma((t - .22) / .70);                    // quanto la pallina è già al suo posto nel disco
             const sx = mia.x * posa, sy = mia.y * posa;
             const centro = [mia.x - sx / z, mia.y - sy / z];
@@ -265,7 +348,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
             const gocce = [[sx, sy, r, 0]];
             // Se l'opinione tocca altri articoli la goccia si divide, come una cellula: ogni parte va al suo posto e il
             // collo tra loro si assottiglia fino a diventare il filo che nel disegno unisce i due articoli.
-            const divide = sfuma((t - .36) / .50), collo = Math.max(.001, r * .86 * (1 - divide) ** 2.6);
+            const divide = sfuma((t - TEMPI.raccordo) / TEMPI.divisione), collo = Math.max(.001, r * .86 * (1 - divide) ** 2.6);
             for (const { x, y, raggio: suo, filo } of dopo) {
                 const vista = ([a, b]) => [(a - centro[0]) * z, (b - centro[1]) * z];
                 const verso = ([a, b]) => [tra(sx, a, divide), tra(sy, b, divide)];
@@ -278,7 +361,8 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
             const fluida = Math.sin(Math.PI * limita((t - .04) / .62)) ** .8;
             const aspetto = mescola(ASPETTO.perla, ASPETTO.perla, 0);
             aspetto.forma[1] = ASPETTO.perla.forma[1] * (1 - sfuma(t / .2)) + .095 * fluida * (1 - sfuma((t - .55) / .3));
-            disegna(tessuto ? gocce : [gocce[0]], mia.colore, aspetto);
+            const tinta = corsa < 1 ? colore.map((c, i) => tra(c, mia.colore[i], sfuma(corsa))) : mia.colore;
+            disegna(tessuto ? gocce : [gocce[0]], tinta, aspetto);
             luce.apertura = 0;
             luce.stoffa = 0;
             panorama.guida({ z, centro, scritte: sfuma((2.1 - z) / 1.0) });

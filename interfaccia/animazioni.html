@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpinIA · Animazioni</title>
+<link rel="stylesheet" href="materia.css">
+<link rel="stylesheet" href="animazioni/banco.css">
+<script type="importmap">
+{ "imports": { "tweakpane": "./vendor/tweakpane/tweakpane.min.js" } }
+</script>
+</head>
+<body data-gruppo="voce">
+<main>
+    <header>
+        <h1>OpinIA <span>Animazioni</span></h1>
+        <a href="materiali.html?materiale=raso" target="_blank" rel="noopener">Banco del gradiente ↗</a>
+    </header>
+    <div id="anteprima">
+        <section class="tondo" id="tondo" aria-label="Anteprima con dati simulati">
+            <div class="tondo-disco" id="tondoDisco">
+                <div class="pano-sfondo" aria-hidden="true"></div>
+                <canvas class="tessuto" id="tessuto" aria-hidden="true"></canvas>
+                <div class="tondo-registrazione">
+                    <p class="tondo-frase" id="tondoFrase"></p>
+                    <div class="tondo-elabora" id="tondoElabora"></div>
+                    <span id="btnConferma" hidden>Conferma</span>
+                    <button id="btnContinua" hidden></button>
+                </div>
+                <div class="tondo-grafico" id="tondoGrafico" aria-hidden="true">
+                    <div class="tondo-vista" id="tondoVista">
+                        <svg id="tondoSpicchi" viewBox="-1000 -1000 2000 2000"></svg>
+                    </div>
+                </div>
+                <div class="pano-centro" id="panoCentro"></div>
+            </div>
+        </section>
+    </div>
+    <footer>
+        <div class="riga stato"><span id="stato"></span><span id="durata"></span></div>
+        <progress id="progresso" max="1" value="0" aria-label="Avanzamento del finale"></progress>
+        <div class="riga">
+            <select id="modo" aria-label="Sequenza da provare">
+                <option value="finale">Solo implosione</option>
+                <option value="tutto">Dalla conferma</option>
+                <option value="voce">Voce e tocco</option>
+            </select>
+            <button type="button" class="primario" id="ripeti">Riprova</button>
+            <label><input id="ciclo" type="checkbox" checked> In ciclo</label>
+        </div>
+    </footer>
+</main>
+<aside aria-label="Regolazioni">
+    <div class="testa">
+        <div class="riga"><label for="nome">Preset</label><input id="nome" value="OpinIA" maxlength="80"></div>
+        <div class="riga">
+            <button class="primario" id="esporta">Esporta preset</button>
+            <button id="importa">Importa</button>
+            <button id="reset">Ripristina</button>
+        </div>
+        <p id="avviso" role="status"></p>
+    </div>
+    <div id="pannello"></div>
+</aside>
+<dialog id="dialogo" aria-labelledby="titolo">
+    <h2 id="titolo"></h2>
+    <p id="aiuto"></p>
+    <textarea id="json" rows="16" spellcheck="false" aria-label="JSON del preset"></textarea>
+    <p id="esito" role="status"></p>
+    <div class="riga">
+        <button class="primario" id="copia">Copia</button>
+        <button class="primario" id="applica">Applica</button>
+        <button id="chiudi">Chiudi</button>
+    </div>
+</dialog>
+<script type="module" src="animazioni/banco.js"></script>
+</body>
+</html>

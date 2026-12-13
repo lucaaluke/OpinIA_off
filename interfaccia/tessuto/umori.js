@@ -1,3 +1,5 @@
+import { PRESET } from '../movimento.js';
+
 // Gli umori del tessuto: per ogni momento di OpinIA quanto la seta occupa il disco, quanto è chiara e come si muove.
 // Per movimento, intensità e grana non ci sono token: i valori del tessuto stanno tutti qui.
 //   centro     fin dove la seta entra dal bordo: 0 arriva al centro, 1 resta sul bordo
@@ -27,7 +29,7 @@ export const SPAZIO_TESTO = {
     quiete: 0, benvenuto: 0, invito: 0, voce: 0, sospeso: 0,
     lettura: .6, giro: 0, coro: 0, altro: 0
 };
-export const TAU_UMORE = 1.6;                  // s: il passaggio da un umore all'altro
+export const TAU_UMORE = PRESET.parametri.voce.umore;                  // s: il passaggio da un umore all'altro
 export const AGGANCIO = .005;                  // sotto questa differenza un valore è arrivato
 const CHIAVI = Object.keys(UMORI.quiete);
 
@@ -37,10 +39,10 @@ export function avvicina(da, a, tau, dt) {
 }
 
 // tutto l'umore verso il bersaglio; vero quando ogni valore è arrivato
-export function avvicinaUmore(stato, bersaglio, dt) {
+export function avvicinaUmore(stato, bersaglio, dt, tau = TAU_UMORE) {
     let arrivato = true;
     for (const c of CHIAVI) {
-        stato[c] = avvicina(stato[c], bersaglio[c], TAU_UMORE, dt);
+        stato[c] = avvicina(stato[c], bersaglio[c], tau, dt);
         if (stato[c] !== bersaglio[c]) arrivato = false;
     }
     return arrivato;

@@ -19,6 +19,18 @@ L'app la avvia da `interfaccia/tessuto.js` (`avviaTessuto`, chiamato da `materia
 
 Il banco di prova sta fuori da questa cartella: `interfaccia/materiali.html` e `interfaccia/materiali.js`.
 
+## Il banco delle animazioni
+
+Con la macchina avviata apri [Animazioni](http://127.0.0.1:8080/interfaccia/animazioni.html). Il banco usa il raso, una voce simulata e una panoramica di esempio. Le prove restano nella scheda e si perdono ricaricando la pagina.
+
+- **Solo implosione** riparte dal bagliore pieno. La durata del risucchio è la durata dello zoom moltiplicata per la quota di risucchio. Lo scatto occupa la parte finale di questo intervallo.
+- **Dalla conferma** riproduce anche la contrazione, la lettura delle parole chiave e la scelta dell’articolo. Il limite per tappa comprende i millisecondi aggiunti per ciascuna parola della nota.
+- **Voce e tocco** simula le sillabe e la pausa successiva. Tocca il disco per provare le pieghe.
+
+Regola i valori, assegna un nome e premi **Esporta preset** e poi **Copia**. Per riprendere la prova usa **Importa** e **Applica**. **Ripristina** ricarica i valori dell’app. I preset del gradiente e delle animazioni sono distinti.
+
+Per usare la configurazione in OpinIA sostituisci l’oggetto a destra di `export const PRESET =` in [movimento.js](../movimento.js) con il JSON copiato e ricarica la pagina dell’app.
+
 ## Il banco di prova
 
 Con la macchina avviata (task "OpinIA: avvia la macchina" in VS Code) apri:
@@ -125,7 +137,8 @@ Sopra la seta possono stare dei corpi: gocce della stessa stoffa, tinte di un co
 |---|---|
 | `bevuta` | La goccia va al centro e la frase ci entra. |
 | `lettura` | Si apre in luce e si allarga a ogni passo (`CRESCITA`), senza bordo né pieghe, mentre le righe del ragionamento si sommano. Con l'articolo scelto riempie il cerchio. Ogni passo resta il tempo di leggerlo (`TEMPI.lettura`). |
-| `distanza` | La luce ha preso colore e il cerchio è la pallina vista da vicino: la camera si allontana fino alla panoramica intera. |
+| `accumulo` | Il testo si dissolve, il gradiente ricompare sul bordo e le pieghe si tendono verso il centro. |
+| `distanza` | Il gradiente si raccoglie nella pallina. Lo scatto si raccorda allo zoom che rivela la panoramica. |
 | `posa` | La pallina passa alla panoramica e si scoprono il centro e i fili. |
 
 Chi guida la sequenza passa a `guidaLuce` un oggetto: `corpo` (`gocce` `[x, y, raggio, legame]`, `tinte` `[r, g, b, quanto]`, `forma` `[morbidezza, ondulazione, volume, luce interna]`, `velo` da 0, materia, a 1, un gradiente senza pieghe), `fuori` (`[quanta seta attorno, quanta ombra]`), `apertura`, `stoffa`, `moto` e `passo`, la funzione chiamata a ogni fotogramma. Una tinta oltre 1 è di un corpo opaco, che sta sopra gli altri. `guidaLuce(null)` restituisce il controllo agli umori. I tre aspetti che usa l'app, `materia`, `perla` e `luce`, sono in `ASPETTO`, in [regia.js](../regia.js).

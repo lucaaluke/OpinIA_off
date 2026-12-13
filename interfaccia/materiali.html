@@ -9,6 +9,7 @@
 <style>
     /* Solo il banco: il pannello e la finestra dei preset, con i token di materia.css */
     .banco-pannello { position: fixed; z-index: 5; top: var(--space-s); right: var(--space-s); width: var(--sx); max-height: calc(100dvh - 2 * var(--space-s)); overflow-y: auto; }
+    .banco-link { display: block; padding: var(--space-xs); background: var(--color-neutral-b); color: var(--color-lavanda); text-align: center; }
     .banco-messaggio {
         position: absolute;
         top: 50%;
@@ -70,7 +71,10 @@
         <p id="messaggio" class="banco-messaggio" aria-live="polite"></p>
     </div>
 </main>
-<aside class="banco-pannello" id="pannello" aria-label="Regolazioni del tessuto"></aside>
+<aside class="banco-pannello" aria-label="Regolazioni del tessuto">
+    <a class="banco-link" href="animazioni.html" target="_blank" rel="noopener">Banco animazioni ↗</a>
+    <div id="pannello"></div>
+</aside>
 
 <dialog class="banco-preset" id="dialogo" aria-labelledby="dialogoTitolo">
     <h2 id="dialogoTitolo">Preset</h2>

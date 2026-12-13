@@ -77,7 +77,7 @@ Con **F5** si avvia `macchina.py` sotto il debugger di VS Code, utile per fermar
 | Aspetto dell'interfaccia: colori, misure, posizioni, animazioni CSS | `interfaccia/materia.css`, in particolare il blocco "IL TONDO" e "il grafico come schermata finale" |
 | Testi fissi e struttura della pagina | `interfaccia/materia.html` |
 | Comportamento: fasi, tempi, cerchio delle voci, timer, FAST FORWARD | `interfaccia/materia.js`, con le costanti in cima (`DURATA_MAX_SECONDI`, `SECONDI_AVVISO`…) |
-| Il movimento: passaggi tra le fasi, parole del parlato, opinione che cresce e diventa una pallina | `interfaccia/transizioni.js` (`PASSAGGIO`, `PAROLA`) e `interfaccia/ragionamento.js` (`TEMPI`, `CRESCITA`) |
+| Il movimento della seta, i tempi di lettura e l’implosione | [Banco animazioni](http://127.0.0.1:8080/interfaccia/animazioni.html) e `PRESET` in `interfaccia/movimento.js`. La sequenza è in `interfaccia/ragionamento.js`, i passaggi tra le fasi e le parole in `interfaccia/transizioni.js`. |
 | La panoramica: misure, scala dei colori, testo al centro | `interfaccia/panorama.js`, con le costanti in cima |
 | Il provvedimento: tempi, testi, pulsanti | `interfaccia/provvedimento.js` (`TEMPI`, `RAGGIO`) |
 | Quanto la luce è morbida o materica | `interfaccia/regia.js` (`ASPETTO`) |

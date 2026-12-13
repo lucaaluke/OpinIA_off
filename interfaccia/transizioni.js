@@ -4,8 +4,11 @@
 //   chi è nuovo       emerge dopo un attimo, quando la luce della seta gli ha già fatto posto
 //   chi resta         scivola dal posto vecchio a quello nuovo
 // Le parole di chi parla hanno una regia loro (creaFrase), perché cambiano di continuo e a metà movimento.
+import { MOVIMENTO } from './movimento.js';
 export const PASSAGGIO = {
-    esce: 400, entra: 760, attesa: 240, scalato: 70,    // ms
+    get esce() { return MOVIMENTO.passaggio.esce; },
+    get entra() { return MOVIMENTO.passaggio.entra; },
+    attesa: 240, scalato: 70,    // ms
     disco: 900,                                         // il disco che cambia misura tra panoramica e registrazione
     sfocatura: 7, salita: 10                            // px
 };
@@ -121,7 +124,7 @@ export function creaTransizioni(tondo, riduci) {
 // ---------------------------------------------------------------- una composizione che cresce
 // Cambia il contenuto di un riquadro senza scatti: quello che resta scivola, quello nuovo emerge, quello tolto si scioglie.
 // muta riceve togli(nodo), da usare al posto di remove().
-export function componi(contenitore, riduci, muta, { ritardo = 0 } = {}) {
+export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAGGIO.entra } = {}) {
     if (riduci) { muta((n) => n.remove()); return; }
     const pezzi = () => Array.from(contenitore.querySelectorAll('[data-pezzo]')).filter((n) => !n.dataset.via);
     const prima = new Map(pezzi().map((n) => [n, n.getBoundingClientRect()]));
@@ -148,7 +151,7 @@ export function componi(contenitore, riduci, muta, { ritardo = 0 } = {}) {
             if (Math.hypot(dx, dy) > .5) n.animate([{ translate: dx + 'px ' + dy + 'px' }, { translate: '0 0' }], { duration: 820, easing: CURVA.scivola });
         } else {
             n.animate([{ opacity: 0, transform: 'translateY(.6em) scale(.96)', filter: 'blur(7px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-                { duration: PASSAGGIO.entra, delay: 160 + ritardo + 90 * posto++, easing: CURVA.entra, fill: 'backwards' });
+                { duration: entra, delay: 160 + ritardo + 90 * posto++, easing: CURVA.entra, fill: 'backwards' });
         }
     }
 }

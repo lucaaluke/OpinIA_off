@@ -13,13 +13,13 @@ import { UMORI, SPAZIO_TESTO, avvicina, avvicinaUmore } from './umori.js';
 import { VOCE, RAFFICA, PIEGHE_MAX, creaVoce } from './voce.js';
 import { creaRenderer, PIXEL_MAX } from './renderer.js';
 import { RIGHE_MAX, GOCCE_MAX } from './shader/frammento.js';
+import { MOVIMENTO } from '../movimento.js';
 
+const { luce: LUCE, tocco: TOCCO, onda: ONDA } = MOVIMENTO;
 const TAU_PRESENZA = .9;                // s: la seta che compare alla prima accensione
 const VELOCITA_ONDE = 2.2;              // rad/s: quanto corrono le increspature (più la voce)
-const PERIODO_RESPIRO = 7;              // s
 // La luce che fa posto al testo: si apre con decisione quando arriva una parola e si richiude con più calma.
 // Sono molle senza rimbalzo: se la riga cambia a metà movimento ripartono dalla velocità che hanno già.
-const LUCE_SPOSTA = 7.5, LUCE_ACCENDE = 6, LUCE_SPEGNE = 3.2;   // rad/s: più alto, più rapido
 const LUCE_VICINA = .32;                // entro questa distanza una luce passa da una riga all'altra
 // I pulsanti sono gocce di seta appoggiate sulla luce: nascono dal loro centro, si gonfiano sotto il dito o il mouse e
 // si schiacciano quando si premono. Il colore è un miscuglio di due token.
@@ -30,11 +30,7 @@ const STILI = {
     pieno: { da: 'uBlu', a: 'uNotte', quanto: .30, tinta: 2 },
     lieve: { da: 'uLavanda', a: 'uChiaro', quanto: .22, tinta: 2 }
 };
-const LUCE_ALONE = .21;                 // quanto si allarga oltre le righe, in raggi del disco
-const LUCE_VOCE = .07;                  // in più con il volume: la luce respira con chi parla
 const ANGOLO_AUREO = Math.PI * (3 - Math.sqrt(5));
-const PRESA = .16 / 1.5;                // frazione del gesto, la trama si tende prima dell'orlo
-const PRESA_ORLO = .32 / 1.5;
 const FINE_RILASCIO = Math.exp(-5);
 
 // Presa quadratica, poi rilascio esponenziale. La velocità è nulla al culmine
@@ -53,13 +49,13 @@ function creaTocco(x, y, angolo) {
     return {
         onda: [x, y, 0, 0],   // posizione, tempo normalizzato, forza
         direzione: [Math.cos(deviazione), Math.sin(deviazione)],
-        durata: 1.5 + .22 * Math.cos(angolo)
+        durata: TOCCO.durata + TOCCO.variazione * Math.cos(angolo)
     };
 }
 function avanzaTocco({ onda, durata }, dt) {
     if (onda[2] >= 1) return;
     onda[2] = Math.min(1, onda[2] + dt / durata);
-    onda[3] = richiamo(onda[2], PRESA);
+    onda[3] = richiamo(onda[2], TOCCO.presa / TOCCO.durata);
 }
 
 // Un passo di molla critica, esatto per ogni dt: x va verso la meta senza superarla. Restituisce la nuova velocità.
@@ -89,6 +85,9 @@ function uniformiDelMateriale(m) {
     const lunga = Math.hypot(x, y, z), luce = [x / lunga, y / lunga, z / lunga];
     const lungaMezzo = Math.hypot(luce[0], luce[1], luce[2] + 1);
     const u = {
+        uSpirale: [ONDA.giro, ONDA.piega, ONDA.cresta],
+        uCresta: [ONDA.spinta, ONDA.rilievo, ONDA.interno],
+        uForzaTocco: TOCCO.forza,
         uFrequenza: m.frequenza,
         uDrappeggio: m.drappeggio,
         uAsse: ruota(SHADER.asse, radianti(m.inclinazione - PARAMETRI.inclinazione.predefinito)),
@@ -213,7 +212,7 @@ export function creaTessuto(tela, opzioni = {}) {
         for (const l of luci) {
             if (riduci) { l.ora = [...l.meta]; l.vel.fill(0); continue; }
             for (let k = 0; k < 5; k++) {
-                const rigidezza = k < 4 ? LUCE_SPOSTA : l.meta[4] > l.ora[4] ? LUCE_ACCENDE : LUCE_SPEGNE;
+                const rigidezza = k < 4 ? LUCE.sposta : l.meta[4] > l.ora[4] ? LUCE.accende : LUCE.spegne;
                 l.vel[k] = molla(l.ora[k], l.vel[k], l.meta[k], rigidezza, dt, (x) => { l.ora[k] = x; });
             }
             if (!l.meta[4] && l.ora[4] < .004) l.ora[4] = l.vel[4] = 0;
@@ -354,13 +353,14 @@ export function creaTessuto(tela, opzioni = {}) {
         uGocce: new Float32Array(GOCCE_MAX * 4), uTinte: new Float32Array(GOCCE_MAX * 4)
     };
     const FORMA = [.004, .030, .42, 0], FUORI = [1, 0], CAMERA = [0, 0, 1];
+    const ONDA_FERMA = [0, 0, 0];
     let vista = null;
     function disegna(ora) {
-        const respiro = riduci ? 0 : stato.respiro * Math.sin(ora / 1000 * 2 * Math.PI / PERIODO_RESPIRO);
+        const respiro = riduci ? 0 : stato.respiro * Math.sin(ora / 1000 * 2 * Math.PI / MOVIMENTO.voce.respiro);
         const limita = (x) => Math.min(1, Math.max(0, x));
         const v = voce.voce, r = voce.raffica;
         // Il bordo risponde subito anche quando il centro è trasparente (accesso e grafico).
-        const gesto = Math.min(1, richiamo(tocco.onda[2], PRESA_ORLO) + richiamo(precedente.onda[2], PRESA_ORLO));
+        const gesto = Math.min(1, richiamo(tocco.onda[2], TOCCO.orlo / TOCCO.durata) + richiamo(precedente.onda[2], TOCCO.orlo / TOCCO.durata));
         valori.uTocco = tocco.onda;
         valori.uPrecedente = precedente.onda;
         valori.uDirezioneTocco = tocco.direzione;
@@ -372,7 +372,7 @@ export function creaTessuto(tela, opzioni = {}) {
             valori.uPesi[i] = limita(l[4]);
             accese += l[4];
         });
-        valori.uAlone = accese ? LUCE_ALONE + (riduci ? 0 : LUCE_VOCE * v) : 0;
+        valori.uAlone = accese ? LUCE.alone + (riduci ? 0 : LUCE.voce * v) : 0;
         // I corpi fluidi: quello di chi guida la sequenza (ragionamento.js) e i pulsanti.
         const corpo = luceGuidata?.corpo;
         let n = 0;
@@ -387,6 +387,7 @@ export function creaTessuto(tela, opzioni = {}) {
         valori.uCorpi = n ? 1 : 0;
         valori.uForma = corpo?.forma ?? FORMA;
         valori.uVelo = corpo?.velo ?? 0;
+        valori.uOnda = luceGuidata?.onda ?? ONDA_FERMA;
         valori.uFuori = luceGuidata?.fuori ?? FUORI;
         valori.uCamera = vista?.camera ?? CAMERA;
         valori.uVista = vista?.perle ?? CAMERA;
@@ -433,9 +434,9 @@ export function creaTessuto(tela, opzioni = {}) {
         const apertura = spazioFisso ?? SPAZIO_TESTO[fase];
         if (riduci && spazio !== apertura) ridisegna = true;
         if (riduci) spazio = apertura;
-        else velocitaSpazio = molla(spazio, velocitaSpazio, apertura, apertura > spazio ? LUCE_ACCENDE : LUCE_SPEGNE, dt, (x) => { spazio = Math.max(0, x); });
+        else velocitaSpazio = molla(spazio, velocitaSpazio, apertura, apertura > spazio ? LUCE.accende : LUCE.spegne, dt, (x) => { spazio = Math.max(0, x); });
         const livello = livelloFisso ?? livelloDellaPagina();
-        voce.passo(livello, ora, dt, riduci);
+        voce.passo(livello, ora, dt, riduci, MOVIMENTO.voce.raffica);
         if (riduci || !m.drappeggio) {
             impulso = tensione = 0;
         } else {
@@ -446,7 +447,7 @@ export function creaTessuto(tela, opzioni = {}) {
             impulso *= Math.exp(-dt / .32);
         }
         presenza = avvicina(presenza, 1, TAU_PRESENZA, dt);
-        const arrivato = avvicinaUmore(stato, bersaglio, dt);
+        const arrivato = avvicinaUmore(stato, bersaglio, dt, MOVIMENTO.voce.umore);
         // con meno movimento il tessuto sta fermo: si ridisegna solo quando cambia l'umore, la voce o il materiale
         if (riduci && !ridisegna && !vista?.viva && arrivato && voce.voce === livello && presenza === 1 && voce.raffica === 0) return;
         // il tempo si integra: cambiare velocità cambia il passo, non la posizione
