@@ -24,7 +24,6 @@ const DENSITA = 64, LARGHEZZA_DENSITA = 10 * Math.PI / 180;
 const MOLLA = 5.5, MOLLA_PRESENZA = 4;          // rad/s
 const SPENTA = .15;                             // opacità di quello che non è in evidenza
 const ETA_MINIMA = 12;                          // con poche opinioni la scala del colore non si apre tutta
-const RIPRESA = 900;                            // ms: lasciato un articolo con il mouse, si torna all'insieme
 const TUFFO = .16;                              // quanto la vista entra nel disco quando la panoramica se ne va
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -55,7 +54,7 @@ function puntiFilo(a, b) {
     });
 }
 
-export function creaPanorama({ tondo, tessuto, riduci, gruppi: GRUPPI, titoloDi }) {
+export function creaPanorama({ tessuto, riduci, titoloDi }) {
     const $ = (id) => document.getElementById(id);
     const contenitore = $('tondoGrafico'), vista = $('tondoVista'), svg = $('tondoSpicchi');
     const centro = $('panoCentro'), legenda = $('panoLegenda'), elencoTemi = $('panoTemi');
@@ -70,9 +69,9 @@ export function creaPanorama({ tondo, tessuto, riduci, gruppi: GRUPPI, titoloDi 
 
     let dati = { voci: [] }, articoli = new Map(), gruppi = [], fili = [], passo = PASSO_MAX;
     const perle = new Map();             // chiave "id:articolo" → pallina
-    let presenza = 0, vPresenza = 0, visibile = false, guidata = null, eroe = null, evidenza = null, vince = '';
+    let presenza = 0, vPresenza = 0, visibile = false, guidata = null, eroe = null, vince = '';
     let densita = new Float32Array(DENSITA), densitaMeta = new Float32Array(DENSITA), vivo = true, riserva = null;
-    let mia = null, timer = 0, sopra = false, scritto = '', filaNascosta = null;
+    let mia = null, scritto = '', filaNascosta = null;
 
     // ------------------------------------------------------------ dai dati alle posizioni
     // gruppiConCodici: i gruppi con i codici dei loro articoli, compresi i nuovi diritti dopo il loro articolo affine
@@ -144,7 +143,7 @@ export function creaPanorama({ tondo, tessuto, riduci, gruppi: GRUPPI, titoloDi 
         disegnaScritte();
         misuraDensita();
         segnaPrimo();
-        evidenzia(vince ? { articolo: vince } : evidenza, true);
+        evidenziaVincitore();
         racconta();
         scriviTemi();
         vivo = true;
@@ -230,22 +229,17 @@ export function creaPanorama({ tondo, tessuto, riduci, gruppi: GRUPPI, titoloDi 
 
     // ------------------------------------------------------------ quello che è in evidenza
     function dentro(a) {
-        if (!evidenza) return true;
-        return a.codice === evidenza.articolo;
+        return !vince || a.codice === vince;
     }
-    function evidenzia(nuova, forza = false) {
-        if (!forza && JSON.stringify(nuova) === JSON.stringify(evidenza)) return;
-        evidenza = nuova;
+    function evidenziaVincitore() {
         for (const a of articoli.values()) a.nodo.classList.toggle('spento', !dentro(a));
-        gruppi.forEach((g, i) => g.nodo.classList.toggle('spento', !!evidenza && articoli.get(evidenza.articolo)?.gruppo !== i));
+        gruppi.forEach((g, i) => g.nodo.classList.toggle('spento', !!vince && articoli.get(vince)?.gruppo !== i));
         for (const f of fili) {
-            const acceso = !evidenza || dentro(articoli.get(f.a)) || dentro(articoli.get(f.b));
+            const acceso = !vince || f.a === vince || f.b === vince;
             f.nodo.classList.toggle('spento', !acceso);
-            f.nodo.classList.toggle('acceso', !!evidenza && acceso);
+            f.nodo.classList.toggle('acceso', !!vince && acceso);
         }
         svg.classList.toggle('con-vincitore', !!vince);
-        misuraDensita();
-        vivo = true;
     }
     // i temi più presenti in quello che è in evidenza: [tema, quante opinioni]
     function temi(quanti) {
@@ -265,7 +259,7 @@ export function creaPanorama({ tondo, tessuto, riduci, gruppi: GRUPPI, titoloDi 
         if (!elencoTemi) return;
         // con pochi dati una barra non deve riempirsi per un'opinione sola
         const righe = temi(7), massimo = Math.max(4, righe[0]?.[1] || 0);
-        const a = evidenza && articoli.get(evidenza.articolo);
+        const a = articoli.get(vince);
         elencoTemi.querySelector('.pano-temi-dove').textContent = !a ? 'In tutto il turno'
             : art(a.codice) + (titoloDi(a.codice) ? ', ' + titoloDi(a.codice) : '') + ' · ' + (a.voci.length ? a.voci.length + ' ' + opinioni(a.voci.length) : 'nessuna opinione');
         const lista = elencoTemi.querySelector('ol');
@@ -337,41 +331,6 @@ export function creaPanorama({ tondo, tessuto, riduci, gruppi: GRUPPI, titoloDi 
         scriviCentro({ su: vince ? 'Il più discusso del turno' : 'Il più discusso adesso', grande: art(primo.codice), giu: titoloDi(primo.codice) || '',
             nota: sue === n ? (n === 1 ? 'una sola opinione, per ora' : 'tutte le ' + n + ' opinioni') : sue + ' ' + opinioni(sue) + ' su ' + n });
     }
-    // Con il mouse sopra un articolo si accende il suo raggio e a destra compaiono i suoi dati; il centro non cambia.
-    function guarda(evento) {
-        if (!visibile || guidata || vince || evento.pointerType === 'touch') return;
-        const d = svg.getBoundingClientRect(), raggio = d.width / 2;
-        const x = (evento.clientX - d.left) / raggio - 1, y = 1 - (evento.clientY - d.top) / raggio, r = Math.hypot(x, y);
-        let scelto = null;
-        if (r > R_FILI - .04 && r < .97) {
-            const angolo = (Math.atan2(x, y) + 2 * Math.PI) % (2 * Math.PI);
-            let minimo = .07;
-            for (const a of articoli.values()) {
-                const d = Math.abs(a.angolo - angolo);
-                if (Math.min(d, 2 * Math.PI - d) < minimo) { minimo = Math.min(d, 2 * Math.PI - d); scelto = a.codice; }
-            }
-        }
-        if (scelto) {
-            sopra = true;
-            clearTimeout(timer);
-            if (evidenza?.articolo === scelto) return;
-            evidenzia({ articolo: scelto });
-            scriviTemi();
-        } else lascia();
-    }
-    function torna() {
-        evidenzia(vince ? { articolo: vince } : null);
-        scriviTemi();
-    }
-    function lascia() {
-        if (!sopra) return;
-        sopra = false;
-        clearTimeout(timer);
-        timer = setTimeout(torna, RIPRESA);
-    }
-    const disco = tondo.querySelector('#tondoDisco');
-    disco.addEventListener('pointermove', guarda, { passive: true });
-    disco.addEventListener('pointerleave', lascia);
 
     // ------------------------------------------------------------ ogni fotogramma
     function mollaVerso(x, v, meta, k, dt) {
@@ -402,7 +361,7 @@ export function creaPanorama({ tondo, tessuto, riduci, gruppi: GRUPPI, titoloDi 
         let fermo = presenza === metaPresenza && !guidata;
         const elenco = [];
         for (const [chiave, p] of perle) {
-            const acceso = !evidenza || p.codice === evidenza.articolo;
+            const acceso = dentro(p);
             const meta = p.via ? p.meta : [p.meta[0], p.meta[1], p.meta[2] * (vince && acceso ? 1.12 : 1), acceso ? 1 : SPENTA];
             for (let k = 0; k < 4; k++) {
                 if (riduci) { p.ora[k] = meta[k]; continue; }
@@ -452,9 +411,7 @@ export function creaPanorama({ tondo, tessuto, riduci, gruppi: GRUPPI, titoloDi 
             if (visibile === si) return;
             visibile = si;
             vivo = true;
-            clearTimeout(timer);
-            sopra = false;
-            if (si) { torna(); racconta(); } else if (mia !== null && !guidata) { mia = null; segnaMie(false); }
+            if (si) { scriviTemi(); racconta(); } else if (mia !== null && !guidata) { mia = null; segnaMie(false); }
         },
         // chi guida la camera (ragionamento.js): { z, centro, scritte }, oppure null per tornare a riposo
         guida(camera) {

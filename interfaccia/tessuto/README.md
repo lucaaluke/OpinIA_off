@@ -23,9 +23,13 @@ Il banco di prova sta fuori da questa cartella: `interfaccia/materiali.html` e `
 
 Con la macchina avviata apri [Animazioni](http://127.0.0.1:8080/interfaccia/animazioni.html). Il banco usa il raso, una voce simulata e una panoramica di esempio. Le prove restano nella scheda e si perdono ricaricando la pagina.
 
-- **Solo implosione** riparte dal bagliore pieno. La durata del risucchio è la durata dello zoom moltiplicata per la quota di risucchio. Lo scatto occupa la parte finale di questo intervallo.
-- **Dalla conferma** riproduce anche la contrazione, la lettura delle parole chiave e la scelta dell’articolo. Il limite per tappa comprende i millisecondi aggiunti per ciascuna parola della nota.
+- **Solo implosione** riparte dal bagliore pieno con l’articolo 34, il titolo e la motivazione già visibili. La durata del risucchio è la durata dello zoom moltiplicata per la quota di risucchio. Lo scatto occupa la parte finale di questo intervallo.
+- **Dalla conferma** riproduce anche la contrazione, la lettura delle parole chiave e la scelta dell’articolo. **Ritardo risultato** separa la comparsa del messaggio da quella del risultato. I tempi di lettura partono quando si conclude l’ingresso. **Per parola** aggiunge tempo per le parole chiave, il titolo e la motivazione, fino al **Limite lettura**.
 - **Voce e tocco** simula le sillabe e la pausa successiva. Tocca il disco per provare le pieghe.
+
+In **Tensione e risucchio**, **Ritardo bordo · ms** è a zero per far comparire subito il gradiente. **Colore · ms** regola il tempo in cui la seta riprende colore attorno all’articolo. L’intensità cresce gradualmente e il bordo prosegue verso il centro anche mentre si prepara il grafico.
+
+**Sfuma articolo · ms** regola la dissolvenza di numero, titolo e motivazione. Il testo resta fermo e nitido, cambia solo l’opacità. La dissolvenza termina all’inizio del convogliamento e dura al massimo quanto la tensione. Aumenta il valore per anticiparne l’inizio o riducilo per lasciare il testo leggibile più a lungo. Il banco recupera la durata dei vecchi preset da `assorbimentoArticolo`, se presente.
 
 Regola i valori, assegna un nome e premi **Esporta preset** e poi **Copia**. Per riprendere la prova usa **Importa** e **Applica**. **Ripristina** ricarica i valori dell’app. I preset del gradiente e delle animazioni sono distinti.
 
@@ -136,9 +140,9 @@ Sopra la seta possono stare dei corpi: gocce della stessa stoffa, tinte di un co
 | Passaggio (`data-ragionamento`) | Cosa succede |
 |---|---|
 | `bevuta` | La goccia va al centro e la frase ci entra. |
-| `lettura` | Si apre in luce e si allarga a ogni passo (`CRESCITA`), senza bordo né pieghe, mentre le righe del ragionamento si sommano. Con l'articolo scelto riempie il cerchio. Ogni passo resta il tempo di leggerlo (`TEMPI.lettura`). |
-| `accumulo` | Il testo si dissolve, il gradiente ricompare sul bordo e le pieghe si tendono verso il centro. |
-| `distanza` | Il gradiente si raccoglie nella pallina. Lo scatto si raccorda allo zoom che rivela la panoramica. |
+| `lettura` | Si apre in luce e si allarga a ogni passo (`CRESCITA`), senza bordo né pieghe. Il messaggio grigio sale e rimane sopra la risposta. Alla scelta compaiono numero, titolo e motivazione, se disponibile. Ogni passo resta il tempo di leggerlo (`TEMPI.lettura`) e sfuma prima del successivo. |
+| `accumulo` | Il gradiente ricompare sul bordo attorno all’ultimo articolo. Il testo sfuma sul posto nella parte finale della tensione. |
+| `distanza` | Il testo è già scomparso. Il gradiente si raccoglie nella pallina e lo zoom rivela la panoramica. |
 | `posa` | La pallina passa alla panoramica e si scoprono il centro e i fili. |
 
 Chi guida la sequenza passa a `guidaLuce` un oggetto: `corpo` (`gocce` `[x, y, raggio, legame]`, `tinte` `[r, g, b, quanto]`, `forma` `[morbidezza, ondulazione, volume, luce interna]`, `velo` da 0, materia, a 1, un gradiente senza pieghe), `fuori` (`[quanta seta attorno, quanta ombra]`), `apertura`, `stoffa`, `moto` e `passo`, la funzione chiamata a ogni fotogramma. Una tinta oltre 1 è di un corpo opaco, che sta sopra gli altri. `guidaLuce(null)` restituisce il controllo agli umori. I tre aspetti che usa l'app, `materia`, `perla` e `luce`, sono in `ASPETTO`, in [regia.js](../regia.js).

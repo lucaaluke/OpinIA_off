@@ -1027,7 +1027,6 @@ body[data-fase="concetti"] .tondo-disco, body[data-fase="trascrizione"] .tondo-d
 .tondo-aura.a1 { transform: scale(calc(.94 + var(--livello, 0) * .12)); }
 .tondo-aura.a2 { transform: rotate(15deg) scale(calc(1 + var(--livello, 0) * .18)); }
 body[data-fase="ascolto"] .tondo-aura { opacity: 1; }
-body[data-fase="inizio"] .tondo-disco:hover .tondo-aura { opacity: .35; transition: opacity .8s ease; }
 /* anello sfumato sul bordo: compare alla fine della registrazione e gira finché la macchina lavora (nodo "Ellipse 16").
    La rotazione continua e la frenata finale sono animate da materia.js (giraAnello, frenaAnello) */
 .tondo-anello {
@@ -1279,7 +1278,10 @@ body:has(#tondo[data-ragionamento]) .testata,
     font-weight: var(--font-weight-medium);
     line-height: normal;
 }
-/* Il racconto: le righe si sommano e restano centrate nell'opinione che cresce. Le muove componi (transizioni.js). */
+/* L'etichetta segue la scala della trascrizione. Il risultato ha il doppio del corpo. */
+.tondo {
+    --corpo-lettura: clamp(var(--font-size-2), calc(var(--d) * 24 / 838), var(--font-size-5));
+}
 #tondo[data-ragionamento] .tondo-elabora {
     position: absolute;
     inset: 50% auto auto 50%;
@@ -1287,28 +1289,34 @@ body:has(#tondo[data-ragionamento]) .testata,
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: calc(var(--d) * .018);
-    width: min(88%, calc(var(--d) * .62));
+    gap: var(--space-s);
+    width: min(88%, calc(var(--d) * .68));
+    max-height: none;
+    overflow: visible;
+    --corpo-risultato: clamp(var(--font-size-7), calc(2 * var(--corpo-lettura)), var(--font-size-9));
+    --corpo-titolo: clamp(var(--font-size-5), calc(var(--corpo-lettura) * 4 / 3), var(--font-size-7));
     opacity: 1;
     color: var(--color-neutral-b);
-    font-size: clamp(var(--font-size-2), calc(var(--d) * 20 / 838), 26px);
-    font-weight: var(--font-weight-light);
-    line-height: 1.3;
+    font-size: var(--corpo-lettura);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.4;
     text-wrap: balance;
+    overflow-wrap: anywhere;
     pointer-events: none;
 }
-.rag-passo { font-size: .92em; font-weight: var(--font-weight-medium); opacity: .72; }
-.rag-concetti, .rag-candidati { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .42em; row-gap: .1em; }
-.rag-concetti { font-size: 1.6em; line-height: 1.16; }
-.rag-concetti span + span::before { content: "·"; margin-inline-end: .42em; opacity: .5; }
-.rag-candidati { font-size: 1.15em; column-gap: 1.1em; }
-.rag-scelta { display: flex; flex-direction: column; align-items: center; gap: .18em; }
-.rag-scelta strong { font-size: 3.6em; font-weight: var(--font-weight-light); line-height: 1.02; white-space: nowrap; }
-.rag-scelta span { font-size: 1.3em; font-weight: var(--font-weight-medium); line-height: 1.2; }
-.rag-scelta small { max-width: 24em; margin-top: .5em; font-size: .95em; }
-.piu-scelte .rag-scelta strong { font-size: 2.2em; }
-.piu-scelte .rag-scelta span { font-size: 1.05em; }
-.piu-scelte .rag-scelta small { font-size: .82em; margin-top: .2em; }
+.rag-passo, .rag-candidati { color: var(--inchiostro-2); }
+.rag-candidati { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-xs) var(--space-s); }
+.rag-candidati strong { font: inherit; white-space: nowrap; }
+.rag-concetti, .rag-scelta { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); max-width: 100%; }
+/* Il peso 500 del design system corrisponde a Neue Haas Grotesk 65 Medium. */
+.rag-concetti, .rag-scelta strong, .rag-scelta span { font-weight: var(--font-weight-bold); line-height: 1.12; }
+.rag-concetti, .rag-scelta strong { font-size: var(--corpo-risultato); }
+.rag-scelta span { font-size: var(--corpo-titolo); }
+.rag-scelta small { max-width: 32ch; font-size: clamp(var(--font-size-2), var(--corpo-lettura), var(--font-size-3)); }
+.rag-scelta span + small { margin-block-start: var(--space-s); }
+.rag-compatto { --corpo-risultato: var(--font-size-5); --corpo-titolo: var(--font-size-3); }
+.rag-compatto small { font-size: var(--font-size-1); }
+.rag-compatto span + small { margin-block-start: var(--space-xs); }
 /* centrate senza trasformazioni: la goccia del pulsante si misura sull'impaginazione */
 #tondo[data-ragionamento] .azioni { top: 80%; left: 0; right: 0; width: max-content; margin-inline: auto; transform: none; }
 #tondo[data-ragionamento] .tessuto { transform-origin: center; }
@@ -1324,7 +1332,6 @@ body:has(#tondo[data-ragionamento]) .testata,
 /* ------------------------------------------------------------------ la panoramica del turno (panorama.js) */
 /* Le palline e il velo sono del tessuto; qui ci sono le scritte, i fili e le linee. Il viewBox ha 1000 unità per raggio:
    28 unità sono 12 px su un disco di 844 e 15 su uno di 1048. Opacità e camera le scrive panorama.js a ogni fotogramma. */
-body[data-gruppo="inizio"] .tondo-disco:hover .tondo-aura,
 .tondo.grafico-grande .tondo-anello { opacity: 0; }
 .tondo-grafico { position: absolute; z-index: 1; inset: 0; opacity: 0; pointer-events: none; }
 .tondo-vista { width: 100%; height: 100%; }
@@ -1752,7 +1759,7 @@ body[data-rec] .tondo-registrazione #tondoFrase { transition: opacity .7s var(--
 body[data-fase="trascrizione"] .tondo-registrazione #tondoFrase { opacity: .5; }
 body[data-rec] .tondo-registrazione :is(#tondoStato, #tondoElabora, .rec-grazie),
 body[data-fase="pronto"] .rec-comando {
-    font-size: clamp(var(--font-size-2), calc(var(--d) * 24 / 838), var(--font-size-5));
+    font-size: var(--corpo-lettura);
 }
 body[data-fase="trascrizione"] .tondo-registrazione .elabora-passo {
     animation: none;

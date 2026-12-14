@@ -124,9 +124,10 @@ export function creaTransizioni(tondo, riduci) {
 // ---------------------------------------------------------------- una composizione che cresce
 // Cambia il contenuto di un riquadro senza scatti: quello che resta scivola, quello nuovo emerge, quello tolto si scioglie.
 // muta riceve togli(nodo), da usare al posto di remove().
-export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAGGIO.entra } = {}) {
+export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAGGIO.entra, scalato = 90, inSequenza = false } = {}) {
     if (riduci) { muta((n) => n.remove()); return; }
-    const pezzi = () => Array.from(contenitore.querySelectorAll('[data-pezzo]')).filter((n) => !n.dataset.via);
+    const uscita = 380;
+    const pezzi = () => Array.from(contenitore.querySelectorAll('[data-pezzo]')).filter(n => !n.closest('[data-via]'));
     const prima = new Map(pezzi().map((n) => [n, n.getBoundingClientRect()]));
     const usciti = [];
     muta((n) => {
@@ -137,12 +138,14 @@ export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAG
         Object.assign(n.style, { position: 'absolute', margin: 0, width: r.width + 'px' });
         contenitore.append(n);
         usciti.push([n, r]);
-        n.animate([{}, { opacity: 0, transform: 'translateY(-.5em)', filter: 'blur(6px)' }], { duration: 380, easing: CURVA.esce, fill: 'forwards' })
+        n.animate([{}, { opacity: 0, transform: 'translateY(-.5em)', filter: 'blur(6px)' }], { duration: uscita, easing: CURVA.esce, fill: 'forwards' })
             .finished.then(() => n.remove(), () => n.remove());
     });
     // ...e resta dov'era sullo schermo, anche se il riquadro si è ricentrato
     const cornice = contenitore.getBoundingClientRect();
     for (const [n, r] of usciti) { n.style.left = r.left - cornice.left + 'px'; n.style.top = r.top - cornice.top + 'px'; }
+    // Anche quando il messaggio resta, lascialo salire prima che appaia la risposta.
+    const attesa = (inSequenza && prima.size ? uscita : 160) + ritardo;
     let posto = 0;
     for (const n of pezzi()) {
         const v = prima.get(n), r = n.getBoundingClientRect();
@@ -151,9 +154,10 @@ export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAG
             if (Math.hypot(dx, dy) > .5) n.animate([{ translate: dx + 'px ' + dy + 'px' }, { translate: '0 0' }], { duration: 820, easing: CURVA.scivola });
         } else {
             n.animate([{ opacity: 0, transform: 'translateY(.6em) scale(.96)', filter: 'blur(7px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-                { duration: entra, delay: 160 + ritardo + 90 * posto++, easing: CURVA.entra, fill: 'backwards' });
+                { duration: entra, delay: attesa + scalato * posto++, easing: CURVA.entra, fill: 'backwards' });
         }
     }
+    return attesa;
 }
 
 // ---------------------------------------------------------------- le parole di chi parla

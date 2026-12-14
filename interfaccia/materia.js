@@ -8,7 +8,7 @@ import { animaAccesso, sfumaTestoAccesso } from './accesso/animazione.js';
 import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione } from './registrazione.js';
 import { creaPanorama } from './panorama.js';
 import { creaProvvedimento } from './provvedimento.js';
-import { creaRagionamento } from './ragionamento.js';
+import { creaRagionamento, LETTURA, RICERCA, NUOVO_DIRITTO } from './ragionamento.js';
 import { avviaTessuto } from './tessuto.js';
 import { creaFrase, creaTransizioni } from './transizioni.js';
 
@@ -799,9 +799,9 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     const MESSAGGI_PASSI = {
         coda: 'Un attimo, sto finendo un’altra opinione…',
         trascrizione: 'Sto trascrivendo la tua voce…',
-        concetti: 'Leggo la tua opinione',
-        articolo: 'Cerco il tuo articolo',
-        nuovo_diritto: 'Sto scrivendo un nuovo diritto…'
+        concetti: LETTURA,
+        articolo: RICERCA,
+        nuovo_diritto: NUOVO_DIRITTO
     };
     const INTERVALLO_AVANZAMENTO_MS = 300;
     let elaborazione = null;
@@ -833,7 +833,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         }
         e.ricevute = Math.max(e.ricevute, tappe.length);
         // il messaggio generico serve solo finché il server non ha detto qualcosa di più preciso
-        if (passo && !e.scelta && !e.candidati) e.scena.aggiungi({ testo: passo, passa: true });
+        if (passo && !e.scelta && (!e.candidati || dati.passo === 'nuovo_diritto')) e.scena.aggiungi({ testo: passo, passa: true });
     }
     // L'articolo scelto può arrivare insieme al risultato: leggi /avanzamento un'ultima volta.
     async function ultimeTappe() {
@@ -856,7 +856,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         chiudiElaborazione();
         const e = { chiave: chiaveAvanzamento(), timer: 0, finita: false, scena, ricevute: 0, scelta: false, candidati: false };
         elaborazione = e;
-        if (scena) scena.aggiungi({ testo: messaggio, passa: true });
+        if (scena) scena.aggiungi({ tipo: 'capita', testo: messaggio, passa: true });
         else {
             $('tondoElabora').replaceChildren();
             scriviElaborazione(messaggio);
@@ -880,6 +880,10 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         elaborazione = null;
     }
     function scriviAnello(etichetta, testo, provvisorio) {
+        // Solo la resa a schermo, anche mentre il riconoscimento è provvisorio.
+        const iniziale = t => t.replace(/\p{L}/u, lettera => lettera.toLocaleUpperCase('it'));
+        if (testo) testo = iniziale(testo);
+        else if (provvisorio) provvisorio = iniziale(provvisorio);
         $('anelloEtichetta').textContent = etichetta || '';
         const p = $('anelloTesto');
         p.textContent = testo || '';
@@ -1254,7 +1258,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         attesa = { testo, celle: [] };
         const scena = avviaRagionamento();
         const chiave = avviaElaborazione(MESSAGGI_PASSI.concetti, scena);
-        $('letturaEtichetta').textContent = 'STO INTERPRETANDO LA TUA OPINIONE';
+        $('letturaEtichetta').textContent = LETTURA;
         scriviLettura(testo, null);
         try {
             const res = await fetch('/analizza', {
@@ -1327,7 +1331,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
             // Se manca l'ultima lettura di avanzamento, il risultato contiene comunque l'articolo.
             for (const a of assegnazioni) {
                 const codice = codiceDi(a.articolo), titolo = a.titolo_articolo || articoli[codice]?.titolo;
-                scena.aggiungi({ tipo: 'scelta', testo: a.articolo, articolo: codice, titolo });
+                scena.aggiungi({ tipo: 'scelta', testo: a.articolo, articolo: a.nuovo_diritto ? null : codice, titolo });
             }
         }
         scena.completa();
@@ -2034,8 +2038,8 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         focus = perChiave[chiaveDi(dati)] || null;
         scriviAnello('', dati.testo);
         const scena = avviaRagionamento();
-        scena.aggiungi({ testo: MESSAGGI_PASSI.concetti });
-        if (dati.concetti?.length) scena.aggiungi({ testo: 'Concetti chiave: ' + dati.concetti.join(' · ') });
+        scena.aggiungi({ tipo: 'capita', testo: LETTURA });
+        if (dati.concetti?.length) scena.aggiungi({ tipo: 'concetti', testo: 'Concetti', concetti: dati.concetti });
         return rivelaContributo(scena, dati, mio, leggiTurno(), false, true);
     }
     window.Materia = { provaConcetti, panorama, get organismi() { return organismi; }, get gruppi() { return gruppi; }, apriGruppo: impostaGruppo, get fase() { return fase; }, renderer, apriDettaglio };

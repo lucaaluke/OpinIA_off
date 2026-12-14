@@ -50,16 +50,18 @@ export function creaScena(tessuto) {
             corpo.velo = aspetto.velo;
         },
         // chiama passo(ms, dt) a ogni fotogramma finché non restituisce vero; l'uscita anticipata risolve con false
-        scorri(passo) {
+        // Due tratti con la stessa origine restano a tempo anche durante il cambio di scena.
+        scorri(passo, origine) {
             if (annullata) return Promise.resolve(false);
             return new Promise((resolve, reject) => {
                 sblocchi.add(resolve);
                 const inizio = performance.now();
+                const zero = origine ?? inizio;
                 const frame = ora => {
                     try {
                         const dt = Math.min(.05, Math.max(0, (ora - prec) / 1000));
                         prec = ora;
-                        if (passo(Math.max(0, ora - inizio), dt)) { if (luce.passo === frame) luce.passo = null; sblocchi.delete(resolve); resolve(true); }
+                        if (passo(Math.max(0, ora - zero), dt)) { if (luce.passo === frame) luce.passo = null; sblocchi.delete(resolve); resolve(true); }
                         else if (!tessuto) richiesta = requestAnimationFrame(frame);
                     } catch (errore) { luce.passo = null; reject(errore); }
                 };
