@@ -2,6 +2,7 @@
 # Non legge né scrive l'archivio delle opinioni, il turno o i provvedimenti veri, e non usa Whisper né Ollama.
 # uso: PORTA=8767 python3 -I tests/baseline-tessuto/strumenti/server_prova.py <cartella del repository>
 # POCHE=1: un turno appena cominciato, con sei opinioni. TOCCATI=34,4,18: gli articoli dell'opinione di chi parla.
+# ATTESA_BOZZA=1.5: i secondi in più per scrivere la bozza dopo l'analisi. BOZZA=0: il modello non la scrive.
 import json, os, random, re, sys, time, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
@@ -68,6 +69,16 @@ TAPPE = [
                        "tipo": "candidati", "articoli": [{"codice": a, "titolo": ARTICOLI[a]["titolo"]} for a in VICINI]}),
 ] + [(1., "articolo", {"testo": f"Scelgo l'Art. {a} · {ARTICOLI[a]['titolo']}", "tipo": "scelta", "articolo": a, "titolo": ARTICOLI[a]["titolo"],
                        "nota": "Chiede che l'istruzione sia davvero gratuita per tutti, libri compresi." if a == "34" else ""}) for a in TOCCATI]
+# La bozza arriva dopo l'archiviazione, come in macchina.py: una sola, più generale, se gli articoli sono più di uno.
+ATTESA_BOZZA = float(os.environ.get('ATTESA_BOZZA', '1.5')) if os.environ.get('BOZZA', '1') != '0' else 0
+if ATTESA_BOZZA:
+    UNO = len(TOCCATI) == 1
+    TAPPE.append((1 + ATTESA_BOZZA / ATTESA_ANALISI, "articolo", {
+        "testo": "Nella scuola dell’obbligo i libri di testo sarebbero gratis per tutti." if UNO else
+                 "Nella scuola dell’obbligo libri, mensa e trasporto sarebbero gratuiti.",
+        "regola": "Lo Stato li comprerebbe con un fondo nazionale e le scuole li darebbero in comodato, da restituire a fine anno." if UNO else
+                  "Una legge coprirebbe questi costi con un fondo nazionale e le Regioni risponderebbero dei servizi, con controlli ogni anno.",
+        "nota": "", "tipo": "bozza", "codici": TOCCATI, "nuovo": False}))
 inizi = {}   # chiave di avanzamento → (rotta, quando è partita)
 
 
@@ -150,7 +161,7 @@ class Gestore(BaseHTTPRequestHandler):
             codice = p.rsplit('/', 1)[1]
             return self.manda(provvedimento(codice, sum(codice in v["articoli"] for v in VOCI)))
         if p == '/analizza':
-            time.sleep(ATTESA_ANALISI)
+            time.sleep(ATTESA_ANALISI + ATTESA_BOZZA)
             VOCI.append({"id": len(VOCI) + 1, "articoli": TOCCATI, "momento": DURATA - RESTA,
                          "temi": [{"tema": c, "articolo": TOCCATI[min(i, len(TOCCATI) - 1)]} for i, c in enumerate(ANALISI["concetti"])]})
             return self.manda({**ANALISI, "id": len(VOCI)})

@@ -5,14 +5,16 @@ export const PRESET = {
     nome: 'OpinIA',
     parametri: {
         tempi: {
-            bevuta: 900, respiro: 200,
+            bevuta: 900, respiro: 0,
             // Permanenza a ingresso concluso. Il ritardo separa l'etichetta dal risultato.
-            lettura: { capita: 1450, concetti: 3000, candidati: 2400, scelta: 3500, altro: 1600, parola: 140, massimo: 6200 },
-            ingresso: 1150, numero: 1450, ritardoTitolo: 700, congedo: 420,
+            // La bozza, effetto e regola, è il testo più lungo: ha un limite suo.
+            lettura: { capita: 1450, concetti: 3000, candidati: 2400, scelta: 3500, bozza: 2400, altro: 1600, parola: 140, massimo: 6200, limiteBozza: 9000 },
+            // scrittura: da una parola all'altra della bozza
+            ingresso: 1150, numero: 1450, ritardoTitolo: 700, scrittura: 50, congedo: 420,
             ritardoBordo: 0, colore: 1030, tensione: 1990, dissolvenzaArticolo: 1400, distanza: 3740,
             raccordo: .39, scatto: 500, divisione: .49, posa: 900
         },
-        crescita: { inizio: .17, ascolto: .52, capita: .62, concetti: .78, candidati: .96, scelta: 1.62, piena: 1.42, cresce: 2.7, riempie: 1.9 },
+        crescita: { inizio: .06, ascolto: .52, capita: .62, concetti: .78, candidati: .96, scelta: 1.62, piena: 1.42, cresce: 2.7, riempie: 1.9 },
         finale: { bordo: .85, attrazione: .23, convogliato: .14, esponente: 3.5, inizioZoom: 1.6, fineZoom: 2.5 },
         onda: { giro: 0, piega: 0, cresta: 33, spinta: .80, rilievo: .91, interno: .49 },
         luce: { sposta: 7.5, accende: 6, spegne: 3.2, alone: .21, voce: .07 },

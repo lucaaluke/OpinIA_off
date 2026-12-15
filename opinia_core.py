@@ -149,3 +149,73 @@ def pulisci_motivo(testo):
     if not 3 <= len(t.split()) <= MOTIVO_MAX_PAROLE or t.count(",") >= 3:
         return ""   # troppo corta, troppo lunga, o un elenco (il modello a volte ricopia gli argomenti dell'indice)
     return t[0].upper() + t[1:] + "."
+
+
+# La bozza è una proposta in due parti: l'effetto (che cosa cambierebbe, detto in modo semplice) e la regola (come ci
+# si arriverebbe: chi è obbligato, con quale strumento, entro quali limiti). Chiediamo 12 e 20 parole perché Qwen ne
+# scrive sempre qualcuna in più: oltre questi limiti nel tondo non si legge nel tempo della sosta.
+EFFETTO_PAROLE, REGOLA_PAROLE = (4, 20), (8, 36)
+BOZZA_RICOPIATA = 8      # parole di fila prese dall'opinione: la bozza deve proporre, non ripetere la frase
+# il riferimento all'articolo lo dà l'etichetta sopra la bozza: un numero scritto dal modello potrebbe essere sbagliato
+# e i decreti sono gergo: per chi legge basta "una legge"
+RIFERIMENTI = re.compile(r"\b(?:articol[oi]|comm[ai]|decret\w*|d\.?\s?lgs|dpr)\b|\blegge\s+(?:n\.?\s*)?\d|\d+/\d{2,4}", re.IGNORECASE)
+# l'effetto è un'ipotesi: almeno un verbo al condizionale (sarebbe, avresti, potrebbero), mai una promessa al futuro
+CONDIZIONALE = re.compile(r"\w+(?:rebbe|rebbero|resti|rei|remmo|reste)\b", re.IGNORECASE)
+# il modello non conosce la situazione di oggi: medie, statistiche e fonti sarebbero inventate
+# e le cifre di bilancio non le può stimare: un parametro per persona ("9 euro l'ora", "entro 30 giorni") sì, "500 milioni" no
+DATI_DEL_PRESENTE = re.compile(r"\b(?:oggi|attualmente|in media|secondo|istat|statistic\w*|studi|ricerche|milion[ei]|miliard[oi])\b",
+                               re.IGNORECASE)
+# una proposta, non una consolazione
+RASSICURAZIONI = re.compile(r"\b(?:finalmente|tranquill\w*|seren\w*|felic\w*|sollievo|preoccup\w*|grazie|ciao|complimenti)\b"
+                            r"|vivr\w* meglio", re.IGNORECASE)
+# la regola deve dire chi la fa rispettare o con quale strumento
+ISTITUZIONE = re.compile(r"\b(?:stato|repubblica|regioni|regione|comuni|comune|parlamento|governo|ministero|leggi?|norma|"
+                         r"obblig\w*|asl|aziend\w* sanitari\w*|servizio sanitario|scuol\w* pubblic\w*|pubblic\w*|fond[oi]|"
+                         r"autorità|ispettor\w*|controll\w*|sanzion\w*|multe?)\b", re.IGNORECASE)
+# Le cifre dell'opinione descrivono il problema ("settecento euro per una stanza"): se tornano nell'effetto il modello le
+# ha quasi sempre trasformate nell'obiettivo. "sei" e "una" mancano perché sono anche verbo e articolo.
+NUMERI_IN_LETTERE = {p: n for n, p in enumerate("_ _ due tre quattro cinque _ sette otto nove dieci undici dodici".split()) if p != "_"}
+NUMERI_IN_LETTERE.update({"quindici": 15, "venti": 20, "trenta": 30, "quaranta": 40, "cinquanta": 50, "sessanta": 60,
+                          "settanta": 70, "ottanta": 80, "novanta": 90, "cento": 100, "mille": 1000})
+NUMERI_IN_LETTERE.update({p + "cento": 100 * n for p, n in (("due", 2), ("tre", 3), ("quattro", 4), ("cinque", 5), ("sei", 6),
+                                                           ("sette", 7), ("otto", 8), ("nove", 9))})
+
+
+def cifre(testo):
+    """Le quantità nominate in un testo, scritte in cifre o in lettere: {700, 10}."""
+    parole = re.findall(r"\w+", (testo or "").lower())
+    return {int(p) for p in parole if p.isdigit()} | {NUMERI_IN_LETTERE[p] for p in parole if p in NUMERI_IN_LETTERE}
+
+
+# "un stipendio" è l'errore che Qwen fa più spesso: davanti a s impura, z, gn, ps, pn e x l'articolo è "uno"
+UN_IMPURO = re.compile(r"\b([Uu])n (?=s[bcdfgklmnpqrtvz]|z|gn|ps|pn|x)", re.IGNORECASE)
+
+
+def _frase(testo, parole):
+    """Testo del modello ripulito: spazi, virgolette, apostrofo tipografico come nel resto dell'interfaccia, maiuscola
+    iniziale, punto finale. "" se la lunghezza non va."""
+    if not isinstance(testo, str):
+        return ""
+    t = re.sub(r"\s+", " ", testo).strip().strip('"“”«»\'').strip().replace("!", ".")
+    t = UN_IMPURO.sub(lambda m: m[1] + "no ", t).replace("'", "’").rstrip(" .;:,")
+    if not t or "?" in t or not parole[0] <= len(t.split()) <= parole[1]:
+        return ""
+    return t[0].upper() + t[1:] + "."
+
+
+def pulisci_bozza(effetto, regola, opinione=""):
+    """La proposta da mostrare a chi ha parlato: {"effetto": ..., "regola": ...}, oppure None se non va mostrata.
+    Le cifre sono ammesse come parametri della regola (un tempo massimo, una soglia). Sono scartati i dati sulla
+    situazione di oggi, i riferimenti a leggi e articoli, le rassicurazioni, una regola senza un soggetto o uno strumento
+    pubblico e le frasi copiate dall'opinione."""
+    effetto, regola = _frase(effetto, EFFETTO_PAROLE), _frase(regola, REGOLA_PAROLE)
+    if not effetto or not regola:
+        return None
+    insieme = effetto + " " + regola
+    if RIFERIMENTI.search(insieme) or DATI_DEL_PRESENTE.search(insieme) or RASSICURAZIONI.search(insieme):
+        return None
+    if not CONDIZIONALE.search(effetto) or not ISTITUZIONE.search(regola) or cifre(effetto) & cifre(opinione):
+        return None
+    if len(parole_ricopiate(insieme, opinione or "")) >= BOZZA_RICOPIATA:
+        return None
+    return {"effetto": effetto, "regola": regola}

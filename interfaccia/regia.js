@@ -34,7 +34,7 @@ export function creaMolla(valore) {
 // La scena: il corpo sul tessuto e l'orologio che lo muove, lo stesso con cui si disegna.
 export function creaScena(tessuto) {
     const chiara = leggiColori().uLavanda;      // da luce un corpo vira verso il lavanda, qualunque fosse il suo colore
-    const corpo = { gocce: [], tinte: [], forma: ASPETTO.materia.forma, velo: 0 };
+    const corpo = { gocce: [], tinte: [], forma: ASPETTO.materia.forma, velo: 0, copertura: 1 };
     const luce = { apertura: 0, stoffa: 0, moto: 1, corpo, fuori: [1, 0], passo: null };
     const sblocchi = new Set();      // le attese in corso: l'uscita anticipata le risolve tutte
     let annullata = false, richiesta = 0, prec = performance.now();

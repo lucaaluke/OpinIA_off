@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESET, MOVIMENTO } from '../interfaccia/movimento.js';
 import { GRUPPI, trasferisci, valida } from '../interfaccia/animazioni/parametri.js';
-import { creaCoda, creaImplosione, opacitaArticolo, profiloOnda } from '../interfaccia/ragionamento.js';
+import { creaCoda, creaImplosione, etichettaBozza, inizioTensione, opacitaArticolo, profiloOnda } from '../interfaccia/ragionamento.js';
 
 test('anche con i risultati già pronti ogni tappa si legge dopo la fine del suo ingresso', () => {
     const { lettura } = MOVIMENTO.tempi;
@@ -37,21 +37,21 @@ test('anche con i risultati già pronti ogni tappa si legge dopo la fine del suo
     }
 });
 
-test('la ricerca già annunciata non si ripete e gli articoli si leggono uno per volta', () => {
+test('la ricerca già annunciata non si ripete e gli articoli scelti si leggono insieme', () => {
     for (const inAttesa of [true, false]) {
         const viste = [];
         const coda = creaCoda({
             durataIngresso: () => 0,
             attesa: testo => viste.push(testo),
             candidati: () => viste.push('candidati'),
-            scelta: ({ codice }) => viste.push(codice)
+            scelta: elenco => viste.push(elenco.map(s => s.codice).join('+'))
         }, () => {});
         coda.aggiungi({ testo: 'Cerco il tuo articolo', passa: true });
         if (inAttesa) coda.passo(0, false);
         coda.aggiungi({ tipo: 'candidati', testo: 'Articoli', articoli: [{ codice: '34' }, { codice: '5' }] });
         for (const articolo of ['34', '5']) coda.aggiungi({ tipo: 'scelta', testo: 'Art. ' + articolo, articolo });
         for (let t = 10000; t <= 50000; t += 10000) coda.passo(t, true);
-        assert.deepEqual(viste, ['Cerco il tuo articolo', 'candidati', '34', '5']);
+        assert.deepEqual(viste, ['Cerco il tuo articolo', 'candidati', '34+5']);
     }
 });
 
@@ -64,7 +64,7 @@ test('anche una scelta diretta e un nuovo diritto hanno un annuncio prima del ri
         const coda = creaCoda({
             durataIngresso: () => 0,
             attesa: testo => viste.push(testo),
-            scelta: dati => viste.push(dati.titolo)
+            scelta: ([dati]) => viste.push(dati.titolo)
         }, () => {});
         coda.aggiungi({ tipo: 'scelta', testo: titolo, articolo, titolo });
         coda.passo(0, true);
@@ -73,13 +73,48 @@ test('anche una scelta diretta e un nuovo diritto hanno un annuncio prima del ri
     }
 });
 
+test('il banco può partire dall’articolo senza annunciare la ricerca', () => {
+    const viste = [];
+    const coda = creaCoda({
+        durataIngresso: () => 0,
+        attesa: testo => viste.push(testo),
+        scelta: ([dati]) => viste.push(dati.titolo)
+    }, () => {});
+    coda.aggiungi({ tipo: 'scelta', testo: 'Art. 34', articolo: '34', titolo: 'La scuola' }, true);
+    coda.passo(0, true);
+    assert.deepEqual(viste, ['La scuola']);
+});
+
+test('un articolo e un nuovo diritto scelti insieme compaiono nella stessa schermata, senza annunci in mezzo', () => {
+    const { lettura } = MOVIMENTO.tempi;
+    const viste = [];
+    const coda = creaCoda({
+        durataIngresso: () => 0,
+        attesa: testo => viste.push(testo),
+        candidati: () => viste.push('candidati'),
+        scelta: elenco => viste.push(elenco.map(s => s.codice ?? 'nuovo').join('+'))
+    }, () => {});
+    coda.aggiungi({ tipo: 'candidati', testo: 'Articoli', articoli: [{ codice: '34' }] });
+    coda.aggiungi({ tipo: 'scelta', testo: 'Art. 34', articolo: '34', titolo: 'Diritto allo studio', nota: 'Parli di scuola.' });
+    coda.aggiungi({ tipo: 'scelta', testo: 'Nuovo', articolo: null, titolo: 'Diritto al verde' });
+    for (let t = 0; t <= 40000; t += 10000) coda.passo(t, true);
+    assert.deepEqual(viste, ['Cerco il tuo articolo', 'candidati', '34+nuovo']);
+    // La sosta conta le parole di entrambi.
+    const sola = creaCoda({ durataIngresso: () => 0, attesa() {}, scelta() {} }, () => {});
+    sola.aggiungi({ tipo: 'scelta', testo: 'a', articolo: '34', titolo: 'Uno due' }, true);
+    sola.aggiungi({ tipo: 'scelta', testo: 'b', articolo: '9', titolo: 'Tre quattro' }, true);
+    sola.passo(0, true);
+    assert.equal(sola.passo(lettura.scelta + 4 * lettura.parola - 1, true), false);
+    assert.equal(sola.passo(lettura.scelta + 4 * lettura.parola, true), true);
+});
+
 test('il titolo e la motivazione dell’articolo si leggono insieme e contano entrambi nella sosta', () => {
     const { lettura } = MOVIMENTO.tempi;
     const dati = { codice: '34', titolo: 'Diritto allo studio', nota: 'Parli di scuola.' };
     const coda = creaCoda({
         durataIngresso: () => 0,
         attesa: () => {},
-        scelta: risultato => assert.deepEqual(risultato, dati)
+        scelta: risultato => assert.deepEqual(risultato, [dati])
     }, () => {});
     coda.aggiungi({ tipo: 'scelta', testo: 'Art. 34', articolo: dati.codice, titolo: dati.titolo, nota: dati.nota });
     coda.passo(0, true);
@@ -88,6 +123,46 @@ test('il titolo e la motivazione dell’articolo si leggono insieme e contano en
     const fine = inizio + lettura.scelta + 6 * lettura.parola;
     assert.equal(coda.passo(fine - 1, true), false);
     assert.equal(coda.passo(fine, true), true);
+});
+
+test('dopo gli articoli la bozza arriva con la sua domanda, e effetto e regola si leggono per intero', () => {
+    const { lettura } = MOVIMENTO.tempi;
+    const viste = [], passi = [];
+    const coda = creaCoda({
+        durataIngresso: () => 0,
+        attesa: testo => viste.push(testo),
+        scelta: elenco => viste.push(elenco.map(s => s.codice).join('+')),
+        bozza: ({ effetto, regola }) => viste.push(effetto + ' | ' + regola)
+    }, tipo => passi.push(tipo));
+    const testo = 'Ogni scuola del tuo quartiere avrebbe un cortile verde.';
+    const regola = 'Una legge darebbe ai Comuni un fondo per trasformare i cortili asfaltati delle scuole in giardini entro tre anni.';
+    for (const articolo of ['34', '9']) coda.aggiungi({ tipo: 'scelta', testo: 'Art. ' + articolo, articolo }, true);
+    coda.passo(0, false);
+    // Il modello scrive mentre si legge l'articolo: se la bozza arriva dopo, la lettura la aspetta.
+    assert.equal(coda.passo(20000, false), false);
+    coda.aggiungi({ tipo: 'bozza', testo, regola, codici: ['34', '9'] });
+    const t = 20010, domanda = Math.max(lettura.altro, MOVIMENTO.tempi.ritardoTitolo);
+    coda.passo(t, false);
+    assert.deepEqual(viste, ['34+9', 'Se la tua voce entrasse negli articoli 34 e 9']);
+    coda.passo(t + domanda - 1, true);
+    assert.equal(viste.length, 2);
+    coda.passo(t + domanda, true);
+    assert.equal(viste.at(-1), testo + ' | ' + regola);
+    assert.deepEqual(passi, ['scelta', 'bozza', 'bozza']);
+    // la regola conta nella sosta, che ha un limite suo, più largo di quello degli altri passi
+    const parole = (testo + ' ' + regola).split(' ').length;
+    const sosta = Math.min(lettura.limiteBozza, lettura.bozza + parole * lettura.parola);
+    assert.ok(sosta > lettura.massimo);
+    assert.equal(coda.passo(t + domanda + sosta - 1, true), false);
+    assert.equal(coda.passo(t + domanda + sosta, true), true);
+});
+
+test('la domanda della bozza nomina gli articoli appena letti, o un nuovo diritto', () => {
+    assert.equal(etichettaBozza({ codici: ['34'] }), 'Se la tua voce entrasse nell’articolo 34');
+    assert.equal(etichettaBozza({ codici: ['3', '34', '9'] }), 'Se la tua voce entrasse negli articoli 3, 34 e 9');
+    assert.equal(etichettaBozza({ codici: [], nuovo: true }), 'Se la tua voce diventasse un nuovo diritto');
+    assert.equal(etichettaBozza({ codici: ['34'], nuovo: true }), 'Se la tua voce entrasse nella Costituzione');
+    assert.equal(etichettaBozza(), 'Se la tua voce entrasse nella Costituzione');
 });
 
 test('ogni parametro del preset ha un controllo e fa il giro JSON senza perdite', () => {
@@ -121,12 +196,31 @@ test('il banco importa la durata dei vecchi preset come dissolvenza', () => {
     assert.ok(valida(prima));
 });
 
-test('il bordo si colora subito con l’articolo ancora leggibile', () => {
-    const { tempi } = MOVIMENTO;
+test('i preset salvati prima della bozza restano validi con i tempi dell’app', () => {
+    const prima = structuredClone(PRESET);
+    delete prima.parametri.tempi.scrittura;
+    delete prima.parametri.tempi.lettura.bozza;
+    delete prima.parametri.tempi.lettura.limiteBozza;
+    assert.equal(valida(prima), '');
+    const copia = structuredClone(PRESET.parametri);
+    copia.tempi.scrittura = copia.tempi.lettura.bozza = copia.tempi.lettura.limiteBozza = 1;
+    trasferisci(prima.parametri, copia);
+    assert.deepEqual(copia, PRESET.parametri);
+});
+
+test('l’aura nasce con l’articolo e resta ferma attorno al testo fino alla chiusura', () => {
+    const { tempi, finale } = MOVIMENTO;
     assert.equal(profiloOnda(0).carica, 0);
     assert.ok(profiloOnda(100).carica > 0);
-    assert.equal(profiloOnda(tempi.colore).carica, 1);
-    assert.equal(opacitaArticolo(-tempi.colore), 1);
+    // Durante la lettura, anche lunga, non si muove e non comincia a chiudersi.
+    for (const aura of [tempi.colore, tempi.colore + tempi.lettura.massimo, 60000]) {
+        assert.deepEqual(profiloOnda(aura), { carica: 1, fronte: finale.bordo, corsa: 0 });
+    }
+    // Il bordo si posa senza arresti bruschi.
+    const passo = ms => profiloOnda(ms - 10).fronte - profiloOnda(ms).fronte;
+    assert.ok(passo(tempi.colore) < passo(tempi.colore / 2) / 10);
+    // All'inizio della chiusura il testo è ancora intero.
+    assert.equal(opacitaArticolo(-inizioTensione()), 1);
     assert.equal(opacitaArticolo(0), 1);
 });
 
@@ -169,7 +263,6 @@ test('scarta dati incompleti e tempi incompatibili prima di applicarli', () => {
     for (const modifica of [
         p => p.onda.giro = NaN, p => p.voce.pieghe = '1', p => p.tempi.lettura = {},
         p => p.tempi.distanza = 0, p => p.tempi.raccordo = .75,
-        p => Object.assign(p.tempi, { congedo: 2000, ritardoBordo: 120, colore: 1500 }),
         p => p.crescita.piena = p.crescita.scelta, p => p.tocco.orlo = p.tocco.durata,
         p => { p.tempi.distanza = 2000; p.tempi.scatto = 800; }
     ]) {
@@ -179,32 +272,27 @@ test('scarta dati incompleti e tempi incompatibili prima di applicarli', () => {
     }
 });
 
-test('il bordo entra in tensione senza fermarsi o cambiare velocità di colpo', t => {
+test('la chiusura parte da ferma dall’aura già formata e accelera senza scatti', t => {
     t.after(() => trasferisci(PRESET.parametri, MOVIMENTO));
     const { tempi, finale } = MOVIMENTO;
-    Object.assign(tempi, { congedo: 420, ritardoBordo: 500, colore: 1030, tensione: 1990, distanza: 3740, raccordo: .39, scatto: 500 });
     Object.assign(finale, { bordo: .85, attrazione: .23, convogliato: .14 });
-    const implosione = creaImplosione(.6);
-    const onda = ms => profiloOnda(ms, implosione);
-    const inizio = tempi.ritardoBordo + tempi.colore;
-    const fine = inizio + tempi.tensione;
-    assert.deepEqual(onda(tempi.congedo), profiloOnda(tempi.congedo));
-    assert.equal(onda(tempi.ritardoBordo).carica, 0);
-    assert.equal(onda(inizio).carica, 1);
-    assert.ok(onda(inizio - 100).corsa > 0);
-    assert.ok(Math.abs(onda(fine).corsa - finale.attrazione) < 1e-10);
-    for (const ms of [inizio, fine]) {
-        const prima = onda(ms - 10), ora = onda(ms), dopo = onda(ms + 10);
-        for (const k of ['fronte', 'corsa']) {
-            const ingresso = ora[k] - prima[k], uscita = dopo[k] - ora[k];
-            assert.ok(Math.abs(uscita / ingresso - 1) < .05, k + ' a ' + ms + ' ms');
+    for (const tensione of [1990, 300]) {
+        Object.assign(tempi, { congedo: 420, colore: 1030, tensione, distanza: 3740, raccordo: .39, scatto: 500 });
+        const implosione = creaImplosione(.6);
+        const onda = ms => profiloOnda(10000, ms, implosione);
+        const fine = inizioTensione() + tensione;
+        // Finché la posizione sul grafico non è nota l'aura resta dov'è.
+        assert.deepEqual(onda(tempi.congedo), profiloOnda(10000));
+        assert.ok(Math.abs(onda(fine).corsa - finale.attrazione) < 1e-10);
+        let precedente = onda(tempi.congedo), velocita = 0;
+        for (let ms = tempi.congedo + 1; ms <= fine; ms++) {
+            const attuale = onda(ms), passo = attuale.corsa - precedente.corsa;
+            assert.equal(attuale.carica, 1);
+            assert.ok(attuale.fronte <= precedente.fronte && passo >= 0);
+            assert.ok(Math.abs(passo - velocita) < finale.attrazione / tensione / 50);
+            precedente = attuale;
+            velocita = passo;
         }
-    }
-    let precedente = onda(tempi.ritardoBordo);
-    for (let ms = tempi.ritardoBordo + 1; ms <= fine; ms++) {
-        const attuale = onda(ms);
-        assert.ok(attuale.fronte < precedente.fronte && attuale.corsa >= precedente.corsa);
-        precedente = attuale;
     }
 });
 

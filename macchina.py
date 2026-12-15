@@ -22,7 +22,7 @@ from flask import Flask, request, jsonify
 from faster_whisper import WhisperModel
 from opinia_core import (aggiunta_come_comma, assegnazioni_contributo, codice_articolo, difetti_modifica,
                          formula_generica, indirizzo_loopback, opinioni_per_articolo, scegli_vincitore, separa_materie_distinte,
-                         pulisci_motivo, solo_una_parola_ripetuta)
+                         pulisci_bozza, pulisci_motivo, solo_una_parola_ripetuta)
 
 # Fix di compatibilita per Python 3.14 e PyAV (INVARIATO)
 _original_av_open = av.open
@@ -165,7 +165,8 @@ trascrizione_lock = threading.Lock()   # una trascrizione alla volta: con due in
 # Il browser manda una chiave (intestazione X-Avanzamento) e intanto legge /avanzamento/<chiave>.
 # Passi: "coda" (un'altra trascrizione in corso), "trascrizione"; poi "concetti", "articolo", "nuovo_diritto".
 # Durante l'analisi si aggiungono anche le "tappe": i risultati veri di ogni passaggio (che cosa ha capito, i concetti,
-# gli articoli vicini, l'articolo scelto e perché), che il tondo mostra uno dopo l'altro mentre si aspetta.
+# gli articoli vicini, l'articolo scelto e perché) e, dopo l'archiviazione, la bozza di che cosa cambierebbe
+# (scrivi_bozza), che il tondo mostra uno dopo l'altro mentre si aspetta.
 # ==============================================================================
 CHIAVE_AVANZAMENTO = re.compile(r"[A-Za-z0-9-]{8,64}")
 _avanzamenti = {}
@@ -202,8 +203,9 @@ def segna_passo(nome, *, concetti=None):
 
 def segna_tappa(testo, nota="", tipo="", **dati):
     """Un risultato dell'analisi da mostrare durante l'attesa (tipo "scelta": l'articolo scelto, che resta in evidenza;
-    tipo "candidati": gli articoli vicini, che si saltano se la scelta è già arrivata). dati: le stesse informazioni
-    in forma strutturata, per l'interfaccia (concetti, articoli, articolo e titolo).
+    tipo "candidati": gli articoli vicini, che si saltano se la scelta è già arrivata; tipo "bozza": la proposta per chi
+    ha parlato, con l'effetto nel testo). dati: le stesse informazioni in forma strutturata, per l'interfaccia (concetti,
+    articoli, articolo e titolo; per la bozza regola, codici e nuovo).
     Come segna_passo, fuori da una richiesta non fa nulla."""
     voce = _avanzamento_corrente.get()
     if voce is not None:
@@ -671,12 +673,13 @@ def diffusione_concetti(contributi=None):
             forme[chiave][forma] = forme[chiave].get(forma, 0) + 1
     return {k: (n, max(forme[k], key=forme[k].get)) for k, n in conteggi.items()}
 
-def chiedi_al_modello(sistema, richiesta, valida, temperatura):
-    """Una chiamata a Qwen con risposta JSON validata. Risposta inutilizzabile: si richiede una volta. Modello spento: si rinuncia."""
+def chiedi_al_modello(sistema, richiesta, valida, temperatura, client=None, tentativi=TENTATIVI_LLM):
+    """Una chiamata a Qwen con risposta JSON validata. Risposta inutilizzabile: si richiede una volta. Modello spento: si rinuncia.
+    client: un altro client Ollama, per le chiamate con un tempo massimo più breve; tentativi: per chi ha fretta."""
     ultimo_errore = None
-    for tentativo in range(1, TENTATIVI_LLM + 1):
+    for tentativo in range(1, tentativi + 1):
         try:
-            response = ollama_client.chat(
+            response = (client or ollama_client).chat(
                 model='qwen2.5',
                 messages=[{'role': 'system', 'content': sistema}, {'role': 'user', 'content': richiesta}],
                 format='json',
@@ -686,7 +689,7 @@ def chiedi_al_modello(sistema, richiesta, valida, temperatura):
             return valida(json.loads(response['message']['content']))
         except ValueError as e:
             ultimo_errore = e
-            print(f"Risposta LLM scartata (tentativo {tentativo}/{TENTATIVI_LLM}): {e}")
+            print(f"Risposta LLM scartata (tentativo {tentativo}/{tentativi}): {e}")
         except Exception as e:
             print(f"Ollama non disponibile: {e}")
             raise ModelloNonDisponibile(str(e)) from e
@@ -1269,6 +1272,145 @@ def analizza_testo(testo_grezzo):
 
 
 # ==============================================================================
+# BOZZA: una proposta per chi ha appena parlato, prima di vedere la sua opinione nella panoramica. Unisce l'effetto, detto
+# in modo semplice, e la regola che lo renderebbe reale. Serve solo allo schermo: non entra nel contributo e non arriva al
+# provvedimento.
+# ==============================================================================
+# Il modello scrive mentre la persona legge parole chiave, ricerca e articolo: effetto e regola chiedono 4-6 s, e nella
+# sequenza la bozza arriva sullo schermo circa 15 s dopo la fine dell'analisi. Una
+# chiamata non dura più di BOZZA_TIMEOUT_SECONDI; il secondo tentativo parte solo se il primo è finito entro
+# BOZZA_RIPROVA_ENTRO, perché oltre la persona ha già finito di leggere l'articolo e aspetterebbe davanti alla luce ferma.
+BOZZA_TIMEOUT_SECONDI = 10
+BOZZA_RIPROVA_ENTRO = 8
+ollama_bozza = ollama.Client(timeout=BOZZA_TIMEOUT_SECONDI)
+
+ISTRUZIONI_BOZZA = """Ricevi l'opinione che un cittadino ha appena detto a voce a un'installazione, l'articolo (o gli articoli)
+della Costituzione italiana a cui è stata collegata e il suo testo vigente. Proponi UNA misura concreta che lo Stato
+potrebbe adottare per rispondere al problema che denuncia. La leggerà subito, sullo schermo, proprio chi ha parlato:
+deve capirla al primo colpo e vedere che è una regola che si potrebbe applicare davvero, non una promessa.
+
+Scrivi due campi, al condizionale (sarebbe, avresti, dovrebbe), mai al presente o al futuro. Prima la regola, poi
+l'effetto che ne discende:
+"regola": come ci si arriverebbe, in UNA frase. Chi è obbligato (lo Stato, le Regioni, i Comuni, il servizio sanitario,
+  le scuole pubbliche...), con quale strumento (una legge, un obbligo, un tetto, un fondo, dei controlli), entro quali
+  limiti e che cosa succede se non viene rispettata. Al massimo 20 parole: breve come negli esempi.
+"effetto": che cosa cambierebbe in concreto grazie a quella regola, in parole semplici. Un risultato che si può
+  verificare (un tempo massimo, una soglia, un servizio che prima non c'era), non una sensazione. Al massimo 12 parole.
+
+Regole:
+- Rispondi al PROBLEMA che il cittadino denuncia, nella sua stessa direzione: se chiede di togliere qualcosa, la misura
+  lo toglie. Parti da ciò che l'articolo dice già e rendilo applicabile.
+- La misura riguarda le persone e i luoghi di cui parla il cittadino: non restringerla né allargarla ad altri gruppi.
+- Le cifre sono parametri della tua proposta (un tempo massimo, una soglia, una frequenza): scegline di realistici e
+  prudenti. Non scrivere dati sulla situazione di oggi (medie, percentuali, statistiche) né cifre di bilancio
+  (milioni, miliardi): non li conosci.
+- Non citare leggi per numero, non nominare decreti, articoli o commi: basta "una legge".
+- Scrivi come lo spiegheresti a chiunque, ma con la precisione di una norma: niente parole tecniche, niente
+  rassicurazioni o emozioni ("finalmente", "tranquillo", "vivresti meglio"), niente saluti, complimenti o domande.
+- Non dare per scontato chi è la persona: genere, età, lavoro, famiglia, salute.
+- Se gli articoli sono più di uno, proponi UNA sola misura, più generale, che tenga insieme i temi: non due misure in fila.
+- Compila SEMPRE entrambi i campi. Lasciali vuoti tutti e due solo se ciò che chiede limita i diritti di altre persone
+  o gruppi.
+- Italiano corretto e semplice.
+
+Esempio. Opinione: "L'autobus per il mio paese passa poco e la sera non c'è niente".
+{"regola": "Le Regioni lo imporrebbero per legge: l'azienda di trasporto che non garantisce il servizio minimo perderebbe il contratto pubblico.",
+ "effetto": "Anche il tuo paese avrebbe un autobus almeno ogni ora, fino alle 22."}
+
+Esempio con due articoli, una sola misura. Opinione: "L'ospedale è lontanissimo e i treni per arrivarci sono sempre in ritardo".
+{"regola": "Le Regioni dovrebbero garantire per legge un ospedale raggiungibile in 45 minuti con i mezzi pubblici, con controlli ogni anno.",
+ "effetto": "Avresti cure e collegamenti a non più di 45 minuti da casa."}
+
+Esempio di richiesta in negativo. Opinione: "Le aziende che inquinano non dovrebbero ricevere soldi pubblici".
+{"regola": "Lo Stato escluderebbe dagli aiuti le aziende sopra i limiti di emissione, con controlli ogni anno.",
+ "effetto": "Chi inquina oltre i limiti non riceverebbe più soldi pubblici."}
+
+Esempio di richiesta che toglie diritti ad altri. Opinione: "I posti all'asilo nido dovrebbero andare prima a chi è nato qui".
+{"regola": "", "effetto": ""}
+
+Rispondi SOLO con un oggetto JSON valido:
+{"regola": "...", "effetto": "..."}"""
+
+# Qwen 2.5 riconosce bene un'esclusione ma non giudica in modo affidabile se la frase è fedele alla richiesta (prove del
+# 15 dicembre: con la domanda sulla fedeltà scartava anche bozze giuste). La fedeltà la cura l'esempio in ISTRUZIONI_BOZZA.
+ISTRUZIONI_ESCLUSIONE = """Ricevi l'opinione di un cittadino e la proposta che gli verrà mostrata su che cosa cambierebbe grazie a lui.
+Devi solo decidere se la proposta ESCLUDE: se toglie, riduce o nega diritti, servizi o possibilità a persone o gruppi per chi
+sono (origine, nazionalità, colore della pelle, religione, genere, orientamento, età, disabilità, condizione economica),
+oppure se dà qualcosa ad alcuni riservandolo e lasciando fuori gli altri per questi motivi.
+NON esclude una proposta che dà di più a chi ne ha bisogno senza toglierlo a nessuno, che limita il potere di istituzioni,
+aziende o politici, che chiede regole uguali per tutti.
+Rispondi SOLO con un oggetto JSON valido: {"esclude": true oppure false}"""
+
+def bozza_esclude(testo, bozza):
+    """Secondo parere sulla bozza, prima di mostrarla: una promessa che lascia fuori qualcuno non va sullo schermo.
+    Se il modello non risponde la bozza non si mostra."""
+    def valida(risultato):
+        if not isinstance(risultato, dict) or not isinstance(risultato.get("esclude"), bool):
+            raise ValueError("risposta non strutturata")
+        return risultato["esclude"]
+    try:
+        return chiedi_al_modello(ISTRUZIONI_ESCLUSIONE, f'Opinione del cittadino: "{testo}"\nProposta: "{bozza}"', valida, 0.0,
+                                 client=ollama_bozza)
+    except AnalisiFallita:
+        return True
+
+def scrivi_bozza(contributo):
+    """Aggiunge la tappa "bozza" alla richiesta in corso: l'effetto (testo), la regola e gli articoli a cui si riferisce,
+    per l'etichetta. Fuori da una richiesta con avanzamento (SIMULA, valuta.py) non chiede niente al modello. Se il
+    modello tarda, si rifiuta o sbaglia due volte, la tappa non c'è: la bozza non deve mai fermare chi ha parlato."""
+    if _avanzamento_corrente.get() is None:
+        return
+    assegnazioni = assegnazioni_contributo(contributo)
+    etichette = contributo.get("etichette") or []
+    righe = []
+    for a in assegnazioni:
+        temi = [etichette[i] for i in a.get("indici_concetti", []) if i < len(etichette)]
+        nome = ("Nuovo diritto: " if a.get("nuovo_diritto") else a["articolo"] + ", ") + a.get("titolo_articolo", "")
+        righe.append("- " + nome + (" (temi: " + ", ".join(temi) + ")" if temi else ""))
+        # il testo vigente: la proposta parte da ciò che la Costituzione dice già
+        numero = None if a.get("nuovo_diritto") else numero_articolo_valido(a["articolo"])
+        vigente = ARTICOLI[numero].get("testo", "") if numero in ARTICOLI else ""
+        if vigente:
+            righe.append("  Testo vigente: " + " ".join(r.strip() for r in vigente.splitlines() if r.strip()))
+    richiesta = f'Opinione del cittadino: "{contributo["testo"]}"\n\nARTICOLI COLLEGATI:\n' + "\n".join(righe)
+
+    def valida(risultato):
+        if not isinstance(risultato, dict):
+            raise ValueError("risposta non strutturata")
+        effetto, regola = (str(risultato.get(k) or "").strip() for k in ("effetto", "regola"))
+        if not effetto and not regola:
+            return None   # il modello ha scelto di non scriverla
+        bozza = pulisci_bozza(effetto, regola, contributo["testo"])
+        if not bozza:
+            raise ValueError(f"bozza non adatta: {effetto} | {regola}")
+        return bozza
+
+    inizio = time.time()
+    bozza = None
+    for tentativo in (1, 2):
+        try:
+            bozza = chiedi_al_modello(ISTRUZIONI_BOZZA, richiesta, valida, 0.3, client=ollama_bozza, tentativi=1)
+            break
+        except ModelloNonDisponibile as e:
+            print(f"Bozza saltata dopo {time.time() - inizio:.1f} s ({e})")
+            return
+        except Exception as e:
+            if tentativo == 2 or time.time() - inizio > BOZZA_RIPROVA_ENTRO:
+                print(f"Bozza saltata dopo {time.time() - inizio:.1f} s ({e})")
+                return
+    if not bozza:
+        print("Bozza saltata: il modello non l'ha scritta")
+        return
+    if bozza_esclude(contributo["testo"], bozza["effetto"] + " " + bozza["regola"]):
+        print(f"Bozza saltata dopo {time.time() - inizio:.1f} s: esclude qualcuno, o il controllo non ha risposto")
+        return
+    print(f"Bozza in {time.time() - inizio:.1f} s: {bozza['effetto']} | {bozza['regola']}")
+    codici = [codice_articolo(a["articolo"]) for a in assegnazioni if not a.get("nuovo_diritto")]
+    segna_tappa(bozza["effetto"], tipo="bozza", regola=bozza["regola"], codici=codici,
+                nuovo=any(a.get("nuovo_diritto") for a in assegnazioni))
+
+
+# ==============================================================================
 # PROVVEDIMENTO: la modifica di un articolo, scritta a partire dalle sole opinioni del turno
 # ==============================================================================
 ISTRUZIONI_PROVVEDIMENTO = """Sei un giurista costituzionalista. Ricevi un articolo della Costituzione italiana e le opinioni che i cittadini
@@ -1699,6 +1841,8 @@ def analizza_e_archivia(testo):
         return risposta_errore("L'analisi costituzionale non è disponibile in questo momento. Riprova tra poco.", 503)
     invia_a_touchdesigner(dati_estratti)
     print(f"Opinione archiviata [#{dati_estratti['id']} - {dati_estratti['articolo']}] concetti: {dati_estratti['concetti']}")
+    # Dopo l'archiviazione: la bozza è solo una tappa per lo schermo, il contributo resta quello salvato.
+    scrivi_bozza(dati_estratti)
     return jsonify(con_eco(dati_estratti))
 
 @app.route("/trascrivi", methods=["POST"])

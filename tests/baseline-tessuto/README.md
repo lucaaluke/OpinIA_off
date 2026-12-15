@@ -2,7 +2,7 @@
 
 Riferimento per il refactoring di `interfaccia/tessuto.js`: come appare e come si comporta la seta **prima** di qualsiasi modifica. È stata catturata l'11 dicembre 2026 dal commit `303c8a5` ("nuovo gradiente materico"), con `tessuto.js` invariato.
 
-> **Da rigenerare.** Dal 12 dicembre 2026 l'app usa il materiale `raso`, la luce segue le righe del testo, i pulsanti sono gocce e la panoramica è disegnata anche dal tessuto (i programmi sono due). Le immagini qui sotto mostrano la versione precedente: `confronta.mjs` segnala differenze in tutti i casi finché non si rifanno le catture. Anche i passi 8-10 del flusso visivo hanno nomi nuovi (`08-lettura`, `09-associata`, `10-distanza`, `10-posa`).
+> **Da rigenerare.** Dal 12 dicembre 2026 l'app usa il materiale `raso`, la luce segue le righe del testo, i pulsanti sono gocce e la panoramica è disegnata anche dal tessuto (i programmi sono due). Le immagini qui sotto mostrano la versione precedente: `confronta.mjs` segnala differenze in tutti i casi finché non si rifanno le catture. Anche i passi 8-10 del flusso visivo hanno nomi nuovi (`08-lettura`, `09-associata`, `09-bozza`, `10-distanza`, `10-posa`).
 
 Contiene due tipi di confronto, da non mescolare:
 

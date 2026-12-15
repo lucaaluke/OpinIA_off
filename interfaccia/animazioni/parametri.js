@@ -2,12 +2,22 @@ import { PRESET } from '../movimento.js';
 
 // Percorso nel preset, etichetta, minimo, massimo, passo.
 export const GRUPPI = {
+    'Articolo e aura': [
+        ['tempi.ritardoTitolo', 'Ritardo titolo · ms', 0, 3000, 10],
+        ['tempi.ingresso', 'Comparsa testi · ms', 100, 3000, 10],
+        ['tempi.lettura.scelta', 'Articolo scelto · ms', 200, 10000, 10],
+        ['tempi.ritardoBordo', 'Ritardo aura · ms', 0, 2000, 10],
+        ['tempi.colore', 'Comparsa aura · ms', 200, 5000, 10],
+        ['finale.bordo', 'Centro chiaro', .3, 1, .01]
+    ],
+    'Bozza': [
+        ['tempi.scrittura', 'Parola dopo parola · ms', 0, 300, 5],
+        ['tempi.lettura.bozza', 'Lettura bozza · ms', 200, 10000, 10],
+        ['tempi.lettura.limiteBozza', 'Limite bozza · ms', 1000, 20000, 10]
+    ],
     'Tensione e risucchio': [
-        ['tempi.ritardoBordo', 'Ritardo bordo · ms', 0, 2000, 10],
-        ['tempi.colore', 'Colore · ms', 200, 5000, 10],
         ['tempi.tensione', 'Tensione · ms', 100, 8000, 10],
         ['tempi.dissolvenzaArticolo', 'Sfuma articolo · ms', 200, 5000, 10],
-        ['finale.bordo', 'Centro chiaro', .3, 1, .01],
         ['finale.attrazione', 'Attrazione', .01, .5, .01],
         ['finale.convogliato', 'Convogliamento', .01, .65, .01],
         ['tempi.scatto', 'Scatto · ms', 50, 1500, 10],
@@ -24,26 +34,23 @@ export const GRUPPI = {
     'Zoom e panoramica': [
         ['tempi.distanza', 'Zoom · ms', 1000, 10000, 10],
         ['tempi.raccordo', 'Quota risucchio', .15, .8, .01],
-        ['tempi.divisione', 'Quota divisione', .05, .85, .01],
+        ['tempi.divisione', 'Comparsa altri articoli', .05, .85, .01],
         ['finale.inizioZoom', 'Curva iniziale', 1, 3, .1],
         ['finale.fineZoom', 'Curva finale', 1.1, 5, .1],
         ['tempi.posa', 'Posa · ms', 0, 4000, 10]
     ],
     'Conferma e lettura · ms': [
-        ['tempi.bevuta', 'Contrazione', 100, 3000, 10],
+        ['tempi.bevuta', 'Comparsa luce', 100, 3000, 10],
         ['tempi.respiro', 'Pausa iniziale', 0, 2000, 10],
         ['tempi.lettura.capita', 'Lettura opinione', 200, 6000, 10],
         ['tempi.lettura.concetti', 'Parole chiave', 200, 10000, 10],
         ['tempi.lettura.candidati', 'Articoli vicini', 200, 10000, 10],
-        ['tempi.lettura.scelta', 'Articolo scelto', 200, 10000, 10],
         ['tempi.lettura.altro', 'Altri messaggi', 200, 6000, 10],
         ['tempi.lettura.parola', 'Per parola', 0, 500, 10],
         ['tempi.lettura.massimo', 'Limite lettura', 500, 15000, 10]
     ],
     'Transizioni dei testi · ms': [
-        ['tempi.ingresso', 'Comparsa', 100, 3000, 10],
         ['tempi.numero', 'Numero articolo', 100, 4000, 10],
-        ['tempi.ritardoTitolo', 'Ritardo risultato', 0, 3000, 10],
         ['tempi.congedo', 'Congedo iniziale', 50, 2000, 10],
         ['passaggio.entra', 'Ingresso generale', 100, 3000, 10],
         ['passaggio.esce', 'Uscita generale', 100, 3000, 10]
@@ -89,11 +96,17 @@ export function campo(parametri, percorso) {
 }
 
 // Nei preset v1 precedenti la durata aveva un altro nome o non era regolabile.
+// I tempi della bozza sono arrivati dopo: se mancano valgono quelli dell'app.
+const AGGIUNTI = new Set(['tempi.scrittura', 'tempi.lettura.bozza', 'tempi.lettura.limiteBozza']);
 function leggi(parametri, percorso) {
     const [gruppo, chiave] = campo(parametri, percorso);
     if (percorso === 'tempi.dissolvenzaArticolo' && gruppo?.[chiave] === undefined) {
         return gruppo?.assorbimentoArticolo === undefined
             ? PRESET.parametri.tempi.dissolvenzaArticolo : gruppo.assorbimentoArticolo;
+    }
+    if (AGGIUNTI.has(percorso) && gruppo && gruppo[chiave] === undefined) {
+        const [origine, nome] = campo(PRESET.parametri, percorso);
+        return origine[nome];
     }
     return gruppo?.[chiave];
 }
@@ -108,7 +121,6 @@ export function valida(preset) {
         if (!Number.isFinite(valore) || valore < min || valore > max) return nome + ' richiede un valore tra ' + min + ' e ' + max + '.';
     }
     const { tempi: t, crescita, tocco } = p;
-    if (t.congedo > t.ritardoBordo + t.colore) return 'Il congedo deve finire entro la comparsa del colore.';
     if (t.scatto >= t.raccordo * t.distanza) return 'Lo scatto deve durare meno del risucchio (zoom × quota risucchio).';
     if (t.raccordo + t.divisione > 1) return 'Le quote di risucchio e divisione sommate non possono superare 1.';
     if (crescita.piena >= crescita.scelta) return 'La soglia di fine deve essere inferiore al raggio dell’articolo scelto.';

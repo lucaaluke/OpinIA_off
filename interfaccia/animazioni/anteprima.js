@@ -2,7 +2,7 @@
 import { creaTessuto } from '../tessuto/Tessuto.js';
 import { misuraRighe } from '../tessuto/spazioTesto.js';
 import { creaPanorama } from '../panorama.js';
-import { creaRagionamento, LETTURA, TEMPI } from '../ragionamento.js';
+import { creaRagionamento, inizioTensione, LETTURA, TEMPI } from '../ragionamento.js';
 import { creaTransizioni, PASSAGGIO } from '../transizioni.js';
 
 const $ = id => document.getElementById(id);
@@ -26,24 +26,40 @@ const tappe = [
     { tipo: 'capita', testo: LETTURA },
     { tipo: 'concetti', testo: 'Concetti', concetti: ['Scuola', 'Spazi verdi'] },
     { tipo: 'candidati', testo: 'Articoli', articoli: ['3', '9', '34'].map(codice => ({ codice })) },
-    { tipo: 'scelta', testo: 'Articolo scelto', articolo: '34', titolo: titoloEsempio, nota: 'La tua proposta riguarda gli spazi dedicati all’istruzione.' }
+    { tipo: 'scelta', testo: 'Articolo scelto', articolo: '34', titolo: titoloEsempio, nota: 'La tua proposta riguarda gli spazi dedicati all’istruzione.' },
+    { tipo: 'scelta', testo: 'Secondo articolo', articolo: '9', titolo: 'Cultura, ricerca, paesaggio e ambiente', nota: 'Chiedi più verde vicino alle scuole.' },
+    // Con due articoli la bozza è una sola misura e tiene insieme i due temi: l'effetto, poi la regola che lo giustifica.
+    { tipo: 'bozza', testo: 'Ogni scuola del tuo quartiere avrebbe un cortile verde, con alberi e ombra.', codici: ['34', '9'],
+        regola: 'Una legge darebbe ai Comuni un fondo per trasformare in giardini i cortili asfaltati delle scuole entro tre anni, con controlli pubblici sui lavori.' }
 ];
+// L'opinione di esempio tocca due articoli, come la sua pallina nella panoramica. Si legge da qui in poi.
+const scelte = tappe.filter(t => t.tipo === 'scelta');
+const bozza = tappe.find(t => t.tipo === 'bozza');
 
-let scena, esecuzione = 0, frame;
+const SCRITTE = { capita: 'Lettura dell’opinione', concetti: 'Parole chiave', candidati: 'Abbinamento dell’articolo', bozza: 'Prima bozza del cambiamento' };
+
+let scena, esecuzione = 0, frame, attesa;
 function stato(testo, quota = 0) {
     $('stato').textContent = testo;
     $('progresso').value = quota;
 }
 
-// Il progresso del finale usa le stesse durate della scena, compresa la sovrapposizione con il congedo.
+// La scritta sotto il disco nomina la tappa in corso. L'aura nasce con l'articolo.
+function racconta(tipo) {
+    clearTimeout(attesa);
+    if (tipo !== 'scelta') return stato(SCRITTE[tipo] ?? 'Lettura dell’opinione');
+    stato('Articolo e comparsa dell’aura');
+    attesa = setTimeout(stato, TEMPI.ritardoBordo + TEMPI.colore, 'Lettura dell’articolo');
+}
+
+// Il progresso del finale usa le stesse durate della scena, dal congedo alla posa.
 function cronometro(inizio) {
-    const colore = TEMPI.ritardoBordo + TEMPI.colore;
-    const zoom = colore + TEMPI.tensione;
+    const zoom = inizioTensione() + TEMPI.tensione;
     const raccordo = zoom + TEMPI.distanza * TEMPI.raccordo;
     const fine = zoom + TEMPI.distanza;
     function passo(ora) {
         const ms = ora - inizio;
-        const fase = ms < colore ? 'Colore sul bordo' : ms < zoom ? 'Tensione' :
+        const fase = ms < zoom ? 'Tensione' :
             ms < raccordo - TEMPI.scatto ? 'Convogliamento' : ms < raccordo ? 'Scatto' : 'Panoramica';
         stato(fase, Math.max(0, ms / (fine + TEMPI.posa)));
         frame = requestAnimationFrame(passo);
@@ -86,6 +102,7 @@ function parlato() {
 export async function riproduci() {
     const id = ++esecuzione;
     cancelAnimationFrame(frame);
+    clearTimeout(attesa);
     scena?.chiudi();
     scena = null;
     delete tondo.dataset.parlato;
@@ -96,13 +113,12 @@ export async function riproduci() {
     frase.replaceChildren();
     const modo = $('modo').value;
     const voce = modo === 'voce';
-    const dalFinale = modo === 'finale';
     $('durata').textContent = !tessuto ? 'WebGL assente' : voce ? 'Raso' :
         'Risucchio ' + Math.round(TEMPI.distanza * TEMPI.raccordo) + ' ms';
     tessuto?.imposta({ materiale: 'raso', fase: voce ? 'voce' : 'lettura', livello: 0, righe: [], pulsanti: [] });
     if (voce) return parlato();
 
-    if (!dalFinale) {
+    if (modo === 'tutto') {
         stato('Conferma');
         transizioni.prepara();
         document.body.dataset.fase = 'conferma';
@@ -117,20 +133,26 @@ export async function riproduci() {
         tessuto?.imposta({ pulsanti: [{ id: 'conferma', riga: [0, -.62, .2, .06], stile: 'pieno' }] });
         await new Promise(resolve => setTimeout(resolve, PASSAGGIO.attesa + PASSAGGIO.entra));
         if (id !== esecuzione) return;
-        tessuto?.imposta({ righe: [] });
+        tessuto?.imposta({ righe: [], pulsanti: [] });
         transizioni.prepara();
         $('btnConferma').hidden = true;
         delete document.body.dataset.fase;
-        stato('Contrazione e lettura');
+        stato('Comparsa della luce');
     }
     scena = creaRagionamento({
         tondo, tessuto, riduci: false, panorama, colore: panorama.coloreEta(1),
-        parole: [...frase.children], pulsante: 'conferma'
+        parole: [...frase.children], alPasso: racconta
     });
-    for (const tappa of tappe) scena.aggiungi(tappa);
+    // Articolo e aura parte subito dal risultato, senza la ricerca che lo annuncia, e prosegue con la bozza.
+    if (modo === 'articolo') {
+        for (const scelta of scelte) scena.aggiungi(scelta, true);
+        scena.aggiungi(bozza);
+    } else for (const tappa of tappe) scena.aggiungi(tappa);
     scena.completa();
-    await scena.inizia({ dalFinale, sceltaFinale: tappe.at(-1) });
+    if (modo !== 'tutto') stato(modo === 'finale' ? 'Comparsa dell’aura' : 'Articolo e comparsa dell’aura');
+    await scena.inizia({ da: modo === 'tutto' ? 'conferma' : modo, sceltaFinale: scelte, bozzaFinale: bozza });
     if (id !== esecuzione) return;
+    clearTimeout(attesa);
     tessuto?.imposta({ fase: 'coro' });
     cronometro(performance.now());
     await scena.sfumaLettura();

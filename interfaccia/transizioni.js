@@ -21,6 +21,14 @@ const STILE = ['color', 'font-family', 'font-size', 'font-weight', 'font-style',
     'border', 'border-radius', 'background', 'background-origin', 'background-clip', 'display', 'flex-direction',
     'align-items', 'justify-content', 'align-content', 'gap'];
 
+// La dissolvenza di chi esce di scena, la stessa delle copie qui sotto: sfuma, si sfoca e sale appena.
+export function dissolvi(nodo, opacita = 1) {
+    return nodo.animate([
+        { opacity: opacita, translate: '0 0', filter: 'blur(0)' },
+        { opacity: 0, translate: '0 ' + -PASSAGGIO.salita / 2 + 'px', filter: 'blur(' + PASSAGGIO.sfocatura + 'px)' }
+    ], { duration: PASSAGGIO.esce, easing: CURVA.esce, fill: 'both' });
+}
+
 export function creaTransizioni(tondo, riduci) {
     const corpo = document.body;
     const scia = document.createElement('div');
@@ -153,8 +161,11 @@ export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAG
             const dx = v.left + v.width / 2 - r.left - r.width / 2, dy = v.top + v.height / 2 - r.top - r.height / 2;
             if (Math.hypot(dx, dy) > .5) n.animate([{ translate: dx + 'px ' + dy + 'px' }, { translate: '0 0' }], { duration: 820, easing: CURVA.scivola });
         } else {
+            // data-posto: chi entra insieme ad altri pezzi con lo stesso posto (per esempio due articoli affiancati)
+            // data-ritardo: ms in più per chi entra dopo una sequenza (la regola, dopo l'ultima parola dell'effetto)
+            const turno = n.dataset.posto === undefined ? posto++ : Number(n.dataset.posto);
             n.animate([{ opacity: 0, transform: 'translateY(.6em) scale(.96)', filter: 'blur(7px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-                { duration: entra, delay: attesa + scalato * posto++, easing: CURVA.entra, fill: 'backwards' });
+                { duration: entra, delay: attesa + scalato * turno + (Number(n.dataset.ritardo) || 0), easing: CURVA.entra, fill: 'backwards' });
         }
     }
     return attesa;

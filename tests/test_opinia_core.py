@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from opinia_core import (aggiunta_come_comma, difetti_modifica, formula_generica, indirizzo_loopback, opinioni_per_articolo, parole_ricopiate,
-                         pulisci_motivo, scegli_vincitore, separa_materie_distinte, solo_una_parola_ripetuta)
+                         cifre, pulisci_bozza, pulisci_motivo, scegli_vincitore, separa_materie_distinte, solo_una_parola_ripetuta)
 
 
 class SicurezzaTest(unittest.TestCase):
@@ -152,6 +152,54 @@ class MotivoTest(unittest.TestCase):
         for vuota in (None, "", "salute", " ".join(["parola"] * 30), 32,
                       "Stipendi, salario minimo, costo della vita, orario di lavoro, ferie."):
             self.assertEqual(pulisci_motivo(vuota), "")
+
+
+class BozzaTest(unittest.TestCase):
+    OPINIONE = "Per una visita dal cardiologo mi hanno dato appuntamento tra otto mesi"
+    EFFETTO = "Una visita prescritta arriverebbe entro 60 giorni, non dopo mesi."
+    REGOLA = ("Una legge fisserebbe tempi massimi per ogni visita: se l’azienda sanitaria non li rispetta, "
+              "la visita si farebbe in una struttura convenzionata, senza costi in più.")
+
+    def test_effetto_e_regola_si_mostrano_puliti(self):
+        self.assertEqual(pulisci_bozza('  "una visita prescritta arriverebbe entro 60 giorni, non dopo mesi!"  ', self.REGOLA, self.OPINIONE),
+                         {"effetto": self.EFFETTO, "regola": self.REGOLA})
+
+    def test_l_apostrofo_diventa_tipografico(self):
+        bozza = pulisci_bozza(self.EFFETTO, self.REGOLA.replace("’", "'"), self.OPINIONE)
+        self.assertEqual(bozza["regola"], self.REGOLA)
+
+    def test_le_cifre_sono_ammesse_come_parametri_della_regola(self):
+        bozza = pulisci_bozza("Il tuo paese avrebbe un autobus almeno ogni ora, fino alle 22.",
+                              "Le Regioni garantirebbero per legge un servizio minimo a ogni comune: chi non lo assicura perderebbe il contratto pubblico.")
+        self.assertIsNotNone(bozza)
+
+    def test_le_cifre_si_riconoscono_anche_in_lettere(self):
+        self.assertEqual(cifre("Settecento euro per una stanza, da dieci anni, 3 volte"), {700, 10, 3})
+        self.assertEqual(cifre("Se sei a casa, una volta"), set())
+
+    def test_l_articolo_davanti_alla_s_impura_si_corregge(self):
+        bozza = pulisci_bozza("Avresti un stipendio minimo garantito per legge.",
+                              "Lo Stato fisserebbe un salario minimo orario valido in tutti i contratti, con controlli degli ispettori del lavoro.")
+        self.assertEqual(bozza["effetto"], "Avresti uno stipendio minimo garantito per legge.")
+
+    def test_proposte_da_non_mostrare(self):
+        for effetto, regola in (
+            (None, self.REGOLA), (self.EFFETTO, ""), ("Più visite.", self.REGOLA),
+            (self.EFFETTO, "Le visite sarebbero più veloci per tutti quanti, senza attese inutili."),   # nessuno che la applica
+            ("Oggi si aspetta in media otto mesi per una visita.", self.REGOLA),                         # un dato inventato
+            (self.EFFETTO, "Secondo l'ISTAT servono più medici: lo Stato ne assumerebbe di più nelle aziende sanitarie."),
+            (self.EFFETTO, "La legge 833/1978 verrebbe cambiata dallo Stato per fissare tempi massimi alle visite."),
+            (self.EFFETTO, "L'articolo 32 obbligherebbe lo Stato a fissare tempi massimi per ogni tipo di visita."),
+            ("Finalmente potresti stare tranquillo con le visite.", self.REGOLA),
+            ("Le visite dal cardiologo arriveranno entro 60 giorni.", self.REGOLA),                       # una promessa al futuro
+            (self.EFFETTO, "Un decreto ministeriale fisserebbe tempi massimi per le visite nelle aziende sanitarie."),
+            (self.EFFETTO, "Lo Stato creerebbe un fondo di 500 milioni per pagare le visite nelle strutture convenzionate."),
+            ("Le visite dal cardiologo arriverebbero al massimo entro 8 mesi.", self.REGOLA),          # la cifra del problema
+            ("Le visite dal cardiologo arriverebbero al massimo entro otto mesi.", self.REGOLA),
+            ("Vuoi visite entro 60 giorni?", self.REGOLA),
+            (self.EFFETTO, "Lo Stato: per una visita dal cardiologo mi hanno dato appuntamento tra otto mesi, e basta."),
+        ):
+            self.assertIsNone(pulisci_bozza(effetto, regola, self.OPINIONE), (effetto, regola))
 
 
 if __name__ == "__main__":

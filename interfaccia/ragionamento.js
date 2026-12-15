@@ -1,30 +1,38 @@
-// Dalla conferma alla panoramica c'è un oggetto solo: l'opinione. All'inizio è il pulsante "Conferma", una goccia di seta.
-// Va al centro, beve la frase e si apre in luce: un gradiente che si allarga a ogni passo del ragionamento, finché
-// l'associazione è completa e riempie tutto il cerchio. Poi la luce prende colore, e il cerchio è la pallina: la scena si
-// allontana e si scopre che è una fra tante.
+// Dalla conferma alla panoramica c'è un oggetto solo: l'opinione. La conferma si dissolve come ogni schermata e al
+// centro compare la luce dell'opinione: un gradiente che si allarga a ogni passo del ragionamento, finché
+// l'associazione è completa e riempie tutto il cerchio. Con l'articolo nasce l'aura di colore che lo circonda. Poi una
+// prima bozza propone a chi ha parlato una misura: che cosa cambierebbe e con quale regola. Quando il testo sfuma l'aura
+// si chiude, e il cerchio è la pallina: la scena si allontana e si scopre che è una fra tante.
 // Tutti i tempi sono in millisecondi, le misure in raggi del disco.
-import { componi } from './transizioni.js';
+import { componi, dissolvi, PASSAGGIO } from './transizioni.js';
 import { ASPETTO, creaMolla, creaScena, limita, mescola, sfuma, tra } from './regia.js';
 import { MOVIMENTO } from './movimento.js';
 
 export const LETTURA = 'Leggo la tua opinione...';
 export const RICERCA = 'Cerco il tuo articolo';
 export const NUOVO_DIRITTO = 'Sto scrivendo un nuovo diritto…';
+
+// La domanda a cui risponde la bozza, con gli articoli appena letti. codici: quelli esistenti; nuovo: c'è un nuovo diritto.
+export function etichettaBozza({ codici = [], nuovo = false } = {}) {
+    if (nuovo && !codici.length) return 'Se la tua voce diventasse un nuovo diritto';
+    if (nuovo || !codici.length) return 'Se la tua voce entrasse nella Costituzione';
+    if (codici.length === 1) return 'Se la tua voce entrasse nell’articolo ' + codici[0];
+    return 'Se la tua voce entrasse negli articoli ' + codici.slice(0, -1).join(', ') + ' e ' + codici.at(-1);
+}
 export const TEMPI = MOVIMENTO.tempi;
 const { crescita: CRESCITA, finale: FINALE } = MOVIMENTO;
+const PRESA = 610;             // metà del tempo in cui la trazione passa da ferma alla velocità piena
 const EASING = {
     numero: 'cubic-bezier(.3, 0, .1, 1)',
     // La seta guadagna contrasto mentre la fascia si stringe. Anticipiamo
     // appena il colore, con velocità nulla ai due estremi della dissolvenza.
     accumulo: t => sfuma(t) + (2 - t) * (t * (1 - t)) ** 2,
-    bordo: t => t * t,
-    anticipoTrazione: .65,     // quota della comparsa del colore in cui si comincia a tirare la seta
     scatto: t => sfuma(Math.expm1(FINALE.esponente * t) / Math.expm1(FINALE.esponente)),
     rilascio: t => sfuma((t - .52) / .28)
 };
 
-// Il tempo passa gradualmente dal bordo alla trazione. L'integrale di sfuma
-// raccorda velocità e accelerazione senza spostare la fine della tensione.
+// La trazione parte da ferma. L'integrale di sfuma raccorda velocità e
+// accelerazione senza spostare la fine della tensione.
 function tempoTrazione(ms, margine) {
     if (ms <= -margine) return 0;
     if (ms >= margine) return ms;
@@ -32,18 +40,19 @@ function tempoTrazione(ms, margine) {
     return margine * u ** 3 * (2 - u);
 }
 
-// ms dall'inizio del congedo. Prima di conoscere la posizione sul grafico
-// può avanzare solo il bordo. Poi il tempo si ripartisce tra bordo e trazione.
-export function profiloOnda(ms, implosione) {
-    const trascorso = ms - TEMPI.ritardoBordo;
-    const disponibile = TEMPI.ritardoBordo + TEMPI.colore - TEMPI.congedo;
-    const margine = Math.min(EASING.anticipoTrazione * TEMPI.colore, disponibile, TEMPI.tensione);
-    const trazione = implosione ? tempoTrazione(trascorso - TEMPI.colore, margine) : 0;
+// Quando comincia la tensione, in ms dal congedo. Durante il congedo la posizione sul grafico non è ancora
+// nota, quindi la trazione può avviarsi soltanto dopo.
+const margineTrazione = () => Math.min(PRESA, TEMPI.tensione);
+export const inizioTensione = () => TEMPI.congedo + margineTrazione();
+
+// aura: ms dalla comparsa dell'articolo. Il colore si forma sul bordo e si posa lì, attorno al testo.
+// chiusura: ms dall'inizio del congedo. La trazione porta la stessa aura dal bordo al centro.
+export function profiloOnda(aura, chiusura = 0, implosione) {
+    const comparsa = limita((aura - TEMPI.ritardoBordo) / TEMPI.colore);
+    const trazione = implosione ? tempoTrazione(chiusura - inizioTensione(), margineTrazione()) : 0;
     const corsa = trazione > 0 ? implosione(trazione) : 0;
-    const carica = EASING.accumulo(limita(trascorso / TEMPI.colore));
-    const bordo = EASING.bordo(limita((trascorso - trazione) / TEMPI.colore));
-    const fronte = tra(tra(1.02, FINALE.bordo, bordo), -.38, corsa);
-    return { carica, fronte, corsa };
+    const fronte = tra(tra(1.02, FINALE.bordo, sfuma(comparsa)), -.38, corsa);
+    return { carica: EASING.accumulo(comparsa), fronte, corsa };
 }
 
 // ms dall'inizio della tensione. Il testo sfuma sul posto prima del convogliamento.
@@ -141,47 +150,94 @@ function creaRacconto(contenitore, riduci) {
                 }
             }, ingresso);
         },
-        scelta({ codice, titolo, nota }) {
-            const scelto = Array.from(contenitore.querySelectorAll('.rag-candidati [data-codice]'))
-                .find(n => n.dataset.codice === String(codice));
-            const partenza = scelto?.getBoundingClientRect();
-            const { fontSize, fontWeight, color } = scelto ? getComputedStyle(scelto) : {};
-            if (scelto && !riduci) {
-                // Lo stesso numero passa al centro. Il suo posto resta occupato mentre gli altri sfumano.
-                const spazio = document.createElement('span');
-                spazio.style.width = partenza.width + 'px';
-                spazio.style.height = partenza.height + 'px';
-                scelto.replaceWith(spazio);
+        // Uno o più articoli insieme: [{ codice, titolo, nota }]. Ogni numero già tra i candidati passa al suo posto.
+        scelta(elenco) {
+            const candidati = Array.from(contenitore.querySelectorAll('.rag-candidati [data-codice]'));
+            const voli = elenco.map(({ codice }) => {
+                const nodo = codice && candidati.find(n => n.dataset.codice === String(codice));
+                if (!nodo) return null;
+                const { fontSize, fontWeight, color } = getComputedStyle(nodo);
+                return { nodo, partenza: nodo.getBoundingClientRect(), fontSize, fontWeight, color };
+            });
+            if (!riduci) {
+                // Il loro posto resta occupato mentre gli altri sfumano.
+                for (const v of voli) {
+                    if (!v) continue;
+                    const spazio = document.createElement('span');
+                    spazio.style.width = v.partenza.width + 'px';
+                    spazio.style.height = v.partenza.height + 'px';
+                    v.nodo.replaceWith(spazio);
+                }
             }
             cambia(() => {
+                const gruppo = document.createElement('div');
+                gruppo.className = 'rag-scelte';
+                elenco.forEach(({ codice, titolo, nota }, i) => {
+                    const blocco = document.createElement('div');
+                    blocco.className = 'rag-scelta';
+                    // Gli articoli entrano insieme: prima i numeri, poi i titoli, poi le motivazioni.
+                    const riga = (tag, contenuto, n = document.createElement(tag)) => {
+                        n.dataset.pezzo = '';
+                        n.dataset.posto = blocco.childElementCount;
+                        if (n !== voli[i]?.nodo) n.textContent = contenuto;
+                        blocco.append(n);
+                    };
+                    riga('strong', codice ? 'Art. ' + codice : 'Un nuovo diritto', voli[i]?.nodo);
+                    if (titolo) riga('span', titolo);
+                    if (nota) riga('small', nota);
+                    gruppo.append(blocco);
+                });
+                contenitore.append(gruppo);
+            }, { ...ingresso, conservaPasso: elenco.every(s => !s.codice) });
+            if (riduci) return;
+            for (const v of voli) {
+                if (!v) continue;
+                const { nodo, partenza } = v;
+                nodo.getAnimations().forEach(a => a.cancel());
+                const r = nodo.getBoundingClientRect();
+                const dx = partenza.left + partenza.width / 2 - r.left - r.width / 2;
+                const dy = partenza.top + partenza.height / 2 - r.top - r.height / 2;
+                const scala = parseFloat(v.fontSize) / parseFloat(getComputedStyle(nodo).fontSize);
+                nodo.animate([
+                    { color: v.color, fontWeight: v.fontWeight, transform: `translate(${dx}px, ${dy}px) scale(${scala})` },
+                    { transform: 'none' }
+                ], { duration: TEMPI.numero, easing: EASING.numero });
+            }
+        },
+        // La bozza sotto l'etichetta che sale. L'effetto entra una parola dopo l'altra, come le parole di chi parlava;
+        // la regola che lo giustifica entra intera, dopo, perché una norma si legge tutta insieme.
+        bozza({ effetto, regola }) {
+            cambia(() => {
                 const blocco = document.createElement('div');
-                blocco.className = 'rag-scelta';
-                const riga = (tag, contenuto, n = document.createElement(tag)) => {
-                    n.dataset.pezzo = '';
-                    if (n !== scelto) n.textContent = contenuto;
-                    blocco.append(n);
-                };
-                riga('strong', codice ? 'Art. ' + codice : 'Un nuovo diritto', scelto);
-                if (titolo) riga('span', titolo);
-                if (nota) riga('small', nota);
+                blocco.className = 'rag-bozza';
+                const titolo = document.createElement('p');
+                titolo.className = 'rag-effetto';
+                const parole = effetto.split(/\s+/).filter(Boolean);
+                parole.forEach((parola, i) => {
+                    const s = document.createElement('span');
+                    s.dataset.pezzo = '';
+                    s.textContent = parola;
+                    titolo.append(...(i ? [' ', s] : [s]));
+                });
+                blocco.append(titolo);
+                if (regola) {
+                    const norma = document.createElement('p');
+                    norma.className = 'rag-regola';
+                    norma.dataset.pezzo = '';
+                    norma.dataset.posto = parole.length;
+                    norma.dataset.ritardo = TEMPI.ritardoTitolo;
+                    norma.textContent = regola;
+                    blocco.append(norma);
+                }
                 contenitore.append(blocco);
-            }, { ...ingresso, conservaPasso: !codice });
-            if (riduci || !scelto) return;
-            scelto.getAnimations().forEach(a => a.cancel());
-            const r = scelto.getBoundingClientRect();
-            const dx = partenza.left + partenza.width / 2 - r.left - r.width / 2;
-            const dy = partenza.top + partenza.height / 2 - r.top - r.height / 2;
-            const scala = parseFloat(fontSize) / parseFloat(getComputedStyle(scelto).fontSize);
-            scelto.animate([
-                { color, fontWeight, transform: `translate(${dx}px, ${dy}px) scale(${scala})` },
-                { transform: 'none' }
-            ], { duration: TEMPI.numero, easing: EASING.numero });
+            }, { ...ingresso, scalato: TEMPI.scrittura });
         }
     };
 }
 
 // Le tappe arrivano dal server in più letture dello stesso elenco. Ognuna resta il tempo di leggerla, poi tocca alla
-// prossima; i messaggi generici si saltano se dopo c'è già qualcosa di concreto.
+// prossima; i messaggi generici si saltano se dopo c'è già qualcosa di concreto. Gli articoli scelti, che il server
+// scrive tutti insieme, si leggono insieme. La bozza, quando arriva, li segue con la sua domanda.
 export function creaCoda(racconto, alPasso) {
     const elenco = [], visti = new Set();
     let indice = 0, finoA = 0;
@@ -192,7 +248,8 @@ export function creaCoda(racconto, alPasso) {
         if (elenco[ultimo]?.testo !== testo) elenco.push(annuncio);
         else if (ultimo >= indice) elenco[ultimo] = annuncio;
     }
-    function aggiungi(tappa) {
+    // diretta: senza l'annuncio che di solito precede il risultato
+    function aggiungi(tappa, diretta = false) {
         // Il primo messaggio e la conferma del server sono la stessa fase di lettura.
         if (tappa?.tipo === 'capita') tappa = { ...tappa, testo: LETTURA };
         if (!tappa?.testo || visti.has(tappa.testo)) return;
@@ -201,30 +258,36 @@ export function creaCoda(racconto, alPasso) {
             annuncia('concetti', tappa.concetti.length > 1 ? 'Le tue parole chiave' : 'La tua parola chiave');
         }
         if (tappa.tipo === 'candidati') annuncia('candidati', RICERCA);
-        if (tappa.tipo === 'scelta') {
-            const prima = elenco.at(-1);
+        if (tappa.tipo === 'bozza' && !diretta) annuncia('bozza', etichettaBozza(tappa));
+        const prima = elenco.at(-1);
+        if (tappa.tipo === 'scelta' && !diretta && !(prima?.tipo === 'scelta' && !prima.annuncio)) {
             if (!tappa.articolo) annuncia('candidati', NUOVO_DIRITTO);
             else if (prima?.tipo !== 'candidati' && !prima?.articolo) annuncia('candidati', RICERCA);
         }
         elenco.push(tappa);
     }
-    function mostra(t) {
-        const { tipo, testo, nota } = t;
+    // gruppo: per la scelta, tutti gli articoli che si leggono insieme
+    function mostra(t, gruppo = [t]) {
+        const { tipo, testo } = t;
         if (t.annuncio) racconto.attesa(testo);
         else if (tipo === 'concetti' && t.concetti?.length) racconto.concetti(t.concetti);
         else if (tipo === 'candidati' && t.articoli?.length) racconto.candidati(t.articoli);
         else if (tipo === 'candidati') racconto.risposta(testo);
-        else if (tipo === 'scelta') racconto.scelta({ codice: t.articolo, titolo: t.titolo, nota });
+        else if (tipo === 'scelta') racconto.scelta(gruppo.map(s => ({ codice: s.articolo, titolo: s.titolo, nota: s.nota })));
+        else if (tipo === 'bozza') racconto.bozza({ effetto: testo, regola: t.regola });
         else racconto.attesa(testo);
-        alPasso(CRESCITA[tipo] ? tipo : 'ascolto');
+        alPasso(CRESCITA[tipo] || tipo === 'bozza' ? tipo : 'ascolto');
         const { lettura } = TEMPI;
         const ingresso = racconto.durataIngresso();
         if (t.annuncio) return Math.max(lettura.altro, ingresso + TEMPI.ritardoTitolo);
         let risultato = '';
         if (tipo === 'concetti') risultato = t.concetti?.join(' ');
-        if (tipo === 'scelta') risultato = [t.titolo, nota].filter(Boolean).join(' ');
+        if (tipo === 'scelta') risultato = gruppo.flatMap(s => [s.titolo, s.nota]).filter(Boolean).join(' ');
+        if (tipo === 'bozza') risultato = [testo, t.regola].filter(Boolean).join(' ');
         const parole = risultato?.match(/\S+/g)?.length ?? 0;
-        const sosta = Math.min(lettura.massimo, (lettura[tipo] ?? lettura.altro) + parole * lettura.parola);
+        // la bozza è il testo più lungo della sequenza: ha un limite suo
+        const limite = tipo === 'bozza' ? lettura.limiteBozza : lettura.massimo;
+        const sosta = Math.min(limite, (lettura[tipo] ?? lettura.altro) + parole * lettura.parola);
         return ingresso + sosta;
     }
     return {
@@ -234,41 +297,51 @@ export function creaCoda(racconto, alPasso) {
             if (t < finoA) return false;
             if (indice >= elenco.length) return completo;
             while (elenco[indice].passa && indice < elenco.length - 1) indice++;
-            finoA = t + mostra(elenco[indice++]);
+            const tappa = elenco[indice++], gruppo = [tappa];
+            if (tappa.tipo === 'scelta' && !tappa.annuncio) {
+                while (elenco[indice]?.tipo === 'scelta' && !elenco[indice].annuncio) gruppo.push(elenco[indice++]);
+            }
+            finoA = t + mostra(tappa, gruppo);
             return false;
         }
     };
 }
 
 // ---------------------------------------------------------------- la scena
-// pulsante: l'id del pulsante da cui nasce l'opinione; colore: quello del momento in cui arriva, lo stesso che avrà
-// la sua pallina nella panoramica
-export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama, pulsante, colore }) {
+// colore: quello del momento in cui arriva l'opinione, lo stesso che avrà la sua pallina nella panoramica; alPasso: avvisa a ogni tappa letta
+export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama, colore, alPasso }) {
     const tela = document.getElementById('tessuto');      // appena chiuso l'accesso può essere ancora nel suo disco
     const frase = tondo.querySelector('#tondoFrase');
     const testo = tondo.querySelector('#tondoElabora');
     const disco = tondo.getBoundingClientRect();
     const prima = frase.getBoundingClientRect();
-    const scroll = frase.scrollTop;
-    const nata = tessuto?.prendi(pulsante) ?? null;
-    const partenza = nata?.gocce.map(([x, y, r]) => [x, y, r]) ?? [[0, 0, .01], [0, 0, .01]];
-    const coloreNata = nata?.tinta ?? colore;
+    const scorre = frase.classList.contains('scorre');
+    const scroll = frase.scrollTop, { fontSize: corpoFrase, lineHeight: interlinea } = getComputedStyle(frase);
     const scena = creaScena(tessuto), { luce, scorri } = scena;
     // Peso del gradiente, raggio del fronte e avanzamento del risucchio.
     const onda = [0, 0, 0];
     luce.onda = onda;
-    const raggio = creaMolla(partenza[0][2]);
-    let inizioColore;
+    const raggio = creaMolla(CRESCITA.ascolto);
+    let aura = null;            // ms dalla comparsa del primo articolo, null finché non c'è
+    let inizioChiusura;
     const bevute = [];
     let meta = CRESCITA.inizio, rigidezza = CRESCITA.cresce, pronto = false;
     const racconto = creaRacconto(testo, riduci);
     const coda = creaCoda(racconto, tipo => {
+        alPasso?.(tipo);
+        // Con più articoli, e poi con la bozza, l'aura resta: il corpo non si ritira durante gli annunci successivi.
+        if (aura !== null || !CRESCITA[tipo]) return;
+        if (tipo === 'scelta') aura = 0;
         meta = CRESCITA[tipo];
         rigidezza = tipo === 'scelta' ? CRESCITA.riempie : CRESCITA.cresce;
     });
 
     function fase(nome) {
         if (tondo.dataset.ragionamento !== nome) tondo.dataset.ragionamento = nome;
+    }
+    const auraCompleta = () => aura >= TEMPI.ritardoBordo + TEMPI.colore;
+    function avanzaAura(dt) {
+        if (aura !== null) aura += dt * 1000;
     }
     function disegna(gocce, tinta, aspetto) {
         scena.disegna(gocce, tinta, aspetto);
@@ -281,28 +354,34 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
         tela.style.setProperty('--bagliore', bianco * 100 + '%');
     }
 
-    // La goccia del pulsante va al centro e la frase ci entra: tutte le parole si avvicinano nella stessa proporzione,
-    // rimpicciolendo, così non si scontrano.
-    function beviFrase() {
-        const cx = disco.left + disco.width / 2, cy = disco.top + disco.height / 2;
-        for (const nodo of parole) {
-            const r = nodo.getBoundingClientRect();
-            const dx = cx - r.left - r.width / 2, dy = cy - r.top - r.height / 2;
-            bevute.push(nodo.animate([
-                { opacity: 1, transform: 'none' },
-                { opacity: 1, offset: .35 },
-                { opacity: 0, transform: 'translate(' + dx * .72 + 'px, ' + dy * .72 + 'px) scale(.3)' }
-            ], { duration: TEMPI.bevuta * .82, easing: 'cubic-bezier(.55, 0, .7, .4)', fill: 'both' }));
+    // La frase confermata esce come ogni testo dell'esperienza. Il pulsante si ritira sul posto (Tessuto.js).
+    function sciogliFrase() {
+        // Di una frase lunga resta nascosto quello che era fuori dal riquadro, e l'ultimo quinto resta
+        // sfumato come nella maschera di #tondoFrase.scorre (materia.css).
+        if (scorre) {
+            for (const nodo of parole) {
+                const r = nodo.getBoundingClientRect();
+                const mezzo = (r.top + r.height / 2 - prima.top) / prima.height;
+                const opacity = mezzo < 0 ? 0 : limita((1 - mezzo) / .2);
+                if (opacity < 1) bevute.push(nodo.animate([{ opacity }, { opacity }], { duration: TEMPI.bevuta, fill: 'both' }));
+            }
         }
+        bevute.push(dissolvi(frase));
     }
 
-    async function inizia({ dalFinale = false, sceltaFinale } = {}) {
+    // da: il banco può partire dall'ingresso dell'articolo ('articolo') o dall'ultima schermata già leggibile ('finale'):
+    // la bozza (bozzaFinale) se c'è, altrimenti gli articoli (sceltaFinale)
+    async function inizia({ da = 'conferma', sceltaFinale, bozzaFinale } = {}) {
         testo.replaceChildren();
         fase('bevuta');
         if (!tessuto) tondo.classList.add('senza-seta');
         if (prima.height && disco.height) {
             frase.style.top = (prima.top - disco.top) / disco.height * 100 + '%';
             frase.style.height = prima.height / disco.height * 100 + '%';
+            // Stesso corpo e stessa misura della conferma: le righe non devono ricomporsi mentre si raccolgono.
+            frase.style.width = prima.width / disco.width * 100 + '%';
+            frase.style.fontSize = corpoFrase;
+            frase.style.lineHeight = interlinea;
             frase.scrollTop = scroll;
         }
         if (riduci) {
@@ -313,39 +392,70 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
             return scorri(ms => coda.passo(ms, pronto));
         }
         tessuto?.guidaLuce(luce);
-        // Il banco riparte dalla scelta già leggibile, senza animarne l'ingresso.
-        if (dalFinale) {
+        // Dalla scelta già leggibile si mostra solo l'ingresso dell'aura.
+        if (da === 'finale') {
             raggio.valore = CRESCITA.scelta;
             fase('lettura');
-            if (sceltaFinale) {
-                const { articolo, titolo, nota } = sceltaFinale;
-                creaRacconto(testo, true).scelta({ codice: articolo, titolo, nota });
+            const fermo = creaRacconto(testo, true);
+            if (bozzaFinale) {
+                fermo.attesa(etichettaBozza(bozzaFinale));
+                fermo.bozza({ effetto: bozzaFinale.testo, regola: bozzaFinale.regola });
+            } else if (sceltaFinale?.length) {
+                fermo.scelta(sceltaFinale.map(({ articolo, titolo, nota }) => ({ codice: articolo, titolo, nota })));
             }
-            disegna([[0, 0, raggio.valore, 0]], colore, aspettoOnda(profiloOnda(0)));
-            return true;
+            aura = 0;
+            return scorri((ms, dt) => {
+                avanzaAura(dt);
+                disegna([[0, 0, raggio.valore, 0]], colore, aspettoOnda(profiloOnda(aura)));
+                return auraCompleta();
+            });
         }
-        beviFrase();
+        if (da === 'articolo') {
+            // Il bagliore ha già la misura degli articoli vicini, la tappa che precede la scelta.
+            raggio.valore = meta = CRESCITA.candidati;
+            luce.stoffa = .6;
+            return leggi();
+        }
+        sciogliFrase();
+        // La luce della lettura compare già alla sua misura, per dissolvenza, come ogni elemento nuovo
+        // dell'esperienza: dopo l'attesa di transizioni.js, mentre la conferma è già uscita.
+        meta = CRESCITA.ascolto;
         await scorri(ms => {
-            const t = sfuma(ms / TEMPI.bevuta);
-            raggio.valore = tra(partenza[0][2], CRESCITA.inizio, sfuma((t - .35) / .65));
-            // la pillola si raccoglie in una goccia mentre va al centro; resta opaca (tinta 2) finché non si apre
-            disegna(partenza.map(([x, y], i) => [tra(x, 0, t), tra(y, 0, t) + .05 * Math.sin(Math.PI * t) * (y < 0 ? 1 : -1), raggio.valore, i ? 1 : 0]),
-                colore.map((c, i) => tra(coloreNata[i], c, t)), { ...ASPETTO.materia, tinta: 2 });
+            const t = sfuma((ms - PASSAGGIO.attesa) / TEMPI.bevuta);
+            scena.corpo.copertura = t;
+            if (!tessuto) tela.style.opacity = t;
             luce.stoffa = .6 * t;
-            return ms >= TEMPI.bevuta;
+            disegna([[0, 0, raggio.valore, 0]], colore, aspettoGoccia());
+            return t === 1;
         });
         if (scena.annullata) return false;
+        return leggi();
+    }
+
+    // Sopra la misura iniziale la goccia è luce: il bordo è sciolto, le pieghe distese, il colore chiaro.
+    function aspettoGoccia() {
+        const aperta = sfuma((raggio.valore - CRESCITA.inizio) / .24);
+        const aspetto = mescola(ASPETTO.materia, ASPETTO.luce, aperta);
+        aspetto.velo = sfuma(aperta * 2);
+        aspetto.tinta = aperta ? tra(1.5, ASPETTO.luce.tinta, aperta) : 2;
+        return aspetto;
+    }
+
+    // Le tappe si leggono una alla volta mentre il bagliore si allarga.
+    function leggi() {
         fase('lettura');
-        meta = CRESCITA.ascolto;
         rigidezza = CRESCITA.cresce;
         return scorri((ms, dt) => {
             raggio.passo(meta, rigidezza, dt);
-            // la goccia si apre: il bordo si scioglie, le pieghe si distendono, il colore diventa luce
-            const aperta = sfuma((raggio.valore - CRESCITA.inizio) / .24);
-            const aspetto = mescola(ASPETTO.materia, ASPETTO.luce, aperta);
-            aspetto.tinta = tra(2, ASPETTO.luce.tinta, sfuma(aperta * 2.2));
-            disegna([[0, 0, raggio.valore, 0]], colore, aspetto);
-            return coda.passo(ms - TEMPI.respiro, pronto) && raggio.valore > CRESCITA.piena;
+            avanzaAura(dt);
+            const letta = coda.passo(ms - TEMPI.respiro, pronto) && raggio.valore > CRESCITA.piena;
+            if (aura !== null) {
+                disegna([[0, 0, raggio.valore, 0]], colore, aspettoOnda(profiloOnda(aura)));
+                // Se si aspetta il tasto azione l'aura deve essere già intera.
+                return letta && auraCompleta();
+            }
+            disegna([[0, 0, raggio.valore, 0]], colore, aspettoGoccia());
+            return letta;
         });
     }
 
@@ -363,11 +473,11 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
     }
 
     // Il grafico cambia il diametro del disco. Conserviamo l'impaginazione
-    // dell'ultima scelta fino al risucchio, anche quando il titolo va a capo.
+    // dell'ultima scelta, o della bozza, fino al risucchio, anche quando il titolo va a capo.
     async function sfumaLettura() {
         if (riduci) return;
         fase('accumulo');
-        const articolo = testo.querySelector('.rag-scelta');
+        const articolo = testo.querySelector('.rag-scelta, .rag-bozza');
         if (articolo) {
             const { width, fontSize } = getComputedStyle(testo);
             testo.style.width = width;
@@ -377,8 +487,10 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
         // Arriviamo alla misura di partenza dello zoom senza fermare di colpo la molla.
         const raggioLettura = raggio.valore;
         const raggioZoom = raggio.passo(1.28, 2.6, TEMPI.congedo / 1000);
-        inizioColore = performance.now();
-        await scorri(ms => {
+        inizioChiusura = performance.now();
+        aura ??= 0;             // senza un articolo da leggere il colore entra adesso
+        await scorri((ms, dt) => {
+            avanzaAura(dt);
             const t = limita(ms / TEMPI.congedo);
             const r = tra(raggioLettura, raggioZoom, sfuma(t));
             if (!articolo) {
@@ -387,10 +499,9 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
                 if (t === 1) testo.replaceChildren();
             }
             if (!continua.hidden) continua.style.opacity = 1 - sfuma(t);
-            const profilo = profiloOnda(ms);
-            disegna([[0, 0, r, 0]], colore, aspettoOnda(profilo));
+            disegna([[0, 0, r, 0]], colore, aspettoOnda(profiloOnda(aura)));
             return t === 1;
-        }, inizioColore);
+        }, inizioChiusura);
     }
 
     // Il cerchio è la pallina vista da vicinissimo. La camera si allontana: la pallina si stacca dal bordo, entrano le
@@ -404,11 +515,10 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
             return;
         }
         panorama.nascondi(id);
-        const inizioTensione = TEMPI.ritardoBordo + TEMPI.colore;
         // Compensazione fissa del ridimensionamento del disco. Il testo non segue lo zoom.
         if (testo.firstChild) testo.style.transform = 'translate(-50%, -50%) scale(' + 1 / scalaDisco + ')';
-        const [mia, ...altri] = posti.slice(0, 3);
-        const vicino = Math.log(Math.max(1.12, raggio.valore) / mia.raggio), dopo = [];
+        const [mia, ...altri] = posti;
+        const vicino = Math.log(Math.max(1.12, raggio.valore) / mia.raggio);
         const { inizioZoom: inizio, fineZoom: fine } = FINALE;
         const zoom = t => Math.exp(vicino * (1 - t ** inizio) ** fine);
         const zInizio = zoom(0), zRaccordo = zoom(TEMPI.raccordo);
@@ -416,15 +526,15 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
         const p = TEMPI.raccordo ** inizio;
         const velocita = zRaccordo * vicino * inizio * fine * p * (1 - p) ** (fine - 1);
         const implosione = creaImplosione(velocita / (zInizio - zRaccordo));
-        for (const altro of altri) dopo.push({ ...altro, filo: panorama.filo(mia.angolo, altro.angolo) });
-        const finita = await scorri(ms => {
-            const trascorso = ms - inizioTensione;
+        const finita = await scorri((ms, dt) => {
+            avanzaAura(dt);
+            const trascorso = ms - inizioTensione();
             if (testo.firstChild) {
                 const opacita = opacitaArticolo(trascorso);
                 testo.style.opacity = opacita;
                 if (opacita === 0) testo.replaceChildren();
             }
-            const profilo = profiloOnda(ms, implosione);
+            const profilo = profiloOnda(aura, ms, implosione);
             const aspetto = aspettoOnda(profilo);
             const { corsa } = profilo;
             if (!corsa) {
@@ -438,31 +548,19 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
             const sx = mia.x * posa, sy = mia.y * posa;
             const centro = [mia.x - sx / z, mia.y - sy / z];
             const r = mia.raggio * z;
-            const gocce = [[sx, sy, r, 0]];
-            // Se l'opinione tocca altri articoli la goccia si divide, come una cellula: ogni parte va al suo posto e il
-            // collo tra loro si assottiglia fino a diventare il filo che nel disegno unisce i due articoli.
-            // Con più articoli i colli nascono sovrapposti, dello stesso raggio:
-            // un collo già stretto altererebbe di colpo il raggio medio nello shader.
-            const divide = sfuma((t - TEMPI.raccordo) / TEMPI.divisione);
-            const collo = Math.max(.001, r * tra(1, .86, sfuma(corsa)) * (1 - divide) ** 2.6);
-            for (const { x, y, raggio: suo, filo } of dopo) {
-                const vista = ([a, b]) => [(a - centro[0]) * z, (b - centro[1]) * z];
-                const verso = ([a, b]) => [tra(sx, a, divide), tra(sy, b, divide)];
-                const fine = verso(vista([x, y]));
-                gocce.push([...fine, tra(r, suo * z, divide), 0], [sx, sy, collo, 0]);
-                for (let k = 2; k <= 26; k += 3) gocce.push([...verso(vista(filo[k])), collo, 1]);
-                gocce.push([...fine, collo, 1]);
-            }
+            // Se l'opinione tocca altri articoli, le loro palline compaiono al loro posto per dissolvenza,
+            // senza fili, mentre questa raggiunge il suo.
+            if (altri.length) panorama.affiora(id, mia.codice, sfuma((t - TEMPI.raccordo) / TEMPI.divisione));
             // liquida mentre si stacca, rotonda quando arriva
             const fluida = Math.sin(Math.PI * limita((t - .04) / .62)) ** .8;
             aspetto.forma[1] = aspetto.forma[1] * (1 - sfuma(t / .2)) + .095 * fluida * (1 - sfuma((t - .55) / .3));
             const tinta = corsa < 1 ? colore.map((c, i) => tra(c, mia.colore[i], sfuma(corsa))) : mia.colore;
-            disegna(tessuto ? gocce : [gocce[0]], tinta, aspetto);
+            disegna([[sx, sy, r, 0]], tinta, aspetto);
             luce.apertura = 0;
             panorama.guida({ z, centro, scritte: sfuma((2.1 - z) / 1.0) });
             tondo.style.transform = 'scale(' + tra(scalaDisco, 1, sfuma((t - .5) / .5)) + ')';
             return t === 1;
-        }, inizioColore);
+        }, inizioChiusura);
         if (!finita) return;
         // Adesso è una pallina come le altre: la disegna la panoramica.
         panorama.nascondi(null);
@@ -475,7 +573,6 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
         tondo.style.transform = '';
         fase('posa');
         panorama.segnaMia(id, true);
-        panorama.tendi(id);
         panorama.mostra(true);
         await scena.aspetta(TEMPI.posa);
     }
@@ -486,7 +583,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
         panorama.guida(null);
         tessuto?.guidaLuce(null);
         for (const animazione of bevute) animazione.cancel();
-        frase.style.top = frase.style.height = frase.style.opacity = '';
+        frase.style.top = frase.style.height = frase.style.width = frase.style.fontSize = frase.style.lineHeight = frase.style.opacity = '';
         tondo.querySelector('#btnContinua').style.opacity = '';
         testo.style.width = testo.style.transform = '';
         testo.style.removeProperty('--corpo-lettura');

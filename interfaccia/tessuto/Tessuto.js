@@ -387,6 +387,7 @@ export function creaTessuto(tela, opzioni = {}) {
         valori.uCorpi = n ? 1 : 0;
         valori.uForma = corpo?.forma ?? FORMA;
         valori.uVelo = corpo?.velo ?? 0;
+        valori.uCopertura = corpo?.copertura ?? 1;
         valori.uOnda = luceGuidata?.onda ?? ONDA_FERMA;
         valori.uFuori = luceGuidata?.fuori ?? FUORI;
         valori.uCamera = vista?.camera ?? CAMERA;

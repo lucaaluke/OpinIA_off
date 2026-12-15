@@ -214,6 +214,7 @@ uniform vec4 uGocce[${GOCCE_MAX}];           // centro, raggio, legame: 1 con la
 uniform vec4 uTinte[${GOCCE_MAX}];           // il colore di ogni goccia e quanto è tinta
 uniform vec4 uForma;                // morbidezza del bordo, ondulazione (in raggi locali), volume, luce all'interno
 uniform float uVelo;                // 1: il corpo non è materia ma luce colorata, un gradiente senza pieghe né spessore
+uniform float uCopertura;           // quanto il corpo guidato si vede: da 0 a 1 compare per dissolvenza sulla seta
 uniform vec3 uSpirale;              // giro, piega, concentrazione della cresta
 uniform vec3 uCresta;               // spinta radiale, rilievo, luminosità interna
 uniform vec3 uOnda;                 // accumulo dell'opinione: intensità, posizione del fronte, avanzamento
@@ -265,18 +266,20 @@ float corpo(inout vec2 p, float u, float strato) {
     distanza += forma.y * raggio * onda;
     float morbido = min(forma.x, 0.7 * raggio) + 1.2 / u;
     float copre = 1.0 - smoothstep(-morbido, morbido, distanza);
+    if (strato < 0.5) copre *= uCopertura;
     if (copre <= 0.0) return 0.0;
     // la curvatura occupa una fascia lungo il bordo: tutta la goccia se è piccola, solo il margine se è grande
     float fascia = mix(min(0.95 * raggio, 0.34), min(0.95 * raggio, 0.62), velo);
     float bordo = smoothstep(-fascia, 0.0, distanza);
     rilievo = forma.z * bordo * bordo * o / max(length(o), 1e-4);
-    // da velo le pieghe si distendono in una sfumatura sola, più chiara dalla parte della luce
-    verso = vec2(0.60 + 0.34 * dot(clamp(k, -1.0, 1.0), normalize(uDirezioneLuce.xy)), 0.86 * velo);
-    if (strato > 0.5) verso = vec2(0.50, 0.70);                  // un pulsante è più quieto: la sua forma si deve riconoscere
     ingrandimento = clamp(1.0 / raggio, 1.0, 4.5);
     tinta = colore / somma;
     // una tinta oltre 1 è di un corpo opaco (un pulsante): né la luce interna né quella del testo lo schiariscono
     opaca = smoothstep(0.0, 0.5, tinta.a - 1.0);
+    // da velo le pieghe si distendono in una sfumatura sola, più chiara dalla parte della luce
+    verso = vec2(0.60 + 0.34 * dot(clamp(k, -1.0, 1.0), normalize(uDirezioneLuce.xy)), 0.86 * velo);
+    // Un pulsante è più quieto: la sua forma si deve riconoscere. Quando si scioglie in luce lo fa per gradi.
+    verso = mix(verso, vec2(0.50, 0.70), opaca);
     tinta.a = min(tinta.a, 1.0);
     interno = forma.w * (1.0 - bordo) * (1.0 - opaca);
     acceso = 1.0 - opaca;

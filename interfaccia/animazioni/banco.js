@@ -23,7 +23,7 @@ function prova() {
 // Una modifica conclusa riavvia la parte interessata. Durante il trascinamento
 // la sequenza già in corso mantiene i propri tempi fino all'ultimo fotogramma.
 for (const [titolo, campi] of Object.entries(GRUPPI)) {
-    const cartella = pannello.addFolder({ title: titolo, expanded: titolo === 'Tensione e risucchio' });
+    const cartella = pannello.addFolder({ title: titolo, expanded: ['Articolo e aura', 'Bozza', 'Tensione e risucchio'].includes(titolo) });
     for (const [percorso, label, min, max, step] of campi) {
         const [gruppo, chiave] = campo(bozza.parametri, percorso);
         cartella.addBinding(gruppo, chiave, { label, min, max, step }).on('change', ({ value, last }) => {
@@ -31,7 +31,9 @@ for (const [titolo, campi] of Object.entries(GRUPPI)) {
             gruppo[chiave] = Number(value.toFixed(5));
             if (!last) return;
             if (/^(voce|tocco|luce)\./.test(percorso)) modo.value = 'voce';
-            else if (/^(crescita|passaggio)\.|^tempi\.(bevuta|respiro|lettura|ingresso|numero|ritardoTitolo|congedo)/.test(percorso)) modo.value = 'tutto';
+            // Dalla conferma si vedono anche l'articolo e la bozza: chi è già lì ci resta.
+            else if (['Articolo e aura', 'Bozza'].includes(titolo)) { if (modo.value !== 'tutto') modo.value = 'articolo'; }
+            else if (/^(crescita|passaggio)\.|^tempi\.(bevuta|respiro|lettura|numero)/.test(percorso)) modo.value = 'tutto';
             else if (modo.value === 'voce') modo.value = 'finale';
             prova();
         });

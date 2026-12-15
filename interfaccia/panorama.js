@@ -5,7 +5,7 @@
 //   posizione     l'articolo, dentro i 5 gruppi della Costituzione, in senso orario dall'alto
 //   altezza       quante opinioni ha l'articolo: le palline sono tutte uguali, si confrontano a occhio
 //   colore        da quanto tempo è arrivata l'opinione: le ultime sono blu, poi schiariscono verso il lavanda
-//   fili          la stessa opinione che tocca due articoli
+//   più articoli  un'opinione che ne tocca più d'uno ha una pallina su ciascuno
 //   centro        l'articolo più discusso in questo momento, segnato anche sul suo raggio
 //   velo di seta  quanto si parla in quella direzione: si alza verso il centro dove le opinioni sono di più
 // Tutte le misure sono in raggi del disco, con la y verso l'alto come nello shader.
@@ -15,7 +15,6 @@ const BASE = .405, CIMA = .815;                 // dove comincia e dove finisce 
 const PASSO_MAX = .043, PASSO_MIN = .0185;      // da una pallina all'altra; sotto il minimo si scrive "+N"
 const PIENO = .465;                             // raggio della pallina in quote del passo
 const R_NUMERI = .855, R_ARCO = .904, R_TITOLI = .950;
-const R_FILI = .388, R_FILI_FONDO = .268;       // i fili girano attorno al centro, che resta libero per leggere
 const U = 1000;                                 // unità del viewBox per un raggio
 // angoli, in passi da un articolo al successivo: stacco tra due gruppi, stacco largo in basso e in alto, primo articolo
 const STACCO = 12.76 / 5.675, STACCO_LARGO = 21.8 / 5.675, PRIMO = 9.83 / 5.675, STACCHI_LARGHI = new Set([1, 4]);
@@ -43,17 +42,6 @@ function nodo(tag, attributi, padre, testo) {
 function arco(r, a0, a1) {
     return 'M' + punto(r, a0) + 'A' + r * U + ' ' + r * U + ' 0 ' + (Math.abs(a1 - a0) > Math.PI ? 1 : 0) + ' ' + (a1 > a0 ? 1 : 0) + ' ' + punto(r, a1);
 }
-// Un filo tra due articoli: scende verso il centro quanto sono lontani, ma gli gira attorno senza attraversarlo.
-function puntiFilo(a, b) {
-    let d = b - a;
-    d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
-    const fondo = R_FILI - (R_FILI - R_FILI_FONDO) * (.12 + .88 * Math.abs(d) / Math.PI);
-    return Array.from({ length: 29 }, (_, i) => {
-        const t = i / 28;
-        return polare(R_FILI - (R_FILI - fondo) * Math.sin(Math.PI * t) ** .55, a + d * sfuma(t));
-    });
-}
-
 export function creaPanorama({ tessuto, riduci, titoloDi }) {
     const $ = (id) => document.getElementById(id);
     const contenitore = $('tondoGrafico'), vista = $('tondoVista'), svg = $('tondoSpicchi');
@@ -67,9 +55,11 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
     const coloreEta = (quota) => { const t = limita(quota) * 2, i = Math.min(1, Math.floor(t)); return mescola(SCALA[i], SCALA[i + 1], t - i); };
     const css = (c) => 'rgb(' + c.map((x) => Math.round(x * 255)).join(' ') + ')';
 
-    let dati = { voci: [] }, articoli = new Map(), gruppi = [], fili = [], passo = PASSO_MAX;
+    let dati = { voci: [] }, articoli = new Map(), gruppi = [], passo = PASSO_MAX;
     const perle = new Map();             // chiave "id:articolo" → pallina
     let presenza = 0, vPresenza = 0, visibile = false, guidata = null, eroe = null, vince = '';
+    // Mentre l'opinione arriva: la pallina che porta la scena resta nascosta, le altre compaiono con questa opacità.
+    let principale = null, affiorata = 0;
     let densita = new Float32Array(DENSITA), densitaMeta = new Float32Array(DENSITA), vivo = true, riserva = null;
     let mia = null, scritto = '', filaNascosta = null;
 
@@ -128,18 +118,6 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
             });
         }
         for (const [chiave, p] of perle) if (!presenti.has(chiave)) { p.meta = [p.ora[0], p.ora[1], 0, 0]; p.via = true; }
-        // i fili, uniti per coppia di articoli
-        const coppie = new Map();
-        for (const voce of voci) {
-            const codici = voce.articoli.filter((c) => articoli.has(c));
-            for (let i = 1; i < codici.length; i++) {
-                const [a, b] = [codici[0], codici[i]].sort((x, y) => articoli.get(x).angolo - articoli.get(y).angolo);
-                const chiave = a + '|' + b;
-                if (!coppie.has(chiave)) coppie.set(chiave, { a, b, voci: [] });
-                coppie.get(chiave).voci.push(voce);
-            }
-        }
-        fili = Array.from(coppie.values());
         disegnaScritte();
         misuraDensita();
         segnaPrimo();
@@ -177,13 +155,6 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
             const r = BASE + n * passo;
             nodo('circle', { class: 'pano-misura', r: r * U }, misure);
             nodo('text', { class: 'pano-misura-numero', x: 0, y: (-r * U).toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central' }, misure, n);
-        }
-        const intreccio = nodo('g', { class: 'pano-fili' }, scena);
-        for (const f of fili) {
-            const punti = puntiFilo(articoli.get(f.a).angolo, articoli.get(f.b).angolo);
-            f.nodo = nodo('path', { class: 'pano-filo', pathLength: 1, 'stroke-width': (2.2 + 1.5 * (f.voci.length - 1)).toFixed(1),
-                d: 'M' + punti.map(([x, y]) => (x * U).toFixed(1) + ' ' + (-y * U).toFixed(1)).join('L') }, intreccio);
-            f.nodo.style.stroke = css(coloreEta(f.voci.at(-1).quota));
         }
         riserva = tessuto ? null : nodo('g', {}, scena);
         for (const a of articoli.values()) {
@@ -234,11 +205,6 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
     function evidenziaVincitore() {
         for (const a of articoli.values()) a.nodo.classList.toggle('spento', !dentro(a));
         gruppi.forEach((g, i) => g.nodo.classList.toggle('spento', !!vince && articoli.get(vince)?.gruppo !== i));
-        for (const f of fili) {
-            const acceso = !vince || f.a === vince || f.b === vince;
-            f.nodo.classList.toggle('spento', !acceso);
-            f.nodo.classList.toggle('acceso', !!vince && acceso);
-        }
         svg.classList.toggle('con-vincitore', !!vince);
     }
     // i temi più presenti in quello che è in evidenza: [tema, quante opinioni]
@@ -369,8 +335,9 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
                 if (Math.abs(p.ora[k] - meta[k]) < 2e-4 && Math.abs(p.vel[k]) < 2e-3) { p.ora[k] = meta[k]; p.vel[k] = 0; } else fermo = false;
             }
             if (p.via && p.ora[3] < .01) { perle.delete(chiave); continue; }
-            if (p.ora[2] < 1e-4 || eroe === p.id || filaNascosta === p.codice) continue;
-            elenco.push([p.ora[0], p.ora[1], p.ora[2], ...p.colore, limita(p.ora[3]) * sfuma(presenza), p.seme]);
+            const sua = eroe === p.id, opacita = sua ? affiorata : 1;
+            if (p.ora[2] < 1e-4 || (sua && (p.codice === principale || !opacita)) || filaNascosta === p.codice) continue;
+            elenco.push([p.ora[0], p.ora[1], p.ora[2], ...p.colore, limita(p.ora[3]) * sfuma(presenza) * opacita, p.seme]);
         }
         let mossa = false;
         for (let i = 0; i < DENSITA; i++) {
@@ -419,7 +386,9 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
             vivo = true;
         },
         // la pallina di un'opinione che in questo momento è disegnata da chi guida la sequenza
-        nascondi(id) { eroe = id; vivo = true; },
+        nascondi(id) { eroe = id; principale = null; affiorata = 0; vivo = true; },
+        // le altre palline dell'opinione nascosta compaiono al loro posto; codice è quella che porta la scena
+        affiora(id, codice, opacita) { eroe = id; principale = codice; affiorata = opacita; vivo = true; },
         segnaMia(id, anima) { mia = id; segnaMie(anima); },
         // Le palline di un articolo, dalla prima all'ultima arrivata. Chi le prende (provvedimento.js) le disegna da sé.
         fila(codice) {
@@ -436,14 +405,6 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
                 p.ora = [...p.meta];      // è già al suo posto: ci arriva la scena, non la pallina
                 return { codice: p.codice, x: p.meta[0], y: p.meta[1], raggio: p.meta[2], colore: p.colore, angolo: articoli.get(p.codice).angolo };
             });
-        },
-        filo: (a, b) => puntiFilo(a, b),
-        // i fili di un'opinione si tendono dopo che è arrivata
-        tendi(id) {
-            if (riduci) return;
-            for (const f of fili) if (f.voci.some((v) => v.id === id)) {
-                f.nodo.animate([{ strokeDasharray: '0 1' }, { strokeDasharray: '1 0' }], { duration: 1100, easing: 'cubic-bezier(.37, 0, .18, 1)' });
-            }
         },
         get vincitore() { return vince; },
         get quante() { return dati.voci.length; }

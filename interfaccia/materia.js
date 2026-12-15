@@ -1315,7 +1315,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         ragionamento?.chiudi();
         panorama.mostra(false);
         const scena = creaRagionamento({
-            tondo: $('tondo'), tessuto, riduci, parole: frase.nodi, panorama, pulsante: 'btnConferma', colore: panorama.coloreEta(1)
+            tondo: $('tondo'), tessuto, riduci, parole: frase.nodi, panorama, colore: panorama.coloreEta(1)
         });
         ragionamento = scena;
         impostaFase('analisi');

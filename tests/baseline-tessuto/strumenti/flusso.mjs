@@ -33,6 +33,7 @@ const PASSI = [
     ...RIDUCI ? [] : [
         { nome: '08-lettura', aspetta: passaggio('lettura'), attesa: 1500 },
         { nome: '09-associata', aspetta: "document.querySelector('.rag-scelta')", attesa: 1800 },
+        { nome: '09-bozza', aspetta: "document.querySelector('.rag-bozza')", attesa: 3200 },
         { nome: '10-distanza', aspetta: passaggio('distanza'), attesa: 1200 },
         { nome: '10-posa', aspetta: passaggio('posa'), attesa: 500 }
     ],
