@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESET, MOVIMENTO } from '../interfaccia/movimento.js';
 import { GRUPPI, trasferisci, valida } from '../interfaccia/animazioni/parametri.js';
-import { creaCoda, creaImplosione, etichettaBozza, inizioTensione, opacitaArticolo, profiloOnda } from '../interfaccia/ragionamento.js';
+import { creaCoda, creaImplosione, etichettaBozza, inCorso, inizioTensione, opacitaArticolo, profiloOnda,
+    LETTURA, RICERCA, NUOVO_DIRITTO } from '../interfaccia/ragionamento.js';
 
 test('anche con i risultati già pronti ogni tappa si legge dopo la fine del suo ingresso', () => {
     const { lettura } = MOVIMENTO.tempi;
@@ -24,7 +25,7 @@ test('anche con i risultati già pronti ogni tappa si legge dopo la fine del suo
         const fine = scelta + ingresso + lettura.massimo;
         for (const [t, previsto] of [
             [0, 'Le tue parole chiave'], [annuncio, 'concetti'],
-            [ricerca, 'Cerco l’articolo corrispondente'], [ricerca + annuncio, 'candidati'], [scelta, 'scelta']
+            [ricerca, 'Cerco l’articolo corrispondente…'], [ricerca + annuncio, 'candidati'], [scelta, 'scelta']
         ]) {
             const prima = viste.length;
             coda.passo(t - 1, true);
@@ -46,18 +47,18 @@ test('la ricerca già annunciata non si ripete e gli articoli scelti si leggono 
             candidati: () => viste.push('candidati'),
             scelta: elenco => viste.push(elenco.map(s => s.codice).join('+'))
         }, () => {});
-        coda.aggiungi({ testo: 'Cerco l’articolo corrispondente', passa: true });
+        coda.aggiungi({ testo: 'Cerco l’articolo corrispondente…', passa: true });
         if (inAttesa) coda.passo(0, false);
         coda.aggiungi({ tipo: 'candidati', testo: 'Articoli', articoli: [{ codice: '34' }, { codice: '5' }] });
         for (const articolo of ['34', '5']) coda.aggiungi({ tipo: 'scelta', testo: 'Art. ' + articolo, articolo });
         for (let t = 10000; t <= 50000; t += 10000) coda.passo(t, true);
-        assert.deepEqual(viste, ['Cerco l’articolo corrispondente', 'candidati', '34+5']);
+        assert.deepEqual(viste, ['Cerco l’articolo corrispondente…', 'candidati', '34+5']);
     }
 });
 
 test('anche una scelta diretta e un nuovo diritto hanno un annuncio prima del risultato', () => {
     for (const [articolo, titolo, messaggio] of [
-        ['34', 'La scuola', 'Cerco l’articolo corrispondente'],
+        ['34', 'La scuola', 'Cerco l’articolo corrispondente…'],
         [null, 'Spazi verdi', 'Sto scrivendo un nuovo diritto…']
     ]) {
         const viste = [];
@@ -98,7 +99,7 @@ test('un articolo e un nuovo diritto scelti insieme compaiono nella stessa scher
     coda.aggiungi({ tipo: 'scelta', testo: 'Art. 34', articolo: '34', titolo: 'Diritto allo studio', nota: 'Parli di scuola.' });
     coda.aggiungi({ tipo: 'scelta', testo: 'Nuovo', articolo: null, titolo: 'Diritto al verde' });
     for (let t = 0; t <= 40000; t += 10000) coda.passo(t, true);
-    assert.deepEqual(viste, ['Cerco l’articolo corrispondente', 'candidati', '34+nuovo']);
+    assert.deepEqual(viste, ['Cerco l’articolo corrispondente…', 'candidati', '34+nuovo']);
     // La sosta conta le parole di entrambi.
     const sola = creaCoda({ durataIngresso: () => 0, attesa() {}, scelta() {} }, () => {});
     sola.aggiungi({ tipo: 'scelta', testo: 'a', articolo: '34', titolo: 'Uno due' }, true);
@@ -157,6 +158,31 @@ test('dopo gli articoli la bozza arriva con la sua domanda, e effetto e regola s
     assert.equal(coda.passo(t + domanda + sosta, true), true);
 });
 
+test('i messaggi che finiscono con i puntini sono lavori in corso, le etichette no', () => {
+    for (const messaggio of [LETTURA, RICERCA, NUOVO_DIRITTO]) {
+        const { testo, lavoro } = inCorso(messaggio);
+        assert.equal(lavoro, true);
+        assert.match(testo, /\p{L}$/u);
+    }
+    assert.deepEqual(inCorso('Le tue parole chiave'), { testo: 'Le tue parole chiave', lavoro: false });
+    assert.equal(inCorso(etichettaBozza({ codici: ['34'] })).lavoro, false);
+});
+
+test('gli articoli vicini restano finché lo sguardo è passato su tutti', () => {
+    const { lettura, soppesa, ritardoTitolo } = MOVIMENTO.tempi;
+    for (const quanti of [1, 3, 5, 8]) {
+        const coda = creaCoda({ durataIngresso: () => 0, attesa() {}, candidati() {} }, () => {});
+        const articoli = Array.from({ length: quanti }, (_, i) => ({ codice: String(i + 1) }));
+        coda.aggiungi({ tipo: 'candidati', testo: 'Articoli', articoli });
+        const annuncio = Math.max(lettura.altro, ritardoTitolo);
+        coda.passo(0, false);
+        coda.passo(annuncio, false);
+        const sosta = quanti > 1 ? Math.max(lettura.candidati, (quanti + 1) * soppesa) : lettura.candidati;
+        assert.equal(coda.passo(annuncio + sosta - 1, true), false);
+        assert.equal(coda.passo(annuncio + sosta, true), true);
+    }
+});
+
 test('la domanda della bozza nomina gli articoli appena letti, o un nuovo diritto', () => {
     assert.equal(etichettaBozza({ codici: ['34'] }), 'Se la tua voce entrasse nell’articolo 34');
     assert.equal(etichettaBozza({ codici: ['3', '34', '9'] }), 'Se la tua voce entrasse negli articoli 3, 34 e 9');
@@ -196,14 +222,15 @@ test('il banco importa la durata dei vecchi preset come dissolvenza', () => {
     assert.ok(valida(prima));
 });
 
-test('i preset salvati prima della bozza restano validi con i tempi dell’app', () => {
+test('i preset salvati prima della bozza e dello sguardo restano validi con i tempi dell’app', () => {
     const prima = structuredClone(PRESET);
     delete prima.parametri.tempi.scrittura;
+    delete prima.parametri.tempi.soppesa;
     delete prima.parametri.tempi.lettura.bozza;
     delete prima.parametri.tempi.lettura.limiteBozza;
     assert.equal(valida(prima), '');
     const copia = structuredClone(PRESET.parametri);
-    copia.tempi.scrittura = copia.tempi.lettura.bozza = copia.tempi.lettura.limiteBozza = 1;
+    copia.tempi.scrittura = copia.tempi.soppesa = copia.tempi.lettura.bozza = copia.tempi.lettura.limiteBozza = 1;
     trasferisci(prima.parametri, copia);
     assert.deepEqual(copia, PRESET.parametri);
 });

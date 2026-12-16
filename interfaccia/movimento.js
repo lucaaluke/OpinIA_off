@@ -9,8 +9,8 @@ export const PRESET = {
             // Permanenza a ingresso concluso. Il ritardo separa l'etichetta dal risultato.
             // La bozza, effetto e regola, è il testo più lungo: ha un limite suo.
             lettura: { capita: 1450, concetti: 3000, candidati: 2400, scelta: 3500, bozza: 2400, altro: 1600, parola: 140, massimo: 6200, limiteBozza: 9000 },
-            // scrittura: da una parola all'altra della bozza
-            ingresso: 1150, numero: 1450, ritardoTitolo: 700, scrittura: 50, congedo: 420,
+            // scrittura: da una parola all'altra della bozza; soppesa: lo sguardo su ogni articolo vicino
+            ingresso: 1150, numero: 1450, ritardoTitolo: 700, scrittura: 50, soppesa: 560, congedo: 420,
             ritardoBordo: 0, colore: 1030, tensione: 1990, dissolvenzaArticolo: 1400, distanza: 3740,
             raccordo: .39, scatto: 500, divisione: .49, posa: 900
         },

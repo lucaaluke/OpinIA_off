@@ -10,8 +10,15 @@ import { MOVIMENTO } from './movimento.js';
 import { OTTIMIZZAZIONE } from './tessuto/ottimizzazione.js';
 
 export const LETTURA = 'Leggo la tua opinione...';
-export const RICERCA = 'Cerco l’articolo corrispondente';
+export const RICERCA = 'Cerco l’articolo corrispondente…';
 export const NUOVO_DIRITTO = 'Sto scrivendo un nuovo diritto…';
+
+// Un messaggio che finisce con i puntini è un lavoro in corso della macchina. A schermo i puntini scritti diventano
+// tre punti che respirano (.rag-pensa in materia.css) e restano finché il messaggio è in scena.
+const PUNTINI = /\s*(?:\.\.\.|…)$/;
+export function inCorso(testo) {
+    return { testo: testo.replace(PUNTINI, ''), lavoro: PUNTINI.test(testo) };
+}
 
 // La domanda a cui risponde la bozza, con gli articoli appena letti. codici: quelli esistenti; nuovo: c'è un nuovo diritto.
 export function etichettaBozza({ codici = [], nuovo = false } = {}) {
@@ -112,7 +119,36 @@ function creaRacconto(contenitore, riduci) {
         return n;
     };
     const ingresso = { conservaPasso: true, entra: TEMPI.ingresso, scalato: TEMPI.ritardoTitolo };
+    // Lo sguardo sugli articoli vicini, finché arriva la scelta.
+    let sguardo = [];
+    // Chi esce sfuma con il colore che ha in quel momento. Un numero già staccato per il volo
+    // riparte dal colore misurato in scelta(), quindi qui si annulla e basta.
+    function fermaSguardo() {
+        for (const a of sguardo) {
+            try { if (a.effect.target.isConnected) a.commitStyles(); } catch { /* non disegnato: esce comunque */ }
+            a.cancel();
+        }
+        sguardo = [];
+    }
+    // Gli articoli vicini mentre il modello sceglie: lo sguardo passa dall'uno all'altro a passo costante, in ordine di
+    // lettura. Ognuno si accende in un passo e si spegne nel successivo, mentre si accende il vicino. Nessuna sosta:
+    // prima della scelta nessun articolo deve sembrare preferito. Parte a ingresso concluso.
+    function soppesa(riga) {
+        const nodi = Array.from(riga.children);
+        if (riduci || nodi.length < 2) return;
+        const passo = TEMPI.soppesa, giro = passo * nodi.length;
+        const pronto = Math.max(0, ...riga.getAnimations().map(a => a.effect.getComputedTiming().endTime).filter(Number.isFinite));
+        const spento = getComputedStyle(riga).color;
+        const acceso = getComputedStyle(contenitore).color;     // lo stesso del numero scelto
+        const curva = 'cubic-bezier(.45, 0, .55, 1)';
+        const quote = [0, passo / giro, Math.min(1, 2 * passo / giro), 1];
+        const fotogrammi = quote.map((offset, i) => ({ offset, color: i === 1 ? acceso : spento, easing: curva }));
+        nodi.forEach((nodo, i) => {
+            sguardo.push(nodo.animate(fotogrammi, { duration: giro, delay: pronto + i * passo, iterations: Infinity }));
+        });
+    }
     function cambia(scrivi, { conservaPasso = false, ...opzioni } = {}) {
+        fermaSguardo();
         return componi(contenitore, riduci, togli => {
             for (const n of contenitore.querySelectorAll(':scope > :not([data-via])')) {
                 if (conservaPasso && n.classList.contains('rag-passo')) continue;
@@ -126,13 +162,26 @@ function creaRacconto(contenitore, riduci) {
         }, { ...opzioni, inSequenza: true, sfocatura: OTTIMIZZAZIONE.sfocatura });
     }
     return {
+        ferma: fermaSguardo,
         durataIngresso() {
             if (riduci) return 0;
             // Comprende anche lo scorrimento delle righe e il volo del numero scelto.
             const durate = contenitore.getAnimations({ subtree: true }).map(a => a.effect.getComputedTiming().endTime);
             return Math.max(0, ...durate.filter(Number.isFinite));
         },
-        attesa(testo) { cambia(() => crea('rag-passo', testo)); },
+        attesa(messaggio) {
+            const { testo, lavoro } = inCorso(messaggio);
+            cambia(() => {
+                const n = crea('rag-passo', testo);
+                if (!lavoro) return;
+                // Senza larghezza nella riga: il testo resta centrato come senza puntini.
+                const punti = document.createElement('span');
+                punti.className = 'rag-pensa';
+                punti.setAttribute('aria-hidden', 'true');
+                punti.append(...Array.from({ length: 3 }, () => document.createElement('i')));
+                n.append(punti);
+            });
+        },
         risposta(testo) { cambia(() => crea('rag-risposta', testo), ingresso); },
         concetti(elenco) {
             cambia(() => {
@@ -141,8 +190,9 @@ function creaRacconto(contenitore, riduci) {
             }, ingresso);
         },
         candidati(elenco) {
+            let riga;
             cambia(() => {
-                const riga = crea('rag-candidati');
+                riga = crea('rag-candidati');
                 for (const { codice } of elenco) {
                     const s = document.createElement('strong');
                     s.dataset.codice = codice;
@@ -150,6 +200,7 @@ function creaRacconto(contenitore, riduci) {
                     riga.append(s);
                 }
             }, ingresso);
+            soppesa(riga);
         },
         // Uno o più articoli insieme: [{ codice, titolo, nota }]. Ogni numero già tra i candidati passa al suo posto.
         scelta(elenco) {
@@ -288,7 +339,10 @@ export function creaCoda(racconto, alPasso) {
         const parole = risultato?.match(/\S+/g)?.length ?? 0;
         // la bozza è il testo più lungo della sequenza: ha un limite suo
         const limite = tipo === 'bozza' ? lettura.limiteBozza : lettura.massimo;
-        const sosta = Math.min(limite, (lettura[tipo] ?? lettura.altro) + parole * lettura.parola);
+        let sosta = Math.min(limite, (lettura[tipo] ?? lettura.altro) + parole * lettura.parola);
+        // Lo sguardo passa almeno una volta su tutti gli articoli vicini: l'ultimo si spegne un passo dopo essersi acceso.
+        const vicini = tipo === 'candidati' ? t.articoli?.length ?? 0 : 0;
+        if (vicini > 1) sosta = Math.max(sosta, (vicini + 1) * TEMPI.soppesa);
         return ingresso + sosta;
     }
     return {
@@ -579,6 +633,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
     }
 
     function chiudi() {
+        racconto.ferma();
         scena.annulla();
         panorama.nascondi(null);
         panorama.guida(null);

@@ -1305,6 +1305,24 @@ body:has(#tondo[data-ragionamento]) .testata,
 .rag-passo, .rag-candidati { color: var(--inchiostro-2); }
 .rag-candidati { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-xs) var(--space-s); }
 .rag-candidati strong { font: inherit; white-space: nowrap; }
+/* Un lavoro in corso (inCorso in ragionamento.js): tre punti al posto dei puntini scritti. Larghezza zero, così il
+   messaggio resta centrato e i punti pendono a destra, sulla linea di base. Respirano in onda, senza saltare.
+   Mentre il modello sceglie lo sguardo passa sugli articoli vicini (soppesa, tempi.soppesa). */
+.rag-pensa { display: inline-block; inline-size: 0; white-space: nowrap; }
+.rag-pensa i {
+    display: inline-block;
+    inline-size: .15em;
+    block-size: .15em;
+    margin-inline-start: .11em;
+    border-radius: 50%;
+    background: currentColor;
+    animation: rag-pensa 1.35s cubic-bezier(.45, 0, .55, 1) infinite both;
+}
+.rag-pensa i:first-child { margin-inline-start: .09em; }
+.rag-pensa i:nth-child(2) { animation-delay: .18s; }
+.rag-pensa i:nth-child(3) { animation-delay: .36s; }
+@keyframes rag-pensa { 0%, 70%, 100% { opacity: .3; } 35% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rag-pensa i { animation: none; } }
 .rag-scelte { display: flex; flex-direction: column; align-items: center; gap: var(--space-xxl); max-width: 100%; }
 .rag-compatto.rag-scelte { gap: var(--space-m); }
 .rag-concetti, .rag-scelta { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); max-width: 100%; }

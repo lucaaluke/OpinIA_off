@@ -45,6 +45,7 @@ export const GRUPPI = {
         ['tempi.lettura.capita', 'Lettura opinione', 200, 6000, 10],
         ['tempi.lettura.concetti', 'Parole chiave', 200, 10000, 10],
         ['tempi.lettura.candidati', 'Articoli vicini', 200, 10000, 10],
+        ['tempi.soppesa', 'Sguardo per articolo', 200, 2000, 10],
         ['tempi.lettura.altro', 'Altri messaggi', 200, 6000, 10],
         ['tempi.lettura.parola', 'Per parola', 0, 500, 10],
         ['tempi.lettura.massimo', 'Limite lettura', 500, 15000, 10]
@@ -96,8 +97,8 @@ export function campo(parametri, percorso) {
 }
 
 // Nei preset v1 precedenti la durata aveva un altro nome o non era regolabile.
-// I tempi della bozza sono arrivati dopo: se mancano valgono quelli dell'app.
-const AGGIUNTI = new Set(['tempi.scrittura', 'tempi.lettura.bozza', 'tempi.lettura.limiteBozza']);
+// I tempi della bozza e dello sguardo sono arrivati dopo: se mancano valgono quelli dell'app.
+const AGGIUNTI = new Set(['tempi.scrittura', 'tempi.lettura.bozza', 'tempi.lettura.limiteBozza', 'tempi.soppesa']);
 function leggi(parametri, percorso) {
     const [gruppo, chiave] = campo(parametri, percorso);
     if (percorso === 'tempi.dissolvenzaArticolo' && gruppo?.[chiave] === undefined) {
