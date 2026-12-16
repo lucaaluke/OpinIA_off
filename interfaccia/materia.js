@@ -943,7 +943,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     }
     function apriRegistrazione() {
         if (fase !== 'inizio') return;
-        // Il turno chiuso si riapre dopo la domanda finale.
+        // Il turno chiuso si riapre dopo l'ultimo messaggio di accesso.
         if (document.body.dataset.accesso) {
             if (document.body.dataset.accesso !== 'attesa') return;
             const prosegui = $('btnProseguiAccesso');

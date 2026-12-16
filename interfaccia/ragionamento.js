@@ -7,9 +7,10 @@
 import { componi, dissolvi, PASSAGGIO } from './transizioni.js';
 import { ASPETTO, creaMolla, creaScena, limita, mescola, sfuma, tra } from './regia.js';
 import { MOVIMENTO } from './movimento.js';
+import { OTTIMIZZAZIONE } from './tessuto/ottimizzazione.js';
 
 export const LETTURA = 'Leggo la tua opinione...';
-export const RICERCA = 'Cerco il tuo articolo';
+export const RICERCA = 'Cerco l’articolo corrispondente';
 export const NUOVO_DIRITTO = 'Sto scrivendo un nuovo diritto…';
 
 // La domanda a cui risponde la bozza, con gli articoli appena letti. codici: quelli esistenti; nuovo: c'è un nuovo diritto.
@@ -122,7 +123,7 @@ function creaRacconto(contenitore, riduci) {
             if (contenitore.offsetHeight > contenitore.offsetWidth) {
                 contenitore.lastElementChild.classList.add('rag-compatto');
             }
-        }, { ...opzioni, inSequenza: true });
+        }, { ...opzioni, inSequenza: true, sfocatura: OTTIMIZZAZIONE.sfocatura });
     }
     return {
         durataIngresso() {
@@ -366,7 +367,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
                 if (opacity < 1) bevute.push(nodo.animate([{ opacity }, { opacity }], { duration: TEMPI.bevuta, fill: 'both' }));
             }
         }
-        bevute.push(dissolvi(frase));
+        bevute.push(dissolvi(frase, 1, OTTIMIZZAZIONE.sfocatura));
     }
 
     // da: il banco può partire dall'ingresso dell'articolo ('articolo') o dall'ultima schermata già leggibile ('finale'):
@@ -495,7 +496,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
             const r = tra(raggioLettura, raggioZoom, sfuma(t));
             if (!articolo) {
                 testo.style.opacity = 1 - sfuma(t);
-                testo.style.filter = 'blur(' + 6 * t + 'px)';
+                testo.style.filter = 'blur(' + OTTIMIZZAZIONE.sfocatura * t + 'px)';
                 if (t === 1) testo.replaceChildren();
             }
             if (!continua.hidden) continua.style.opacity = 1 - sfuma(t);

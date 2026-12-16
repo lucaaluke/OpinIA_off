@@ -8,6 +8,7 @@ L'app la avvia da `interfaccia/tessuto.js` (`avviaTessuto`, chiamato da `materia
 |---|---|
 | `Tessuto.js` | API pubblica (`creaTessuto`) e composizione a ogni fotogramma: materiale → umore → voce → uniform. |
 | `renderer.js` | Contesto e programma WebGL 1, uniform, misura della tela con tetto di pixel, perdita e ripristino del contesto, disegno. |
+| `ottimizzazione.js` | Tetti di pixel, cadenza del disegno, limite di tempo delle molle e sfocatura dei messaggi. |
 | `shader/vertice.js`, `shader/frammento.js` | Il GLSL della seta, dei corpi fluidi e del velo, esportato come stringa. |
 | `shader/perle.js` | Il GLSL delle palline della panoramica, con la stessa stoffa. |
 | `token.js` | Legge i cinque colori dai token CSS e li normalizza in `#rrggbb` con un canvas 2D. |
@@ -173,7 +174,8 @@ Le opzioni e le proprietà di `imposta` sono le stesse.
 | `tinta` | Numero da 0 a 1 al posto della tinta dell'umore. `0` è valido. | La tinta dell'umore |
 | `pieno` | `true` o `false` al posto del valore "pieno" dell'umore. `false` è valido. | Il valore dell'umore, interpolato |
 | `ridotto` | `true` o `false`: movimento ridotto. | `prefers-reduced-motion`, letto quando il tessuto nasce e quando passi `null`. Come faceva l'app, i cambi non vengono seguiti in diretta. |
-| `risoluzioneMax` | Il tetto di pixel della tela. | `2.4e6` |
+| `ragionamento` | Attiva il disegno adattivo durante la lettura guidata. | `false` |
+| `risoluzioneMax` | Tetto fisso di pixel della tela. Con `null` torna automatico. | Automatico |
 
 - **Aggiornamenti parziali.** `imposta(props)` cambia solo le proprietà che passi; quelle omesse (o `undefined`) restano come sono.
 - **Togliere un override.** Si passa `null`: la proprietà torna alla sua sorgente predefinita.
@@ -188,14 +190,16 @@ Le opzioni e le proprietà di `imposta` sono le stesse.
 1. **Materiale.** I coefficienti di base del preset.
 2. **Umore.** Ogni valore va verso quello dell'umore con `x += (meta − x)·(1 − e^(−dt/1,6))` e si aggancia quando la differenza scende sotto 0,005.
 3. **Voce.** Il volume è seguito da due inseguitori: sale in 0,06 s e scende in 0,35 s, mentre una media lenta (0,45 s) serve a riconoscere le sillabe. Ogni sillaba è una raffica che accelera e alza le pieghe, con il tetto `PIEGHE_MAX` 1,6.
-4. **Uniform.** I valori finali vanno al renderer.
+4. **Disegno.** Se il fotogramma va disegnato, si compongono gli uniform e si inviano al renderer.
 
 Il tempo della seta si integra (`tempo += dt · velocità`): cambiare velocità cambia il passo, non la posizione.
 
 **Movimento ridotto.** Il tempo è fermo e non ci sono raffiche, cupola, increspature né torsione. Si ridisegna solo quando cambia qualcosa di visibile (umore, voce, materiale), poi la tela resta ferma.
 
 **Tela e contesto.**
-- La tela segue la misura del suo contenitore (ResizeObserver) fino a 2,4 milioni di pixel e si ridisegna subito dopo ogni cambio di misura.
+- La tela segue il contenitore (ResizeObserver) fino a 2,4 milioni di pixel e si ridisegna subito dopo ogni cambio di misura. Al primo disegno una perla trasparente prepara anche il programma della panoramica.
+- Da `bevuta` a fine `lettura` la simulazione prosegue a ogni rAF, con disegno a 30 fps e tetto di 700.000 pixel. Se l'intervallo medio tra rAF supera 22 ms in una finestra di 500 ms, il tetto scende a 500.000. Resta così fino ad `accumulo` o all'uscita anticipata. Con movimento ridotto resta la modalità ordinaria. La grana si attenua in proporzione alla scala effettiva rispetto alla tela ordinaria.
+- I valori si regolano in `OTTIMIZZAZIONE`. Per confrontare le risoluzioni, `?pixelMax=700000` fissa il tetto per tutte le fasi dell'app e lascia invariata la cadenza. Senza il parametro torna il comportamento automatico.
 - Se il contesto si perde, la tela resta trasparente. Al ripristino programma e risorse si ricreano sulla stessa tela e la seta ricompare.
 
 ## I parametri del materiale

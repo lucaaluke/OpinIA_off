@@ -24,7 +24,7 @@ test('anche con i risultati già pronti ogni tappa si legge dopo la fine del suo
         const fine = scelta + ingresso + lettura.massimo;
         for (const [t, previsto] of [
             [0, 'Le tue parole chiave'], [annuncio, 'concetti'],
-            [ricerca, 'Cerco il tuo articolo'], [ricerca + annuncio, 'candidati'], [scelta, 'scelta']
+            [ricerca, 'Cerco l’articolo corrispondente'], [ricerca + annuncio, 'candidati'], [scelta, 'scelta']
         ]) {
             const prima = viste.length;
             coda.passo(t - 1, true);
@@ -46,18 +46,18 @@ test('la ricerca già annunciata non si ripete e gli articoli scelti si leggono 
             candidati: () => viste.push('candidati'),
             scelta: elenco => viste.push(elenco.map(s => s.codice).join('+'))
         }, () => {});
-        coda.aggiungi({ testo: 'Cerco il tuo articolo', passa: true });
+        coda.aggiungi({ testo: 'Cerco l’articolo corrispondente', passa: true });
         if (inAttesa) coda.passo(0, false);
         coda.aggiungi({ tipo: 'candidati', testo: 'Articoli', articoli: [{ codice: '34' }, { codice: '5' }] });
         for (const articolo of ['34', '5']) coda.aggiungi({ tipo: 'scelta', testo: 'Art. ' + articolo, articolo });
         for (let t = 10000; t <= 50000; t += 10000) coda.passo(t, true);
-        assert.deepEqual(viste, ['Cerco il tuo articolo', 'candidati', '34+5']);
+        assert.deepEqual(viste, ['Cerco l’articolo corrispondente', 'candidati', '34+5']);
     }
 });
 
 test('anche una scelta diretta e un nuovo diritto hanno un annuncio prima del risultato', () => {
     for (const [articolo, titolo, messaggio] of [
-        ['34', 'La scuola', 'Cerco il tuo articolo'],
+        ['34', 'La scuola', 'Cerco l’articolo corrispondente'],
         [null, 'Spazi verdi', 'Sto scrivendo un nuovo diritto…']
     ]) {
         const viste = [];
@@ -98,7 +98,7 @@ test('un articolo e un nuovo diritto scelti insieme compaiono nella stessa scher
     coda.aggiungi({ tipo: 'scelta', testo: 'Art. 34', articolo: '34', titolo: 'Diritto allo studio', nota: 'Parli di scuola.' });
     coda.aggiungi({ tipo: 'scelta', testo: 'Nuovo', articolo: null, titolo: 'Diritto al verde' });
     for (let t = 0; t <= 40000; t += 10000) coda.passo(t, true);
-    assert.deepEqual(viste, ['Cerco il tuo articolo', 'candidati', '34+nuovo']);
+    assert.deepEqual(viste, ['Cerco l’articolo corrispondente', 'candidati', '34+nuovo']);
     // La sosta conta le parole di entrambi.
     const sola = creaCoda({ durataIngresso: () => 0, attesa() {}, scelta() {} }, () => {});
     sola.aggiungi({ tipo: 'scelta', testo: 'a', articolo: '34', titolo: 'Uno due' }, true);

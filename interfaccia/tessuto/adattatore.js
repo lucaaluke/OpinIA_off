@@ -5,7 +5,9 @@ import { creaTessuto } from './Tessuto.js';
 import { umorePer } from './umori.js';
 import { misuraRighe, misuraSpazioTesto } from './spazioTesto.js';
 
-const MATERIALE = new URLSearchParams(location.search).get('materiale') ?? 'raso';
+const parametri = new URLSearchParams(location.search);
+const MATERIALE = parametri.get('materiale') ?? 'raso';
+const pixelMax = Number(parametri.get('pixelMax'));
 
 // I testi da leggere nel disco, fase per fase: la seta si illumina attorno alle loro righe.
 // Il numero è quanta luce ricevono (1 se manca): il cronometro dell'ascolto ne ha solo un velo.
@@ -40,6 +42,7 @@ export function avviaTessuto(tela, tondo, accesso, riduci) {
         tessuto = creaTessuto(tela, { fase: umore(), ridotto: riduci });
     }
     if (!tessuto.attivo) return;   // senza WebGL la tela resta trasparente e il disco è quello di sempre
+    if (Number.isFinite(pixelMax) && pixelMax >= 1) tessuto.imposta({ risoluzioneMax: pixelMax });
 
     tondo.dataset.seta = '';        // i pulsanti sono gocce disegnate qui: il foglio di stile toglie il loro fondo
 
@@ -76,7 +79,7 @@ export function avviaTessuto(tela, tondo, accesso, riduci) {
     // per fotogramma, dopo che anche i testi della nuova vista sono al loro posto.
     const nelTondo = tela.previousElementSibling;
     const nellAccesso = accesso.querySelector('.accesso-superficie');
-    let richiesta = 0;
+    let richiesta = 0, ragionamento = false;
     function misura() {
         richiesta = 0;
         const { accesso: ingresso, fase, spazioTesto } = corpo.dataset;
@@ -93,6 +96,13 @@ export function avviaTessuto(tela, tondo, accesso, riduci) {
         tessuto.imposta({ fase: umore(), righe, spazioTesto: apertura, pulsanti: misuraPulsanti() });
     }
     function aggiorna() {
+        // Al congedo ('accumulo') la fase del body è ancora 'concetti', ma inizia già il grafico.
+        const scena = tondo.dataset.ragionamento;
+        const lettura = scena === 'bevuta' || scena === 'lettura';
+        if (ragionamento !== lettura) {
+            ragionamento = lettura;
+            tessuto.imposta({ ragionamento });
+        }
         const casa = corpo.dataset.accesso ? nellAccesso : nelTondo;
         if (casa && tela.previousElementSibling !== casa) casa.after(tela);
         if (!richiesta) richiesta = requestAnimationFrame(misura);

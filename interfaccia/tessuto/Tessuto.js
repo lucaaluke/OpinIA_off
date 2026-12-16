@@ -12,6 +12,7 @@ import { PARAMETRI, SHADER, valida, risolvi } from './materiali.js';
 import { UMORI, SPAZIO_TESTO, avvicina, avvicinaUmore } from './umori.js';
 import { VOCE, RAFFICA, PIEGHE_MAX, creaVoce } from './voce.js';
 import { creaRenderer, PIXEL_MAX } from './renderer.js';
+import { creaCadenza, OTTIMIZZAZIONE } from './ottimizzazione.js';
 import { RIGHE_MAX, GOCCE_MAX } from './shader/frammento.js';
 import { MOVIMENTO } from '../movimento.js';
 
@@ -95,8 +96,7 @@ function uniformiDelMateriale(m) {
         uDirezioneLuce: luce,
         uMezzo: [luce[0] / lungaMezzo, luce[1] / lungaMezzo, (luce[2] + 1) / lungaMezzo],
         uEsponenti: [SHADER.esponenti[0] / m.larghezzaRaso, SHADER.esponenti[1] / m.larghezzaLucido],   // più largo, esponente più basso
-        uOrlo: [m.orloDentro, m.orloFuori],
-        uGrana: m.grana
+        uOrlo: [m.orloDentro, m.orloFuori]
     };
     // uSeta: gli uniform valgono i numeri scritti nello shader, che allora usa quelli (vedi SHADER in materiali.js)
     const luceOriginale = m.direzioneLuce === PARAMETRI.direzioneLuce.predefinito && m.altezzaLuce === PARAMETRI.altezzaLuce.predefinito;
@@ -139,11 +139,11 @@ function controlla(props) {
                 if (x === null || (Array.isArray(x) && x.every((p) => p && riga(p.riga) && Object.hasOwn(STILI, p.stile)))) v.pulsanti = x ?? [];
                 else errori.push('pulsanti: serve un elenco di { id, riga: [x, y, metà larghezza, metà altezza], stile: "pieno" o "lieve", tocco } (o null)');
                 break;
-            case 'pieno': case 'ridotto':
+            case 'pieno': case 'ridotto': case 'ragionamento':
                 if (x === null || typeof x === 'boolean') v[k] = x; else errori.push(`${k}: serve true, false o null, non ${JSON.stringify(x)}`);
                 break;
             case 'risoluzioneMax':
-                if (x === null || (typeof x === 'number' && Number.isFinite(x) && x >= 1)) v.risoluzioneMax = x ?? PIXEL_MAX;
+                if (x === null || (typeof x === 'number' && Number.isFinite(x) && x >= 1)) v.risoluzioneMax = x;
                 else errori.push(`risoluzioneMax: serve un numero di pixel (almeno 1) o null, non ${JSON.stringify(x)}`);
                 break;
             default:
@@ -163,7 +163,8 @@ function controlla(props) {
 //   spazioTesto     apertura animata di una luce tonda al centro, 0-1. Con null segue l'umore.
 //   ridotto         movimento ridotto (tempo fermo, niente raffiche, onde, torsione e cupola); senza, si legge
 //                   prefers-reduced-motion quando il tessuto nasce (come faceva l'app) e quando si passa null
-//   risoluzioneMax  il tetto di pixel della tela; predefinito 2,4 milioni
+//   ragionamento    riduce solo il disegno durante la lettura guidata
+//   risoluzioneMax  tetto fisso in pixel; null ripristina quello automatico
 // Restituisce { imposta, reagisci, guidaLuce, prendi, collega, perle, densita, posa, apertura, distruggi, attivo }. attivo è false senza WebGL o con shader non
 // compilati. La tela resta trasparente e imposta non ha effetti visibili. Opzioni non valide lanciano un TypeError.
 export function creaTessuto(tela, opzioni = {}) {
@@ -285,9 +286,12 @@ export function creaTessuto(tela, opzioni = {}) {
     const riposo = creaTocco(0, 0, 0);
     riposo.onda[2] = 1;
     let tocco = riposo, precedente = riposo;
+    const cadenza = creaCadenza();
+    let ragionamento = iniziali.ragionamento ?? false;
+    let tettoFisso = iniziali.risoluzioneMax;
     const renderer = creaRenderer(tela, {
         costanti: { ...leggiColori(), ...uniformiDelMateriale(m) },
-        pixelMax: iniziali.risoluzioneMax ?? PIXEL_MAX,
+        pixelMax: tettoFisso ?? PIXEL_MAX,
         alRidimensiona: () => disegna(performance.now()),
         alRipristino: () => { presenza = 0; }
     });
@@ -341,7 +345,11 @@ export function creaTessuto(tela, opzioni = {}) {
             }
             ridisegna = true;
         }
-        if ('risoluzioneMax' in v) renderer?.cambiaTetto(v.risoluzioneMax);
+        if ('ragionamento' in v) ragionamento = v.ragionamento;
+        if ('risoluzioneMax' in v) {
+            tettoFisso = v.risoluzioneMax;
+            renderer?.cambiaTetto(tettoFisso ?? cadenza.tetto);
+        }
         bersaglio = meta();
     }
     if (!renderer) return { imposta, reagisci, guidaLuce, prendi, collega() {}, perle() {}, densita() {}, posa() {}, get apertura() { return spazio; }, distruggi() { distrutto = true; }, get attivo() { return false; } };
@@ -394,6 +402,7 @@ export function creaTessuto(tela, opzioni = {}) {
         valori.uVista = vista?.perle ?? CAMERA;
         valori.uSollevata = vista?.sollevata ?? 0;
         valori.uTempo = tempo;
+        valori.uGrana = m.grana * renderer.scalaGrana;
         valori.uTensione = riduci ? 0 : tensione;
         valori.uFaseOnde = faseOnde;
         valori.uPresenza = presenza;
@@ -421,7 +430,7 @@ export function creaTessuto(tela, opzioni = {}) {
     function frame(ora) {
         if (distrutto) return;
         richiesta = requestAnimationFrame(frame);
-        const dt = Math.min(.05, Math.max(0, (ora - tPrec) / 1000));
+        const dt = Math.min(OTTIMIZZAZIONE.dtMax, Math.max(0, ora - tPrec)) / 1000;
         tPrec = ora;
         // chi guida la sequenza e la panoramica si aggiornano qui, così tutto quello che si vede è dello stesso istante
         luceGuidata?.passo?.(ora);
@@ -457,7 +466,11 @@ export function creaTessuto(tela, opzioni = {}) {
             tempo += passo * (stato.velocita + VOCE.velocita * voce.voce + RAFFICA.velocita * voce.raffica) * m.velocita;
             faseOnde += passo * stato.verso * VELOCITA_ONDE * (1 + voce.voce) * m.velocita;
         }
-        disegna(ora);
+        // Anche nei frame saltati la simulazione è già avanzata. Il resize ridisegna subito,
+        // quindi in quel caso non serve un secondo passaggio sullo stesso buffer.
+        const mostra = cadenza.passo(ora, ragionamento && !riduci);
+        const ridimensionato = renderer.cambiaTetto(tettoFisso ?? cadenza.tetto);
+        if (mostra && !ridimensionato) disegna(ora);
         ridisegna = false;
     }
     richiesta = requestAnimationFrame(frame);

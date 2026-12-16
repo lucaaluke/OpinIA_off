@@ -1,6 +1,7 @@
 // Quello che hanno in comune le due sequenze guidate, l'opinione che diventa pallina (ragionamento.js) e le palline che
 // diventano provvedimento (provvedimento.js): un corpo di luce sul tessuto e un orologio solo per tutto quello che si muove.
 import { leggiColori } from './tessuto/token.js';
+import { OTTIMIZZAZIONE } from './tessuto/ottimizzazione.js';
 
 export const limita = t => Math.min(1, Math.max(0, t));
 export const tra = (a, b, t) => a + (b - a) * t;
@@ -59,7 +60,7 @@ export function creaScena(tessuto) {
                 const zero = origine ?? inizio;
                 const frame = ora => {
                     try {
-                        const dt = Math.min(.05, Math.max(0, (ora - prec) / 1000));
+                        const dt = Math.min(OTTIMIZZAZIONE.dtMax, Math.max(0, ora - prec)) / 1000;
                         prec = ora;
                         if (passo(Math.max(0, ora - zero), dt)) { if (luce.passo === frame) luce.passo = null; sblocchi.delete(resolve); resolve(true); }
                         else if (!tessuto) richiesta = requestAnimationFrame(frame);

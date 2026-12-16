@@ -924,9 +924,6 @@ body[data-fase="panoramica"][data-livello="articoli"] .sezione { opacity: 1; tra
     display: block;
     transition-property: none;
 }
-.accesso-parentesi.sinistra { clip-path: inset(0 56.3% 0 0); }
-.accesso-parentesi.destra { clip-path: inset(0 0 0 56%); }
-.accesso-quadrato { clip-path: inset(0 44% 0 43.6%); }
 .accesso-messaggio {
     position: absolute;
     display: grid;
@@ -945,13 +942,12 @@ body[data-accesso="cerchi"] .accesso:has(#btnAccessoRegistra:enabled) { cursor: 
     padding: var(--space-xs) 0;
     border: 0;
     background: transparent;
-    font-size: clamp(var(--font-size-1), calc(var(--diametro-accesso) * .046), var(--font-size-7));
+    font-size: clamp(var(--font-size-1), calc(var(--diametro-accesso) * .042), var(--font-size-7));
     line-height: 1.18;
     font-weight: var(--font-weight-medium);
     text-align: center;
     text-wrap: balance;
 }
-#accessoSaluto { font-size: min(var(--font-size-7), calc(var(--diametro-accesso) * .065)); }
 .accesso-indicazione { font-size: clamp(var(--font-size-1), calc(var(--diametro-accesso) * .039), var(--font-size-7)); }
 .accesso-messaggio button:enabled { pointer-events: auto; cursor: pointer; }
 .accesso-messaggio button:focus-visible {

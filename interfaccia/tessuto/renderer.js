@@ -1,8 +1,9 @@
 import { VERTICE } from './shader/vertice.js';
 import { FRAMMENTO } from './shader/frammento.js';
 import { VERTICE_PERLE, FRAMMENTO_PERLE, PERLA, PERLA_FLOAT } from './shader/perle.js';
+import { OTTIMIZZAZIONE } from './ottimizzazione.js';
 
-export const PIXEL_MAX = 2.4e6;                // oltre, il tessuto si disegna più piccolo: è morbido e non si nota
+export const PIXEL_MAX = OTTIMIZZAZIONE.pixelMax;
 export const DENSITA = 64;                     // le direzioni della panoramica in cui si misura quanto si parla
 
 function compila(gl, tipo, sorgente) {
@@ -26,6 +27,7 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
 
     const costanti = { ...iniziali };
     let seta = null, perle = null, densita = null;
+    let primaPerla = true, scalaGrana = 1;
     let dati = new Float32Array(0), quante = 0, datiNuovi = false, misurata = new Float32Array(DENSITA);
 
     function programma(vertice, frammento) {
@@ -74,7 +76,7 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
                 gl.useProgram(p);
                 for (const [nome, valore] of Object.entries(costanti)) uniforme(u, nome, valore);
             }
-            datiNuovi = true;
+            primaPerla = datiNuovi = true;
             return true;
         } catch (e) {
             console.error('Tessuto: shader non compilati', e);
@@ -97,6 +99,10 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
         gl.enableVertexAttribArray(seta.punto);
         gl.vertexAttribPointer(seta.punto, 2, gl.FLOAT, false, 0, 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        // Il primo draw prepara anche la pipeline delle perle. Opacità zero, nessun frammento visibile.
+        const prova = primaPerla && !quante;
+        primaPerla = false;
+        if (prova) aggiornaPerle([[0, 0, 1 / tela.width, 0, 0, 0, 0, 0]]);
         if (!quante) return;
         gl.useProgram(perle.p);
         gl.uniform2f(perle.u.uRis, tela.width, tela.height);
@@ -114,6 +120,7 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
         gl.drawArrays(gl.TRIANGLES, 0, quante * 6);
         gl.disable(gl.BLEND);
         for (const [posto] of perle.attributi) gl.disableVertexAttribArray(posto);
+        if (prova) aggiornaPerle([]);
     }
     // elenco: [x, y, raggio, r, g, b, opacità, seme] per ogni pallina, in raggi del disco
     const ANGOLI = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
@@ -142,19 +149,23 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
         misura = [w, h];
         const dpr = window.devicePixelRatio || 1;
         const scala = Math.min(dpr, Math.sqrt(pixelMax / Math.max(1, w * h)));
+        // Conta la perdita rispetto alla misura ordinaria dello stesso disco, anche a DPR basso.
+        scalaGrana = Math.min(1, scala / Math.min(dpr, Math.sqrt(PIXEL_MAX / (w * h))));
         const W = Math.max(1, Math.round(w * scala)), H = Math.max(1, Math.round(h * scala));
         if (tela.width === W && tela.height === H) return;
         tela.width = W;
         tela.height = H;
         gl.viewport(0, 0, W, H);
         if (pronto) alRidimensiona();   // subito: una tela ridimensionata è vuota
+        return pronto;
     }
     const osserva = new ResizeObserver(([m]) => adatta(m.contentRect.width, m.contentRect.height));
     osserva.observe(tela);
     // un tetto nuovo vale subito, con l'ultima misura nota
     function cambiaTetto(n) {
+        if (pixelMax === n) return false;
         pixelMax = n;
-        if (misura) adatta(...misura);
+        return misura && adatta(...misura);
     }
 
     // se la scheda grafica perde il contesto la tela si svuota (resta il disco di sempre) e la seta torna appena può
@@ -194,5 +205,6 @@ export function creaRenderer(tela, { costanti: iniziali, pixelMax = PIXEL_MAX, a
         pronto = false;
     }
 
-    return { get pronto() { return pronto; }, disegna, aggiorna, aggiornaPerle, aggiornaDensita, cambiaTetto, distruggi };
+    return { get pronto() { return pronto; }, get scalaGrana() { return scalaGrana; },
+        disegna, aggiorna, aggiornaPerle, aggiornaDensita, cambiaTetto, distruggi };
 }
