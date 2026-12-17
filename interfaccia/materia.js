@@ -1,5 +1,5 @@
 /* OpinIA — logica dell'interfaccia
- * Fasi della voce: grafico -> pronto -> ascolto -> trascrizione -> conferma -> analisi -> concetti -> grafico
+ * Fasi della voce: grafico -> pronto -> ascolto -> analisi (la trascrizione si fa intanto, senza conferma) -> concetti -> grafico
  *       panoramica <-> dettaglio (clic su un organismo, sul registro o sugli articoli più discussi)
  * Le rotte del server sono le stesse di sempre: /trascrivi, /analizza, /dati, /provvedimento/<codice>, /provvedimenti,
  * /test_td, /azzera, più /articoli (titolo e argomento breve di ogni articolo).
@@ -30,7 +30,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     const tessuto = avviaTessuto($('tessuto'), $('tondo'), $('accesso'), riduci);
     const animaGesto = tessuto?.reagisci;
     const transizioni = creaTransizioni($('tondo'), riduci);
-    const frase = creaFrase($('tondoFrase'), riduci, () => fase === 'ascolto' || fase === 'trascrizione', transizioni.sciogliParola);
+    const frase = creaFrase($('tondoFrase'), riduci, () => fase === 'ascolto', transizioni.sciogliParola);
     // da chiamare prima di cambiare quello che si vede: i testi vecchi si sciolgono, i nuovi emergono, gli altri scivolano
     function passaggio() {
         transizioni.prepara();
@@ -45,12 +45,12 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
 
     // ==================================================================== fasi
     const GRUPPI = {
-        inizio: 'inizio', panoramica: 'riposo', pronto: 'voce', ascolto: 'voce', trascrizione: 'voce', conferma: 'voce', avviso: 'voce',
+        inizio: 'inizio', panoramica: 'riposo', pronto: 'voce', ascolto: 'voce', avviso: 'voce',
         analisi: 'lettura', concetti: 'lettura', esito: 'esito', dettaglio: 'dettaglio'
     };
     const TESTI_CERCHIO = {
-        inizio: ['INIZIA A', 'PARLARE'], pronto: ['INIZIA A', 'PARLARE'], panoramica: ['INIZIA A', 'PARLARE'], ascolto: ['TOCCA PER', 'FINIRE'], trascrizione: ['TRASCRIVO'],
-        conferma: ['È GIUSTO?'], avviso: ['RIPROVA'], analisi: [''], concetti: [''], esito: ['PARLA', 'ANCORA'], dettaglio: ['INIZIA A', 'PARLARE']
+        inizio: ['INIZIA A', 'PARLARE'], pronto: ['INIZIA A', 'PARLARE'], panoramica: ['INIZIA A', 'PARLARE'], ascolto: ['TOCCA PER', 'FINIRE'],
+        avviso: ['RIPROVA'], analisi: [''], concetti: [''], esito: ['PARLA', 'ANCORA'], dettaglio: ['INIZIA A', 'PARLARE']
     };
     let fase = 'inizio';
     let contestoRegistrazione = null;
@@ -79,8 +79,8 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         if (registrazione) {
             const ascolto = nuova === 'ascolto';
             const comando = $('btnRec');
-            comando.textContent = ascolto ? '' : 'Tieni premuto per registrare';
-            comando.setAttribute('aria-label', ascolto ? 'Ferma la registrazione' : 'Tieni premuto per registrare. Puoi anche fare clic per iniziare.');
+            comando.textContent = ascolto ? '' : 'Clicca il pulsante per registrare';
+            comando.setAttribute('aria-label', ascolto ? 'Ferma la registrazione' : 'Clicca il pulsante per registrare');
             contestoRegistrazione = animaRegistrazione($('tondo'), nuova, riduci);
         }
         if (nuova !== 'panoramica' && nuova !== 'dettaglio') document.body.classList.remove('sopra-organismo');
@@ -119,7 +119,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     let organismi = [], perChiave = {}, articoli = {};
     let ultimoIdLetto = 0, primaLettura = true, generazione = 0, ultimoItem = null;
     let focus = null;                  // organismo protagonista (concetti, esito, dettaglio)
-    let attesa = null;                 // l'opinione appena confermata: la sua cellula aspetta i concetti
+    let attesa = null;                 // l'opinione appena detta: la sua cellula aspetta i concetti
     let layoutSporco = true, unita = 40;
     // primo livello della panoramica: i 5 gruppi della Costituzione, ciascuno come un grande organismo
     // in cui ogni cellula è un suo articolo; entrando in un gruppo si vedono i suoi articoli
@@ -262,7 +262,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
 
     // letture di /dati in fila: una lettura richiesta dopo un invio vede sicuramente la nuova opinione
     let catena = Promise.resolve(), inCoda = 0;
-    const tondoInMovimento = () => ['ascolto', 'trascrizione', 'conferma', 'analisi', 'concetti'].includes(fase);
+    const tondoInMovimento = () => ['ascolto', 'analisi', 'concetti'].includes(fase);
     function controllaNuoviDati(forza) {
         if (!forza && (inCoda > 1 || tondoInMovimento())) return catena;
         inCoda++;
@@ -750,7 +750,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
 
     // ==================================================================== 01 voce
     let registratore = null, flussoMic = null, contestoAudio = null, analizzatore = null, datiLivello = null;
-    let riconoscimento = null, testoLive = '', testoDaConfermare = null;
+    let riconoscimento = null, testoLive = '';
     let inizioAscolto = 0, durataAscolto = 0, timerFine = 0, cicloLivello = 0;
     let avvioAscoltoInCorso = false, ascoltoDaArduino = false;
     let arduinoCollegato = false, pulsanteRegistrazionePremuto = false;
@@ -777,7 +777,6 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         $('tondoStato').textContent = '';
         $('tondo').classList.remove('diviso', 'anello-attivo', 'grafico-grande');
         $('tondoTempo').textContent = tempoRestante(DURATA_MAX_SECONDI);
-        scriviTempo($('recTempoResiduo'), tempoPanoramica(DURATA_MAX_SECONDI).slice(1));
         aggiornaIndicatoreRegistrazione(0);
     }
     function tempoRestante(secondi) {
@@ -797,34 +796,16 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
 
     // ---------------------------------------------------------------- messaggi dal server
     const MESSAGGI_PASSI = {
-        coda: 'Un attimo, sto finendo un’altra opinione…',
-        trascrizione: 'Sto trascrivendo la tua voce…',
         concetti: LETTURA,
         articolo: RICERCA,
         nuovo_diritto: NUOVO_DIRITTO
     };
     const INTERVALLO_AVANZAMENTO_MS = 300;
     let elaborazione = null;
-    // il passo in corso, in basso, con il riflesso che scorre
-    function scriviElaborazione(testo) {
-        const p = $('tondoElabora');
-        const prima = p.querySelector('.elabora-passo');
-        if (prima && prima.textContent === testo) return;
-        passaggio();
-        const s = document.createElement('span');   // un elemento nuovo: il messaggio entra di nuovo con la sua animazione
-        s.className = 'elabora-passo';
-        s.textContent = testo;
-        if (prima) prima.replaceWith(s);
-        else p.appendChild(s);
-    }
 
     // Le letture di /avanzamento contengono anche le tappe già mostrate.
     function riceviTappe(e, dati) {
         const passo = MESSAGGI_PASSI[dati?.passo];
-        if (!e.scena) {
-            if (passo) scriviElaborazione(passo);
-            return;
-        }
         const tappe = dati?.tappe || [];
         for (const tappa of tappe.slice(e.ricevute)) {
             if (tappa.tipo === 'scelta') e.scelta = true;
@@ -851,16 +832,13 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         if (window.crypto?.randomUUID) return crypto.randomUUID();
         return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
     }
-    // messaggio: quello mostrato finché il server non dice il primo passo. Restituisce la chiave da mandare al server.
-    function avviaElaborazione(messaggio, scena = null) {
+    // Le tappe del server entrano nel ragionamento (scena). messaggio: il primo lavoro, finché il server non dice il primo
+    // passo. Restituisce la chiave da mandare al server.
+    function avviaElaborazione(messaggio, scena) {
         chiudiElaborazione();
         const e = { chiave: chiaveAvanzamento(), timer: 0, finita: false, scena, ricevute: 0, scelta: false, candidati: false };
         elaborazione = e;
-        if (scena) scena.aggiungi({ tipo: 'capita', testo: messaggio, passa: true });
-        else {
-            $('tondoElabora').replaceChildren();
-            scriviElaborazione(messaggio);
-        }
+        scena.aggiungi({ tipo: 'capita', testo: messaggio, passa: true });
         const leggi = async () => {
             if (elaborazione !== e || e.finita) return;
             try {
@@ -901,7 +879,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     function aggiornaAnello(ora) {
         let p;
         if (fase === 'ascolto') p = (ora - inizioAscolto) / 1000 / DURATA_MAX_SECONDI;
-        else if (fase === 'conferma' || fase === 'avviso' || fase === 'trascrizione') p = durataAscolto / DURATA_MAX_SECONDI;
+        else if (fase === 'avviso') p = durataAscolto / DURATA_MAX_SECONDI;
         else return;
         p = limita(p, 0.004, 1);
         if (fase === 'ascolto') {
@@ -948,8 +926,8 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
             if (document.body.dataset.accesso !== 'attesa') return;
             const prosegui = $('btnProseguiAccesso');
             prosegui.disabled = true;
-            $('accessoSaluto').hidden = false;
-            $('accessoVoce').hidden = true;
+            // si riparte dal primo messaggio
+            Array.from(prosegui.children).forEach((messaggio, i) => { messaggio.hidden = i > 0; });
             document.body.dataset.accesso = 'saluto';
             contestoAccesso = animaAccesso($('accesso'), () => {
                 prosegui.disabled = false;
@@ -1002,7 +980,6 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         $('volo').replaceChildren();
         rilasciaOpinioneInAttesa();
         focus = null;
-        testoDaConfermare = null;
         const pezzi = [];
         flussoMic = flusso;
         registratore = new MediaRecorder(flusso);
@@ -1036,16 +1013,14 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         if (flussoMic) flussoMic.getTracks().forEach((t) => t.stop());
         flussoMic = null;
     }
+    // Niente conferma: quando la persona ha finito le sue parole si sciolgono nella luce e la macchina comincia subito a
+    // leggere. La trascrizione definitiva si fa mentre scorrono le prime frasi del ragionamento (trascrivi, inviaOpinione).
     function fermaAscolto() {
-        const detto = frase.testo;      // anche le parole ancora provvisorie restano in vista fino al testo definitivo
         durataAscolto = (performance.now() - inizioAscolto) / 1000;
         aggiornaIndicatoreRegistrazione(durataAscolto / DURATA_MAX_SECONDI);
-        impostaFase('trascrizione');
-        $('tondo').classList.add('anello-attivo');      // la persona ha finito di parlare: l'anello compare e gira
-        $('anello').classList.add('gira');
-        scriviAnello('TRASCRIVO', detto);
-        avviaElaborazione(MESSAGGI_PASSI.trascrizione);
-        chiudiMicrofono();
+        ++sequenza;
+        avviaElaborazione(MESSAGGI_PASSI.concetti, avviaRagionamento());
+        chiudiMicrofono();          // il registratore si ferma e passa l'audio a trascrivi
     }
     function annullaAscolto() {
         if (registratore) registratore.annullato = true;
@@ -1054,7 +1029,6 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     }
 
     function azioneArduino() {
-        if (fase === 'conferma' && testoDaConfermare) return confermaInvio;
         if (fase === 'concetti') return proseguiDaiConcetti;
         if (fase === 'inizio' && turnoStato && !ffInCorso) return avantiVeloce;
         return null;
@@ -1086,7 +1060,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
                 if (pulsanteRegistrazionePremuto) break;
                 animaGesto?.();
                 pulsanteRegistrazionePremuto = true;
-                if ((fase === 'pronto' || fase === 'avviso' || fase === 'conferma') && puoParlare()) avviaAscolto(true);
+                if ((fase === 'pronto' || fase === 'avviso') && puoParlare()) avviaAscolto(true);
                 break;
             case 'R2':
                 if (pulsanteRegistrazionePremuto) animaGesto?.();
@@ -1215,33 +1189,22 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         if (riconoscimento) { const r = riconoscimento; riconoscimento = null; try { r.stop(); } catch (e) {} }
     }
 
+    // Mentre il ragionamento è già cominciato. Il testo trascritto va subito all'analisi, senza farlo rileggere.
     async function trascrivi(audio) {
+        const mio = sequenza, scena = ragionamento;
+        const vivo = () => mio === sequenza && scena && scena === ragionamento;
         const fd = new FormData();
         fd.append('audio', audio, 'audio.webm');
         fd.append('live_fallback', testoLive.trim());
-        const intestazioni = elaborazione ? { 'X-Avanzamento': elaborazione.chiave } : {};
         try {
-            const res = await fetch('/trascrivi', { method: 'POST', body: fd, headers: intestazioni });
+            const res = await fetch('/trascrivi', { method: 'POST', body: fd });
             const dati = await res.json();
-            if (fase !== 'trascrizione') return;                     // nel frattempo si è tornati indietro
-            if (res.ok && dati.testo) {
-                chiudiElaborazione();
-                testoDaConfermare = String(dati.testo);
-                impostaFase('conferma');
-                $('anello').classList.remove('gira');
-                scriviAnello(arduinoCollegato ? 'CONTROLLA IL TESTO E PREMI IL TASTO AZIONE PER INVIARE' : 'HO CAPITO COSÌ — CONTROLLA PRIMA DI INVIARE', testoDaConfermare);
-                $('tondoFrase').scrollTop = 0;
-            } else {
-                avvisa((dati && dati.errore) || 'Non sono riuscito a capire. Riprova.');
-            }
+            if (!vivo()) return;                     // nel frattempo si è tornati indietro
+            if (res.ok && dati.testo) inviaOpinione(String(dati.testo), scena, mio);
+            else avvisa((dati && dati.errore) || 'Non sono riuscito a capire. Riprova.');
         } catch (e) {
-            if (fase === 'trascrizione') avvisa('Il servizio non risponde. Riprova tra poco.');
+            if (vivo()) avvisa('Il servizio non risponde. Riprova tra poco.');
         }
-    }
-
-    function riregistra() {
-        if (fase !== 'conferma') return;
-        avviaAscolto();
     }
 
     // ==================================================================== 02 interpretazione
@@ -1251,24 +1214,21 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         p.style.setProperty('--fs', dimensionePerLunghezza(testo, [[160, '26px'], [280, '22px'], [450, '18px'], [99999, '15px']]));
     }
 
-    async function confermaInvio() {
-        if (fase !== 'conferma' || !testoDaConfermare) return;
-        const testo = testoDaConfermare;
-        const mio = ++sequenza;
+    // scena: il ragionamento cominciato alla fine dell'ascolto, che legge già le tappe dell'elaborazione in corso
+    async function inviaOpinione(testo, scena, mio) {
+        let archiviata = false;
         attesa = { testo, celle: [] };
-        const scena = avviaRagionamento();
-        const chiave = avviaElaborazione(MESSAGGI_PASSI.concetti, scena);
         $('letturaEtichetta').textContent = LETTURA;
         scriviLettura(testo, null);
         try {
             const res = await fetch('/analizza', {
-                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Avanzamento': chiave },
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Avanzamento': elaborazione?.chiave ?? '' },
                 body: JSON.stringify({ testo: testo })
             });
             const dati = await res.json();
             if (mio !== sequenza) return;
             if (res.ok) {
-                testoDaConfermare = null;
+                archiviata = true;
                 if (attesa) attesa.testo = dati.testo;
                 const turnoPronto = leggiTurno();
                 await ultimeTappe();
@@ -1276,29 +1236,23 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
                 const scelta = elaborazione?.scelta;
                 chiudiElaborazione();
                 await rivelaContributo(scena, dati, mio, turnoPronto, scelta);
-            } else if (res.status === 503) {
-                chiudiElaborazione();
-                attesa = null;
-                impostaFase('conferma');
-                scriviAnello('ANALISI NON DISPONIBILE ORA — RIPROVA TRA POCO', testo);
             } else {
                 attesa = null;
-                testoDaConfermare = null;
-                avvisa((dati && dati.errore) || 'Questa opinione non può essere inserita.');
+                avvisa(res.status === 503 ? 'L’analisi non è disponibile ora. Riprova tra poco.'
+                    : (dati && dati.errore) || 'Questa opinione non può essere inserita.');
             }
         } catch (e) {
             if (mio !== sequenza) return;
             chiudiElaborazione();
             // Un problema grafico dopo il salvataggio non deve suggerire un secondo invio.
-            if (!testoDaConfermare) {
+            if (archiviata) {
                 console.error('Rivelazione del grafico interrotta', e);
                 tornaInizio();
                 controllaNuoviDati(true);
                 return;
             }
             attesa = null;
-            impostaFase('conferma');
-            scriviAnello('IL SERVIZIO NON RISPONDE — RIPROVA', testo);
+            avvisa('Il servizio non risponde. Riprova tra poco.');
         }
     }
 
@@ -1453,25 +1407,6 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
             const res = await fetch('/turno', { cache: 'no-store' });
             if (res.ok) applicaTurno(await res.json());
         } catch (e) {}
-    }
-    // un conto alla rovescia in minuti, secondi e centesimi ("11:27:00"), oggi usato dal tempo della registrazione.
-    // Ogni cifra sta in una casella di larghezza fissa: il carattere non ha cifre tabellari (lo "0" è largo quasi il doppio
-    // dell'"1") e il timer è centrato, quindi con il testo semplice ogni cifra nuova lo farebbe saltare avanti e indietro.
-    function scriviTempo(el, testo) {
-        if (el.dataset.testo === testo) return;
-        if (el.children.length !== testo.length) {
-            el.replaceChildren(...Array.from(testo, (c) => {
-                const casella = document.createElement('span');
-                casella.className = c === ':' ? 'pano-due-punti' : 'pano-cifra';
-                return casella;
-            }));
-        }
-        Array.from(testo).forEach((c, i) => { if (el.children[i].textContent !== c) el.children[i].textContent = c; });
-        el.dataset.testo = testo;
-    }
-    function tempoPanoramica(secondi) {
-        const centesimi = Math.max(0, Math.ceil(secondi * 100));
-        return due(Math.floor(centesimi / 6000)) + ':' + due(Math.floor(centesimi / 100) % 60) + ':' + due(centesimi % 100);
     }
     // la schermata di riposo (e finale): il grafico del turno, oppure il provvedimento se il turno è concluso
     function mostraRiposo() {
@@ -1697,7 +1632,6 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         $('volo').replaceChildren();
         rilasciaOpinioneInAttesa();
         focus = null;
-        testoDaConfermare = null;
         impostaFase(destinazione);
     }
     const tornaPanoramica = () => torna('panoramica');
@@ -1864,16 +1798,19 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
             contestoRegistrazione?.revert();
         }
     });
+    // I messaggi dell'accesso, uno per tocco, nell'ordine di materia.html. Dopo l'ultimo, l'invito a registrare.
     $('btnProseguiAccesso').addEventListener('click', (evento) => {
         const pulsante = evento.currentTarget;
-        const voce = $('accessoVoce');
+        const messaggi = Array.from(pulsante.children);
+        const attuale = messaggi.find(m => !m.hidden);
+        const seguente = messaggi[messaggi.indexOf(attuale) + 1];
         const avevaFocus = document.activeElement === pulsante;
         pulsante.disabled = true;
-        const prossimo = voce.hidden ? pulsante : $('btnAccessoRegistra');
+        const prossimo = seguente ? pulsante : $('btnAccessoRegistra');
         sfumaTestoAccesso(contestoAccesso, pulsante.parentElement, () => {
-            if (voce.hidden) {
-                $('accessoSaluto').hidden = true;
-                voce.hidden = false;
+            if (seguente) {
+                attuale.hidden = true;
+                seguente.hidden = false;
             } else {
                 document.body.dataset.accesso = 'cerchi';
             }
@@ -1905,8 +1842,6 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     // Il cerchio apre la registrazione dal grafico e avvia o ferma l'ascolto.
     $('tondoDisco').addEventListener('click', (e) => { if (!e.target.closest('button')) premiCerchio(); });
     $('btnTurno').addEventListener('click', (e) => { e.currentTarget.blur(); avantiVeloce(); });
-    $('btnConferma').addEventListener('click', confermaInvio);
-    $('btnRiregistra').addEventListener('click', riregistra);
     $('btnContinua').addEventListener('click', () => proseguiDaiConcetti?.());
     $('btnEsitoTurno').addEventListener('click', apriEsitoTurno);
     $('btnPausa').addEventListener('click', alternaPausa);
@@ -1954,7 +1889,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         else if (provvedimento.aperto) lasciaProvvedimento();
         else if (fase === 'dettaglio') chiudiDettaglio();
         else if (fase === 'ascolto') annullaAscolto();
-        else if (fase === 'pronto' || fase === 'esito' || fase === 'avviso' || fase === 'conferma') tornaInizio();
+        else if (fase === 'pronto' || fase === 'esito' || fase === 'avviso') tornaInizio();
         else if (fase === 'panoramica' && document.body.classList.contains('registro-aperto')) chiudiRegistro();
         else if (fase === 'panoramica' && gruppoAperto >= 0) impostaGruppo(-1);
         else if (fase === 'panoramica') impostaFase('inizio');
@@ -2034,7 +1969,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         const mio = ++sequenza;
         chiudiAccesso();
         pulisciTondo();
-        impostaFase('conferma');
+        impostaFase('ascolto');     // come alla fine dell'ascolto: le parole dette si sciolgono nella luce
         focus = perChiave[chiaveDi(dati)] || null;
         scriviAnello('', dati.testo);
         const scena = avviaRagionamento();

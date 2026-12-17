@@ -2,7 +2,7 @@
 import { creaTessuto } from '../tessuto/Tessuto.js';
 import { misuraRighe } from '../tessuto/spazioTesto.js';
 import { creaPanorama } from '../panorama.js';
-import { creaRagionamento, inizioTensione, LETTURA, TEMPI } from '../ragionamento.js';
+import { creaCollasso, creaRagionamento, LETTURA, MOVIMENTO_FINALE, TEMPI } from '../ragionamento.js';
 import { creaTransizioni, PASSAGGIO } from '../transizioni.js';
 
 const $ = id => document.getElementById(id);
@@ -52,16 +52,15 @@ function racconta(tipo) {
     attesa = setTimeout(stato, TEMPI.ritardoBordo + TEMPI.colore, 'Lettura dell’articolo');
 }
 
-// Il progresso del finale usa le stesse durate della scena, dal congedo alla posa.
+// Il progresso del finale usa la stessa curva della scena, dal congedo alla posa: un movimento solo, di cui la scritta
+// nomina il tratto in corso.
 function cronometro(inizio) {
-    const zoom = inizioTensione() + TEMPI.tensione;
-    const raccordo = zoom + TEMPI.distanza * TEMPI.raccordo;
-    const fine = zoom + TEMPI.distanza;
+    const collasso = creaCollasso();
+    const pieno = collasso.istante(MOVIMENTO_FINALE.riempimento);
     function passo(ora) {
         const ms = ora - inizio;
-        const fase = ms < zoom ? 'Tensione' :
-            ms < raccordo - TEMPI.scatto ? 'Convogliamento' : ms < raccordo ? 'Scatto' : 'Panoramica';
-        stato(fase, Math.max(0, ms / (fine + TEMPI.posa)));
+        const fase = ms < pieno ? 'Chiusura dell’aura' : ms < TEMPI.collasso ? 'Zoom indietro' : 'Panoramica';
+        stato(fase, Math.max(0, ms / (TEMPI.collasso + TEMPI.posa)));
         frame = requestAnimationFrame(passo);
     }
     cancelAnimationFrame(frame);
@@ -107,22 +106,21 @@ export async function riproduci() {
     scena = null;
     delete tondo.dataset.parlato;
     delete document.body.dataset.fase;
-    $('btnConferma').hidden = true;
     panorama.mostra(false);
     tondo.classList.remove('diviso', 'grafico-grande');
     frase.replaceChildren();
     const modo = $('modo').value;
     const voce = modo === 'voce';
     $('durata').textContent = !tessuto ? 'WebGL assente' : voce ? 'Raso' :
-        'Risucchio ' + Math.round(TEMPI.distanza * TEMPI.raccordo) + ' ms';
+        'Collasso ' + Math.round(TEMPI.collasso) + ' ms';
     tessuto?.imposta({ materiale: 'raso', fase: voce ? 'voce' : 'lettura', livello: 0, righe: [], pulsanti: [] });
     if (voce) return parlato();
 
+    // Dalla voce: le parole dette restano un attimo, poi si sciolgono nella luce. Non c'è conferma.
     if (modo === 'tutto') {
-        stato('Conferma');
+        stato('Fine della voce');
         transizioni.prepara();
-        document.body.dataset.fase = 'conferma';
-        $('btnConferma').hidden = false;
+        document.body.dataset.fase = 'ascolto';
         for (const parola of esempio.split(' ')) {
             const span = document.createElement('span');
             span.className = 'w';
@@ -130,12 +128,10 @@ export async function riproduci() {
             frase.append(span, ' ');
         }
         illumina();
-        tessuto?.imposta({ pulsanti: [{ id: 'conferma', riga: [0, -.62, .2, .06], stile: 'pieno' }] });
         await new Promise(resolve => setTimeout(resolve, PASSAGGIO.attesa + PASSAGGIO.entra));
         if (id !== esecuzione) return;
-        tessuto?.imposta({ righe: [], pulsanti: [] });
+        tessuto?.imposta({ righe: [] });
         transizioni.prepara();
-        $('btnConferma').hidden = true;
         delete document.body.dataset.fase;
         stato('Comparsa della luce');
     }
@@ -150,7 +146,7 @@ export async function riproduci() {
     } else for (const tappa of tappe) scena.aggiungi(tappa);
     scena.completa();
     if (modo !== 'tutto') stato(modo === 'finale' ? 'Comparsa dell’aura' : 'Articolo e comparsa dell’aura');
-    await scena.inizia({ da: modo === 'tutto' ? 'conferma' : modo, sceltaFinale: scelte, bozzaFinale: bozza });
+    await scena.inizia({ da: modo === 'tutto' ? 'voce' : modo, sceltaFinale: scelte, bozzaFinale: bozza });
     if (id !== esecuzione) return;
     clearTimeout(attesa);
     tessuto?.imposta({ fase: 'coro' });

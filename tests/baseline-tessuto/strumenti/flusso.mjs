@@ -1,5 +1,5 @@
-// Il flusso completo dell'app con il server di prova: accesso, registrazione con il microfono finto, trascrizione,
-// conferma, ragionamento, opinione che diventa una pallina della panoramica, ritorno all'inizio.
+// Il flusso completo dell'app con il server di prova: accesso, registrazione con il microfono finto, ragionamento (la
+// trascrizione si fa intanto, senza conferma), opinione che diventa una pallina della panoramica, ritorno all'inizio.
 // Con FOTO=1 salva uno screenshot nei momenti chiave (confronto visivo, a tempo reale: non deterministico).
 // Senza, misura solo il ritmo dei fotogrammi (gli screenshot fermerebbero il compositore e falserebbero la misura).
 // Con SENZA=1 il contesto WebGL del tessuto viene negato: la stessa misura senza la seta, per riferimento.
@@ -23,21 +23,21 @@ const PASSI = [
     { nome: '01-accesso-attesa', attesa: 2500 },
     { nome: '02-accesso-saluto', fai: clic('btnTessera'), aspetta: "document.body.dataset.accesso === 'saluto'", attesa: 2600 },
     { fai: clic('btnProseguiAccesso'), attesa: 2200 },
+    { fai: clic('btnProseguiAccesso'), attesa: 2200 },
     { nome: '03-accesso-cerchi', fai: clic('btnProseguiAccesso'), aspetta: "document.body.dataset.accesso === 'cerchi'", attesa: 3500 },
     { nome: '04-pronto', fai: clic('accesso'), aspetta: fase('pronto'), attesa: 2500 },
     { nome: '05-ascolto', fai: clic('tondoDisco'), aspetta: fase('ascolto'), attesa: 3000, segno: 'voce-inizio' },
     { attesa: 5000, segno: 'voce-fine' },
-    { nome: '06-trascrizione', fai: clic('anello'), aspetta: fase('trascrizione'), attesa: 800 },
-    { nome: '07-conferma', aspetta: fase('conferma'), attesa: 1500 },
-    { nome: '08-analisi', fai: clic('btnConferma'), aspetta: passaggio(RIDUCI ? 'lettura' : 'bevuta'), attesa: 350 },
+    // finito l'ascolto il ragionamento comincia subito: non c'è più la conferma della trascrizione
+    { nome: '08-analisi', fai: clic('anello'), aspetta: passaggio(RIDUCI ? 'lettura' : 'bevuta'), attesa: 350 },
     ...RIDUCI ? [] : [
         { nome: '08-lettura', aspetta: passaggio('lettura'), attesa: 1500 },
-        { nome: '09-associata', aspetta: "document.querySelector('.rag-scelta')", attesa: 1800 },
+        { nome: '09-associata', aspetta: "document.querySelector('.rag-scelta')", attesa: 1800, limite: 90000 },
         { nome: '09-bozza', aspetta: "document.querySelector('.rag-bozza')", attesa: 3200 },
         { nome: '10-distanza', aspetta: passaggio('distanza'), attesa: 1200 },
         { nome: '10-posa', aspetta: passaggio('posa'), attesa: 500 }
     ],
-    { nome: '11-inizio', aspetta: fase('inizio'), attesa: 2500 }
+    { nome: '11-inizio', aspetta: fase('inizio'), attesa: 2500, limite: 60000 }
 ];
 
 const blocca = "const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return this.id === 'tessuto' ? null : g.call(this, t, o); };";
@@ -65,7 +65,8 @@ let ordine = 0;
 for (const p of PASSI) {
     if (p.fai) await cdp.valuta(p.fai + '; 1');
     if (p.aspetta) {
-        const limite = Date.now() + 25000;
+        // il ragionamento si prende il suo tempo: tre pensieri per ogni lavoro prima del risultato
+        const limite = Date.now() + (p.limite ?? 25000);
         while (!(await cdp.valuta(p.aspetta)) && Date.now() < limite) await pausa(50);
         if (Date.now() >= limite) { console.log('non raggiunto:', p.nome || p.aspetta); catture.push({ nome: p.nome, nonRaggiunto: p.aspetta }); continue; }
     }

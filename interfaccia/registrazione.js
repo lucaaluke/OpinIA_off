@@ -1,6 +1,6 @@
 import { gsap, CustomEase } from './lib/gsap.js';
 
-export const fasiRegistrazione = new Set(['pronto', 'ascolto', 'trascrizione', 'conferma', 'avviso']);
+export const fasiRegistrazione = new Set(['pronto', 'ascolto', 'avviso']);
 
 function dissolvenzaRegistrazione(elemento) {
     const stile = getComputedStyle(elemento);

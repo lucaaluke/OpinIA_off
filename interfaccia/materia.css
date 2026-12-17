@@ -123,7 +123,6 @@ p { margin: 0; }
 /* ------------------------------------------------------------------ la scia */
 /* Le copie di quello che sta uscendo di scena (transizioni.js): si sciolgono sopra la schermata nuova. */
 .scia { position: fixed; inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
-.scia .elabora-passo { animation: none; background: none; color: inherit; }
 
 /* ------------------------------------------------------------------ materia */
 .materia {
@@ -322,7 +321,6 @@ body[data-fase="ascolto"] .alone { animation: pulsazione 1.6s ease-in-out infini
     0%, 100% { opacity: .85; }
     50% { opacity: 1; }
 }
-body[data-fase="trascrizione"] .alone, body[data-fase="conferma"] .alone { --alone: .8; }
 .rec, .voce-nota {
     position: absolute;
     left: 50%;
@@ -361,7 +359,7 @@ body[data-gruppo="dettaglio"] .voce { opacity: 0; pointer-events: none; }
     overflow: hidden;
     transition: opacity .6s ease, transform var(--lento) var(--curva);
 }
-.ultima.vuota { opacity: 0 !important; }
+.ultima.vuota { opacity: 0; }
 .ultima-testo {
     margin-top: 10px;
     font-size: 14px;
@@ -484,9 +482,9 @@ body[data-gruppo="lettura"] .anello { transform: translateX(-30vw) scale(.9); }
     pointer-events: none;
     transition: opacity .5s ease;
 }
-body[data-fase="conferma"] .azioni, body[data-fase="avviso"] .azioni,
+body[data-fase="avviso"] .azioni,
 body[data-fase="concetti"] .azioni:has(#btnContinua:not([hidden])) { opacity: 1; pointer-events: auto; }
-#btnRiprova, body:not([data-fase="conferma"]) #btnConferma, body:not([data-fase="conferma"]) #btnRiregistra { display: none; }
+#btnRiprova { display: none; }
 body[data-fase="avviso"] #btnRiprova { display: inline-block; }
 /* all'inizio c'è solo il cerchio: niente cartellino, avvertenze o comandi */
 body[data-gruppo="inizio"] .cartellino,
@@ -948,7 +946,7 @@ body[data-accesso="cerchi"] .accesso:has(#btnAccessoRegistra:enabled) { cursor: 
     text-align: center;
     text-wrap: balance;
 }
-.accesso-indicazione { font-size: clamp(var(--font-size-1), calc(var(--diametro-accesso) * .039), var(--font-size-7)); }
+/* Tutti i messaggi hanno lo stesso corpo e gli a capo in materia.html li tengono larghi più o meno uguale. */
 .accesso-messaggio button:enabled { pointer-events: auto; cursor: pointer; }
 .accesso-messaggio button:focus-visible {
     outline: none;
@@ -1008,8 +1006,7 @@ body[data-gruppo="lettura"] .tondo, body[data-gruppo="esito"] .tondo { opacity: 
     cursor: pointer;
     isolation: isolate;
 }
-body[data-fase="conferma"] .tondo-disco, body[data-fase="analisi"] .tondo-disco,
-body[data-fase="concetti"] .tondo-disco, body[data-fase="trascrizione"] .tondo-disco { cursor: default; }
+body[data-fase="analisi"] .tondo-disco, body[data-fase="concetti"] .tondo-disco { cursor: default; }
 /* aura sul bordo: compare quando si parla e pulsa con la voce (nodi "ai 1" e "ai 2") */
 .tondo-aura {
     position: absolute;
@@ -1073,9 +1070,8 @@ body[data-gruppo="voce"] .tondo-tempo, body[data-gruppo="lettura"] .tondo-tempo 
 }
 body[data-gruppo="inizio"] .tondo-stato, body[data-gruppo="esito"] .tondo-stato, .tondo.diviso .tondo-stato { opacity: 0; }
 .tondo-registrazione { display: contents; }
-/* Mentre la macchina lavora (trascrizione e analisi) la scritta grigia in basso lascia il posto a un messaggio
-   più grande, che dice il passo in corso ("Sto cercando i concetti chiave…"). Un riflesso lo attraversa piano. */
-body[data-fase="trascrizione"] .tondo-stato, body[data-fase="analisi"] .tondo-stato { opacity: 0; }
+/* Mentre la macchina lavora la scritta grigia in basso lascia il posto al ragionamento (ragionamento.js). */
+body[data-fase="analisi"] .tondo-stato { opacity: 0; }
 /* L'attesa: in basso il passo in corso, con un riflesso che scorre; sopra, le tappe dell'analisi (che cosa ha capito,
    i concetti, gli articoli vicini, l'articolo scelto e perché). Il blocco è ancorato in basso: ogni tappa nuova entra
    sopra il passo e spinge in su le precedenti, che si attenuano; ne restano visibili tre. */
@@ -1098,19 +1094,7 @@ body[data-fase="trascrizione"] .tondo-stato, body[data-fase="analisi"] .tondo-st
     opacity: 0;
     transition: opacity .5s ease;
 }
-body[data-fase="trascrizione"] .tondo-elabora, body[data-fase="analisi"] .tondo-elabora { opacity: 1; }
-.elabora-passo {
-    display: inline-block;
-    background: linear-gradient(100deg, var(--inchiostro) 38%, var(--pervinca) 50%, var(--inchiostro) 62%);
-    background-size: 250% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: elabora-riflesso 2.6s linear infinite, elabora-entra .45s var(--curva-tondo) both;
-    transition: opacity .4s ease;
-}
-/* il riflesso si ferma quando il messaggio non si vede più: altrimenti ridisegnerebbe il testo a ogni fotogramma */
-body:not([data-fase="trascrizione"]):not([data-fase="analisi"]) .elabora-passo { animation-play-state: paused; }
+body[data-fase="analisi"] .tondo-elabora { opacity: 1; }
 .elabora-tappa {
     display: flex;
     flex-direction: column;
@@ -1122,10 +1106,8 @@ body:not([data-fase="trascrizione"]):not([data-fase="analisi"]) .elabora-passo {
     transition: opacity .5s ease;
 }
 .elabora-tappa-nota { margin-top: .15em; font-size: .86em; font-weight: 300; color: #4b4f8a; }
-@keyframes elabora-riflesso { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @keyframes elabora-entra { from { opacity: 0; transform: translateY(.3em); } }
 @media (prefers-reduced-motion: reduce) {
-    .elabora-passo { animation: none; background: none; color: inherit; }
     .elabora-tappa { animation: none; transition: none; }
 }
 /* Le parole entrano, escono e scivolano con transizioni.js (creaFrase). */
@@ -1174,7 +1156,7 @@ body[data-fase="analisi"] .tondo-registrazione {
     padding-block-start: calc(var(--d) * 71 / 838);
 }
 /* Dopo l'assorbimento resta il cerchio al centro, come nel frame Figma 133:208. */
-body[data-fase="analisi"] .tondo.analisi-risultato :is(.tondo-frase, .elabora-passo) { display: none; }
+body[data-fase="analisi"] .tondo.analisi-risultato .tondo-frase { display: none; }
 body[data-fase="analisi"] .tondo-frase {
     position: static;
     width: min(76%, max(calc(var(--d) * 376 / 838), 24ch));
@@ -1221,11 +1203,6 @@ body[data-fase="analisi"] .tondo-elabora {
     line-height: normal;
     color: inherit;
     pointer-events: auto;
-}
-body[data-fase="analisi"] .elabora-passo {
-    flex: none;
-    font-style: italic;
-    font-weight: var(--font-weight-light);
 }
 body[data-fase="analisi"] .elabora-tappa {
     flex: none;
@@ -1305,24 +1282,12 @@ body:has(#tondo[data-ragionamento]) .testata,
 .rag-passo, .rag-candidati { color: var(--inchiostro-2); }
 .rag-candidati { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-xs) var(--space-s); }
 .rag-candidati strong { font: inherit; white-space: nowrap; }
-/* Un lavoro in corso (inCorso in ragionamento.js): tre punti al posto dei puntini scritti. Larghezza zero, così il
-   messaggio resta centrato e i punti pendono a destra, sulla linea di base. Respirano in onda, senza saltare.
-   Mentre il modello sceglie lo sguardo passa sugli articoli vicini (soppesa, tempi.soppesa). */
-.rag-pensa { display: inline-block; inline-size: 0; white-space: nowrap; }
-.rag-pensa i {
-    display: inline-block;
-    inline-size: .15em;
-    block-size: .15em;
-    margin-inline-start: .11em;
-    border-radius: 50%;
-    background: currentColor;
-    animation: rag-pensa 1.35s cubic-bezier(.45, 0, .55, 1) infinite both;
-}
-.rag-pensa i:first-child { margin-inline-start: .09em; }
-.rag-pensa i:nth-child(2) { animation-delay: .18s; }
-.rag-pensa i:nth-child(3) { animation-delay: .36s; }
-@keyframes rag-pensa { 0%, 70%, 100% { opacity: .3; } 35% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .rag-pensa i { animation: none; } }
+/* Una frase di lavoro (inCorso in ragionamento.js): un blocco, perché all'uscita sale e sfuma restando dov'era
+   (cambiaFrase). I puntini pendono a destra, senza larghezza: la frase resta centrata nel disco. Il lavoro in corso lo
+   dice il respiro del bagliore. Mentre il modello sceglie lo sguardo passa sugli articoli vicini (soppesa). */
+.rag-passo { position: relative; }
+.rag-frase { display: block; }
+.rag-sospensione { display: inline-block; inline-size: 0; white-space: nowrap; }
 .rag-scelte { display: flex; flex-direction: column; align-items: center; gap: var(--space-xxl); max-width: 100%; }
 .rag-compatto.rag-scelte { gap: var(--space-m); }
 .rag-concetti, .rag-scelta { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); max-width: 100%; }
@@ -1377,9 +1342,6 @@ body:has(#tondo[data-ragionamento]) .testata,
 .pano-articolo.primo .pano-numero { fill: var(--color-neutral-100); opacity: 1; }
 .pano-mia-scritta { font-size: 29px; font-weight: var(--font-weight-medium); fill: var(--color-neutral-b); paint-order: stroke; stroke: var(--color-neutral-100); stroke-width: 9; stroke-linejoin: round; }
 .pano-mia { fill: none; stroke: var(--color-neutral-b); stroke-width: 3.4; transform-box: fill-box; transform-origin: center; }
-/* caselle fisse per le cifre dei conti alla rovescia: lo "0" è la più larga (.58em), i due punti .17em */
-.pano-cifra { display: inline-block; width: .58em; text-align: center; }
-.pano-due-punti { display: inline-block; width: .22em; text-align: center; }
 /* al centro: una riga piccola, il dato, una o due righe sotto */
 .pano-centro {
     position: absolute;
@@ -1632,7 +1594,7 @@ body[data-gruppo="inizio"] .turno-prova { visibility: visible; opacity: 1; trans
 .turno-prova button:hover:enabled { border-color: var(--blu); }
 .turno-prova button:disabled { opacity: .5; cursor: default; }
 /* la panoramica a bolle non fa più parte dell'esperienza: il grafico è l'unica visualizzazione finale */
-.materia, .etichette, .registro, .apri-registro, .cartellino, .esplora, .voce, .sezione, .ultima, .vuoto, .dettaglio, .formula, .avviso { display: none !important; }
+.materia, .etichette, .registro, .apri-registro, .cartellino, .esplora, .voce, .sezione, .ultima, .vuoto, .dettaglio, .formula, .avviso { display: none; }
 body[data-gruppo="inizio"] .comandi { opacity: 0; pointer-events: auto; transition: opacity .4s ease; }
 body[data-gruppo="inizio"] .comandi:hover, body[data-gruppo="inizio"] .comandi:has(.armato) { opacity: 1; }
 
@@ -1666,7 +1628,7 @@ body[data-gruppo="inizio"] .comandi:hover, body[data-gruppo="inizio"] .comandi:h
 .tondo-art.visibile { opacity: 1; }
 .tondo-art .titolo { text-transform: uppercase; }
 body[data-gruppo="inizio"] .tondo-articoli { opacity: 0; }
-/* conferma e riprova, nello stile delle pillole */
+/* i pulsanti del tondo (riprova dopo un avviso, vedi la panoramica), nello stile delle pillole */
 .tondo .azioni {
     top: 80%;
     left: 50%;
@@ -1694,7 +1656,7 @@ body[data-gruppo="inizio"] .tondo-articoli { opacity: 0; }
 .tondo .azione:hover { transform: translateY(-1px); }
 
 /* ------------------------------------------------------------------ registrazione */
-#recTempoResiduo, .rec-grazie, .rec-comando, .rec-anello { display: none; }
+.rec-grazie, .rec-comando, .rec-anello { display: none; }
 body[data-rec] { background: var(--color-neutral-b); }
 body[data-rec]::after, body[data-rec] .testata { display: none; }
 body[data-rec] .tondo { --d: min(100vw, 100dvh); }
@@ -1724,7 +1686,6 @@ body[data-rec] .rec-anello {
     fill: none;
     stroke: url(#recGradiente);
 }
-body[data-fase="conferma"] .rec-anello { clip-path: none !important; }
 body[data-rec] .tondo-registrazione {
     position: absolute;
     z-index: 3;
@@ -1739,12 +1700,6 @@ body[data-rec] .tondo-registrazione {
 }
 body[data-fase="ascolto"] .tondo-registrazione { inset: 0; border-radius: inherit; }
 body[data-rec] :is(#tondoTempo, #tondoStato, #tondoElabora), body[data-rec] .azioni { display: none; }
-body[data-fase="trascrizione"] #tondoElabora:not(:empty) { display: block; }
-body[data-fase="pronto"] #recTempoResiduo {
-    display: block;
-    font-size: clamp(var(--font-size-7), calc(var(--d) * 48 / 838), var(--font-size-9));
-    font-weight: var(--font-weight-medium);
-}
 body[data-rec] .tondo-registrazione :is(#tondoStato, #tondoFrase, #tondoElabora) {
     position: static;
     transform: none;
@@ -1769,29 +1724,12 @@ body[data-rec] #tondoFrase:empty { display: none; }
 /* quando la frase è più lunga del suo spazio le righe vecchie svaniscono in alto, invece di essere tagliate */
 body[data-rec] #tondoFrase:not(.scorre) { overflow: visible; }   /* le parole che scivolano escono dal riquadro */
 body[data-rec] #tondoFrase.scorre { scrollbar-width: none; }
-body:is([data-fase="ascolto"], [data-fase="trascrizione"]) #tondoFrase.scorre {
+body[data-fase="ascolto"] #tondoFrase.scorre {
     mask-image: linear-gradient(transparent, var(--color-neutral-b) 22%);
 }
-/* da rileggere si parte dall'inizio: qui è la fine che sfuma, con lo spazio per portare in luce l'ultima riga */
-body[data-fase="conferma"] #tondoFrase.scorre {
-    padding-block-end: 3em;
-    mask-image: linear-gradient(var(--color-neutral-b) 80%, transparent);
-}
-/* mentre Whisper lavora le parole restano lì, più leggere: sono ancora quelle provvisorie */
-body[data-rec] .tondo-registrazione #tondoFrase { transition: opacity .7s var(--curva-tondo); }
-body[data-fase="trascrizione"] .tondo-registrazione #tondoFrase { opacity: .5; }
-body[data-rec] .tondo-registrazione :is(#tondoStato, #tondoElabora, .rec-grazie),
+body[data-rec] .tondo-registrazione :is(#tondoStato, #tondoElabora),
 body[data-fase="pronto"] .rec-comando {
     font-size: var(--corpo-lettura);
-}
-body[data-fase="trascrizione"] .tondo-registrazione .elabora-passo {
-    animation: none;
-    background: none;
-    color: inherit;
-}
-body[data-fase="conferma"] .rec-grazie {
-    display: block;
-    font-weight: var(--font-weight-bold);
 }
 body:is([data-fase="pronto"], [data-fase="ascolto"]) .rec-comando {
     display: block;
@@ -1814,8 +1752,8 @@ body[data-fase="ascolto"] .rec-comando {
 }
 body[data-fase="ascolto"] .rec-comando:focus-visible { outline-offset: calc(-1 * var(--space-xs)); }
 /* I pulsanti sono gocce di seta: la forma la disegna il tessuto (data-goccia, vedi adattatore.js), qui ci sono la misura,
-   la scritta e l'area da toccare. Quella piena è l'opinione che sta per partire, quella lieve torna a parlare. */
-body[data-rec]:is([data-fase="conferma"], [data-fase="avviso"]) .tondo .azioni {
+   la scritta e l'area da toccare. */
+body[data-rec][data-fase="avviso"] .tondo .azioni {
     display: flex;
     position: static;
     flex-wrap: wrap;
@@ -1846,7 +1784,7 @@ body[data-rec]:is([data-fase="conferma"], [data-fase="avviso"]) .tondo .azioni {
 #tondo[data-seta] .azione[data-goccia] { background: none; }
 .tondo .azione[data-goccia]:focus-visible { outline: 2px solid var(--color-neutral-b); outline-offset: 5px; }
 /* la vecchia scena della voce non si usa più: il cerchio scuro resta solo nella panoramica */
-.anello, .lettura, .esito, .volo { display: none !important; }
+.anello, .lettura, .esito, .volo { display: none; }
 body:not([data-gruppo="riposo"]) .voce { opacity: 0; pointer-events: none; }
 
 /* ------------------------------------------------------------------ schermi più stretti */
@@ -1879,13 +1817,13 @@ body:not([data-gruppo="riposo"]) .voce { opacity: 0; pointer-events: none; }
     .anello { left: calc(50vw - var(--anello) / 2); top: calc(50dvh - var(--anello) / 2); }
     .azioni { top: calc(100% + 18px); }
     .lettura, .esito { left: 16px; width: calc(100vw - 32px); top: 32dvh; }
-    .lettura-testo { --fs: 18px !important; }
+    .lettura-testo { --fs: 18px; }
     .esito-argomento, .esito-percento { font-size: 24px; }
     .scala { width: 100%; }
     .esito-azioni { flex-wrap: wrap; justify-content: center; }
     .dettaglio { top: auto; height: 60dvh; border-left: 0; border-top: 1px solid rgba(255, 255, 255, .8); transform: translateY(104%); padding: 18px 20px 30px; }
     .dett-numero { font-size: 48px; }
-    .pillola { max-width: 80vw; text-align: center; font-size: 17px !important; }
+    .pillola { max-width: 80vw; text-align: center; font-size: 17px; }
 }
 
 @media (max-width: 480px) {
@@ -1893,8 +1831,8 @@ body:not([data-gruppo="riposo"]) .voce { opacity: 0; pointer-events: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-    .tondo-decisione { transition-delay: 0s !important; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms; }
+    .tondo-decisione { transition-delay: 0s; }
 }
 
 /* ------------------------------------------------------------------ prova: la seta protagonista */
@@ -1906,10 +1844,12 @@ body[data-prova="tessuto"][data-rec] .tondo-disco { box-shadow: none; }
 body[data-prova="tessuto"][data-fase="ascolto"] .tondo-disco::after { display: none; }
 /* la bolla dell'analisi sparisce ma tiene il suo posto: da lì si misurano scritte e logo */
 body[data-prova="tessuto"][data-fase="analisi"] .elabora-anello { visibility: hidden; }
+/* Mentre si parla il tempo che resta conta: il doppio del corpo della trascrizione, come i risultati del ragionamento.
+   Le cifre a larghezza fissa (.tondo-tempo) non fanno ballare il numero. */
 body[data-prova="tessuto"][data-fase="ascolto"] #tondoTempo {
     display: block;
     top: 14%;
-    font-size: clamp(var(--font-size-3), calc(var(--d) * 24 / 838), var(--font-size-5));
+    font-size: clamp(var(--font-size-7), calc(var(--d) * 48 / 838), var(--font-size-9));
     font-weight: var(--font-weight-medium);
     color: color-mix(in srgb, var(--color-neutral-b) 76%, transparent);
 }

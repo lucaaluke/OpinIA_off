@@ -14,10 +14,8 @@ const pixelMax = Number(parametri.get('pixelMax'));
 const TESTI = {
     saluto: [['#btnProseguiAccesso > span']],
     cerchi: [['.accesso-indicazione']],
-    pronto: [['#recTempoResiduo'], ['#btnRec']],
+    pronto: [['#btnRec']],
     ascolto: [['#tondoTempo', .5], ['#tondoFrase']],
-    trascrizione: [['#tondoFrase'], ['#tondoElabora']],
-    conferma: [['.rec-grazie'], ['#tondoFrase']],
     avviso: [['#tondoFrase']],
     ragionamento: [['#tondoElabora [data-pezzo]:not([data-via])']],
     provvedimento: [['#decFoglio [data-pezzo]:not([data-via])']],

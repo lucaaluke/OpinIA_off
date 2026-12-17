@@ -42,14 +42,15 @@
                 <button class="accesso-saluto" id="btnProseguiAccesso" type="button" disabled>
                     <span id="accessoSaluto">Ti diamo il benvenuto in Opinia.</span>
                     <span id="accessoVoce" hidden>Avrai un minuto di tempo per dire<br>cosa non funziona in Italia</span>
+                    <span id="accessoCostituzione" hidden>Le tue parole potranno contribuire<br>a riscrivere la Costituzione.</span>
                 </button>
-                <button class="accesso-indicazione" id="btnAccessoRegistra" type="button" disabled>Le tue parole potranno contribuire<br>a riscrivere la Costituzione italiana.</button>
+                <button class="accesso-indicazione" id="btnAccessoRegistra" type="button" disabled>Ogni Domenica, verrà preso<br>un provvedimento sul tema<br>più discusso della settimana</button>
             </div>
         </div>
     </section>
 
     <!-- IL TONDO: la scena della voce (dal file Figma "final").
-         Inizio -> ascolto -> trascrizione -> conferma -> concetti -> due articoli, tutto dentro un cerchio bianco. -->
+         Inizio -> ascolto -> analisi (con la trascrizione, senza conferma) -> concetti -> articoli, tutto dentro un cerchio. -->
     <section class="tondo" id="tondo" aria-live="polite" inert>
         <div class="tondo-disco" id="tondoDisco">
             <div class="pano-sfondo" aria-hidden="true"></div>
@@ -61,19 +62,15 @@
             <img class="tondo-anello" id="tondoAnello" src="/interfaccia/tondo/anello.svg" alt="">
             <div class="tondo-registrazione">
                 <p class="tondo-tempo" id="tondoTempo">1:00</p>
-                <p id="recTempoResiduo" aria-hidden="true">1:00:00</p>
                 <p class="tondo-stato" id="tondoStato"></p>
-                <p class="rec-grazie">Ho capito bene?</p>
                 <p class="tondo-frase" id="tondoFrase"></p>
                 <div class="tondo-elaborazione">
                     <span class="elabora-anello" id="elaboraAnello" aria-hidden="true"></span>
                     <p class="tondo-elabora" id="tondoElabora" role="status" aria-atomic="false"></p>
                 </div>
-                <button class="rec-comando" id="btnRec" type="button">Tieni premuto per registrare</button>
+                <button class="rec-comando" id="btnRec" type="button">Clicca il pulsante per registrare</button>
                 <div class="azioni" id="azioni">
                     <!-- data-goccia: la forma del pulsante è una goccia di seta disegnata dal tessuto (adattatore.js) -->
-                    <button class="azione" id="btnRiregistra" type="button" data-goccia="lieve">Riprova</button>
-                    <button class="azione primaria" id="btnConferma" type="button" data-goccia="pieno">Conferma</button>
                     <button class="azione primaria" id="btnRiprova" type="button" data-goccia="pieno">Riprova</button>
                     <button class="azione primaria" id="btnContinua" type="button" data-goccia="pieno" hidden>Vedi la panoramica</button>
                 </div>

@@ -6,6 +6,28 @@ import { OTTIMIZZAZIONE } from './tessuto/ottimizzazione.js';
 export const limita = t => Math.min(1, Math.max(0, t));
 export const tra = (a, b, t) => a + (b - a) * t;
 export const sfuma = t => { t = limita(t); return t * t * (3 - 2 * t); };
+// La stessa curva in CSS e in JavaScript: una cubic-bezier come quelle delle animazioni, per muovere la luce con il testo.
+// punti: [x1, y1, x2, y2]. Restituisce { css, valore(t) }.
+export function bezier(punti) {
+    const [x1, y1, x2, y2] = punti;
+    const coordinata = (t, a, b) => ((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t * t + 3 * a * t;
+    return {
+        css: 'cubic-bezier(' + punti.join(', ') + ')',
+        valore(x) {
+            if (x <= 0) return 0;
+            if (x >= 1) return 1;
+            // il tempo della curva che dà questa x: la x cresce sempre, basta dimezzare l'intervallo
+            let basso = 0, alto = 1, t = x;
+            for (let i = 0; i < 30; i++) {
+                const v = coordinata(t, x1, x2);
+                if (Math.abs(v - x) < 1e-7) break;
+                if (v < x) basso = t; else alto = t;
+                t = (basso + alto) / 2;
+            }
+            return coordinata(t, y1, y2);
+        }
+    };
+}
 
 // Come si presenta un corpo. materia: una goccia di seta, con bordo e volume. luce: un gradiente che si allarga, senza
 // spigoli né pieghe. Le quattro misure sono morbidezza del bordo, ondulazione, volume e luce all'interno.
@@ -28,6 +50,11 @@ export function creaMolla(valore) {
             this.valore = meta + (d + k * dt) * e;
             velocita = (velocita - rigidezza * k * dt) * e;
             return this.valore;
+        },
+        // ferma la molla qui, senza la velocità che aveva
+        ferma(valore) {
+            this.valore = valore;
+            velocita = 0;
         }
     };
 }

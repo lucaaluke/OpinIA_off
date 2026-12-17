@@ -14,8 +14,7 @@ export const PASSAGGIO = {
 };
 const CURVA = { esce: 'cubic-bezier(.4, 0, .7, 1)', entra: 'cubic-bezier(.16, .7, .24, 1)', scivola: 'cubic-bezier(.37, 0, .18, 1)' };
 
-const PEZZI = ['.accesso-indicazione', '#recTempoResiduo', '#btnRec', '#tondoTempo', '.rec-grazie', '#btnConferma',
-    '#btnRiregistra', '#btnRiprova', '#tondoElabora', '#tondoFrase'].join(', ');
+const PEZZI = ['.accesso-indicazione', '#btnRec', '#tondoTempo', '#btnRiprova', '#tondoElabora', '#tondoFrase'].join(', ');
 // Cosa si porta dietro una copia: fuori dalla sua fase le regole del foglio di stile non la riconoscono più.
 const STILE = ['color', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant-numeric', 'letter-spacing', 'line-height', 'text-align', 'text-transform', 'text-shadow', 'padding',
     'border', 'border-radius', 'background', 'background-origin', 'background-clip', 'display', 'flex-direction',
@@ -131,10 +130,11 @@ export function creaTransizioni(tondo, riduci) {
 
 // ---------------------------------------------------------------- una composizione che cresce
 // Cambia il contenuto di un riquadro senza scatti: quello che resta scivola, quello nuovo emerge, quello tolto si scioglie.
-// muta riceve togli(nodo), da usare al posto di remove().
-export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAGGIO.entra, scalato = 90, inSequenza = false, sfocatura } = {}) {
+// muta riceve togli(nodo), da usare al posto di remove(). uscita, curvaEsce e curvaEntra: per un cambio con un passo suo.
+export const USCITA = 380;     // ms: quanto impiega a uscire un pezzo di una composizione
+export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAGGIO.entra, scalato = 90, inSequenza = false, sfocatura,
+    uscita = USCITA, curvaEsce = CURVA.esce, curvaEntra = CURVA.entra } = {}) {
     if (riduci) { muta((n) => n.remove()); return; }
-    const uscita = 380;
     const pezzi = () => Array.from(contenitore.querySelectorAll('[data-pezzo]')).filter(n => !n.closest('[data-via]'));
     const prima = new Map(pezzi().map((n) => [n, n.getBoundingClientRect()]));
     const usciti = [];
@@ -146,7 +146,7 @@ export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAG
         Object.assign(n.style, { position: 'absolute', margin: 0, width: r.width + 'px' });
         contenitore.append(n);
         usciti.push([n, r]);
-        n.animate([{}, { opacity: 0, transform: 'translateY(-.5em)', filter: 'blur(' + (sfocatura ?? 6) + 'px)' }], { duration: uscita, easing: CURVA.esce, fill: 'forwards' })
+        n.animate([{}, { opacity: 0, transform: 'translateY(-.5em)', filter: 'blur(' + (sfocatura ?? 6) + 'px)' }], { duration: uscita, easing: curvaEsce, fill: 'forwards' })
             .finished.then(() => n.remove(), () => n.remove());
     });
     // ...e resta dov'era sullo schermo, anche se il riquadro si è ricentrato
@@ -165,7 +165,7 @@ export function componi(contenitore, riduci, muta, { ritardo = 0, entra = PASSAG
             // data-ritardo: ms in più per chi entra dopo una sequenza (la regola, dopo l'ultima parola dell'effetto)
             const turno = n.dataset.posto === undefined ? posto++ : Number(n.dataset.posto);
             n.animate([{ opacity: 0, transform: 'translateY(.6em) scale(.96)', filter: 'blur(' + (sfocatura ?? 7) + 'px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-                { duration: entra, delay: attesa + scalato * turno + (Number(n.dataset.ritardo) || 0), easing: CURVA.entra, fill: 'backwards' });
+                { duration: entra, delay: attesa + scalato * turno + (Number(n.dataset.ritardo) || 0), easing: curvaEntra, fill: 'backwards' });
         }
     }
     return attesa;
