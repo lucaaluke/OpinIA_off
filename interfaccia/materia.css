@@ -1317,6 +1317,11 @@ body:has(#tondo[data-ragionamento]) .testata,
 /* Il peso 500 del design system corrisponde a Neue Haas Grotesk 65 Medium. */
 .rag-concetti, .rag-scelta strong, .rag-scelta span { font-weight: var(--font-weight-bold); line-height: 1.12; }
 .rag-concetti, .rag-scelta strong { font-size: var(--corpo-risultato); }
+/* Passaggi interi della persona: staccati più delle loro righe, la maiuscola è solo a schermo. */
+.rag-concetti { gap: var(--space-m); }
+.rag-compatto.rag-concetti { gap: var(--space-s); }
+.rag-concetti span { max-width: 100%; }
+.rag-concetti span::first-letter { text-transform: uppercase; }
 .rag-scelta span { font-size: var(--corpo-titolo); }
 .rag-scelta small { max-width: 32ch; font-size: clamp(var(--font-size-2), var(--corpo-lettura), var(--font-size-3)); }
 .rag-scelta span + small { margin-block-start: var(--space-s); }

@@ -108,7 +108,7 @@ test('ogni lavoro mostra tutte e tre le frasi e termina con il suo messaggio', (
     coda.aggiungi({ tipo: 'capita', testo: LETTURA });
     coda.aggiungi({ tipo: 'concetti', testo: 'Temi', concetti: ['Scuola'] });
     for (let t = 0; t <= 100000; t += 10000) coda.passo(t, true);
-    assert.deepEqual(viste, [...PENSIERI[LETTURA], LETTURA, 'La tua parola chiave: Scuola']);
+    assert.deepEqual(viste, [...PENSIERI[LETTURA], LETTURA, 'Le tue parole chiave: Scuola']);
     // ogni pensiero resta il tempo di leggerlo, a ingresso concluso
     const tempi = [];
     const lenta = creaCoda({ durataIngresso: () => 500, attesa: testo => tempi.push(testo) }, () => {});

@@ -22,8 +22,8 @@ from functools import wraps
 from flask import Flask, request, jsonify
 from faster_whisper import WhisperModel
 from opinia_core import (aggiunta_come_comma, assegnazioni_contributo, codice_articolo, difetti_modifica,
-                         formula_generica, indirizzo_loopback, opinioni_per_articolo, scegli_vincitore, separa_materie_distinte,
-                         pulisci_bozza, pulisci_motivo, solo_una_parola_ripetuta)
+                         formula_generica, indirizzo_loopback, opinioni_per_articolo, passaggio_fedele,
+                         pulisci_bozza, pulisci_motivo, scegli_vincitore, separa_materie_distinte, solo_una_parola_ripetuta)
 
 # Fix di compatibilita per Python 3.14 e PyAV (INVARIATO)
 _original_av_open = av.open
@@ -552,7 +552,7 @@ def chiave_concetto(concetto):
 
 # ------------------------------------------------------------------------------
 # CONCETTI CHIAVE: due informazioni per ciascuno
-#   - "concetti":  le parole ESATTE dette dal cittadino, da evidenziare nel suo testo
+#   - "concetti":  le parole ESATTE dette dal cittadino: sono le parole chiave che legge a schermo
 #   - "etichette": il concetto in forma normalizzata, uguale per chi dice la stessa cosa con parole diverse
 #                  ("gli affitti costano troppo" e "il caro affitti" -> "costo degli affitti"): serve a contare le persone
 # Nessun ripiego automatico: se non c'è un concetto affidabile non si evidenzia nulla.
@@ -560,8 +560,9 @@ def chiave_concetto(concetto):
 MAX_CONCETTI = 3
 MAX_PAROLE_ETICHETTA = 3
 ETICHETTA_ITALIANA = re.compile(r"[a-zà-öø-ÿ'’ ]+")
-# le etichette degli esempi in ISTRUZIONI_CONCETTI: Qwen tende a ricopiarle anche dove non c'entrano
-ETICHETTE_ESEMPIO = {"treni in ritardo", "liste d'attesa", "stage non pagati"}
+# Le etichette degli esempi in ISTRUZIONI_CONCETTI: Qwen tende a ricopiarle anche dove non c'entrano. Gli esempi parlano
+# apposta di temi rari: con quelli più detti (treni, attese, stipendi) la copia non si distingueva da una risposta giusta.
+ETICHETTE_ESEMPIO = {"cani in spiaggia", "piscina chiusa", "prezzo della piscina", "rumore del campanile"}
 SOMIGLIANZA_MINIMA = 0.8   # quanto le parole indicate dal modello devono somigliare al testo trascritto
 
 def trova_nel_testo(parole, testo):
@@ -587,22 +588,14 @@ def trova_nel_testo(parole, testo):
 def normalizza_etichetta(etichetta):
     return re.sub(r"\s+", " ", re.sub(r"[^\w'’ ]", " ", str(etichetta).lower())).strip()
 
-# aggettivi che dicono "c'è un problema" ma non di che cosa: due etichette non sono uguali solo perché li condividono
+# aggettivi che dicono "c'è un problema" ma non di che cosa: due nomi non sono uguali solo perché li condividono
 AGGETTIVI_GENERICI = """basso bassa bassi basse alto alta alti alte caro cara cari care lungo lunga lunghi lunghe corto pochi poche scarso
 scarsa scarsi scarse insufficiente insufficienti eccessivo eccessiva eccessivi difficile difficili lento lenta lenti lente
 inadeguato inadeguata inadeguati inadeguate mancante mancanti rotto rotti precario precari precaria precarie ingiusto ingiusta
 ingiusti ingiuste inefficiente inefficienti costoso costosa costosi costose grave gravi gratuito gratuita gratuiti gratuite
 gratis pubblico pubblica pubblici pubbliche""".split()
 
-def unione_plausibile(esistente, propria, tratto):
-    """Un'etichetta già usata sostituisce quella propria solo se condividono davvero una parola
-    ("stipendi fermi" = "stipendi bassi" sì; "pensione di settecento euro" = "stipendi bassi" no).
-    Meglio due etichette separate per la stessa cosa che una sola per due cose diverse.
-    Il confronto si fa sul nome della cosa: gli aggettivi di problema ("bassi", "cari", "lunghe"...) non contano."""
-    comuni = radici(esistente) & (radici(propria) | radici(tratto))
-    return bool(comuni - RADICI_GENERICHE)
-
-def valida_concetti(risultato, testo, in_uso=(), max_parole=None):
+def valida_concetti(risultato, testo, max_parole=None):
     """Tiene solo concetti con parole ritrovabili nel testo e un'etichetta sensata. Nessun concetto valido: si richiede.
     max_parole: quante parole piene può avere un'etichetta (MAX_PAROLE_ETICHETTA; una in più all'ultimo tentativo)."""
     max_parole = max_parole or MAX_PAROLE_ETICHETTA
@@ -621,29 +614,19 @@ def valida_concetti(risultato, testo, in_uso=(), max_parole=None):
         if not ETICHETTA_ITALIANA.fullmatch(etichetta):
             continue
         tratto = trova_nel_testo(c["parole"], testo)
-        # il prompt chiede al massimo 6 parole, ma il modello a volte copia mezza frase: si tolgono le parole vuote
-        # ai bordi e si tiene il pezzo fino a 12 parole, invece di perdere un concetto giusto
-        if tratto:
-            parole = tratto.split()
-            while parole and parole[0].lower().strip(".,;:!?\"'«»") in PAROLE_VUOTE:
-                parole.pop(0)
-            while parole and parole[-1].lower().strip(".,;:!?\"'«»") in PAROLE_VUOTE:
-                parole.pop()
-            tratto = " ".join(parole).strip(" .,;:!?")
-        if not tratto or tratto.lower() in PAROLE_VUOTE or len(tratto.split()) > 12:
+        # il modello a volte copia mezza frase: si tiene il pezzo fino a 12 parole, invece di perdere un concetto giusto
+        if not tratto or len(tratto.split()) > 12:
             continue
-        # Etichetta copiata da quelle già usate o dagli esempi del prompt (in_uso), senza alcuna parola in comune con
-        # l'opinione (es. "Pizza gratis" -> "caramelle gratuite"): il concetto si scarta, e se non resta nulla la
-        # risposta si rifà senza l'elenco (estrai_concetti), dove la stessa etichetta vale. Prima qui si prendevano le
-        # prime parole del tratto, ma uscivano pezzi di frase senza senso ("ci vuole salario", "ho aspettato quattordici").
-        if etichetta in in_uso and not ((radici(etichetta) & radici(testo)) - RADICI_GENERICHE):
+        tratto = passaggio_fedele(tratto, testo)
+        if not tratto or tratto.lower() in PAROLE_VUOTE:
+            continue
+        # Etichetta copiata dagli esempi del prompt: vale solo se l'opinione dice davvero quelle parole. Altrimenti il
+        # concetto si scarta e, se non resta nulla, la risposta si rifà (estrai_concetti).
+        if etichetta in ETICHETTE_ESEMPIO and not radici(etichetta) <= radici(testo):
             copiate.append(etichetta)
             continue
-        uguale = normalizza_etichetta(c.get("uguale_a") or "")
-        if uguale and uguale != etichetta and uguale in in_uso and unione_plausibile(uguale, etichetta, tratto):
-            etichetta = uguale
         chiave = chiave_concetto(etichetta)
-        # parole chiave brevi: al massimo tre parole piene, preposizioni e articoli esclusi ("borse di studio in ritardo")
+        # etichette brevi: al massimo tre parole piene, preposizioni e articoli esclusi ("borse di studio in ritardo")
         piene = [p for p in etichetta.split() if p not in PAROLE_VUOTE]
         if not chiave or len(piene) > max_parole or len(etichetta.split()) > 2 * max_parole or etichetta in PAROLE_VUOTE or chiave in chiavi:
             continue
@@ -657,7 +640,7 @@ def valida_concetti(risultato, testo, in_uso=(), max_parole=None):
         # Se manca il gruppo, il concetto è comunque valutato autonomamente.
         materie.append(materia if type(materia) is int and 1 <= materia <= MAX_CONCETTI else -len(tratti))
     if not tratti and copiate:
-        raise ValueError(f"etichette copiate senza parole in comune con l'opinione: {copiate!r}")
+        raise ValueError(f"etichette copiate dagli esempi: {copiate!r}")
     if not tratti:
         raise ValueError(f"nessun concetto ritrovabile nel testo: {risultato.get('concetti')!r}")
     return tratti[:MAX_CONCETTI], etichette[:MAX_CONCETTI], materie[:MAX_CONCETTI], False
@@ -756,7 +739,7 @@ Se il cittadino parla di temi distinti, dai un concetto a ciascun tema; non unir
 per distinguere una seconda richiesta autonoma da una semplice conseguenza o da un dettaglio di contesto.
 NON sono concetti chiave: verbi da soli, parole generiche (problema, cosa, gente, persone, Italia, vita, mondo), sentimenti,
 avverbi come "sempre" o "mai".
-Anche le proposte insolite, ironiche o fantasiose hanno concetti chiave (es. "caramelle gratis" -> "caramelle gratuite").
+Anche le proposte insolite, ironiche o fantasiose hanno concetti chiave.
 
 "offensivo": true SOLO se l'opinione insulta persone o gruppi, esprime odio o discriminazione (per origine, religione, genere,
 orientamento, disabilità...) o incita alla violenza. La rabbia, le parolacce contro un problema e le critiche dure a politici
@@ -766,36 +749,36 @@ di qualcuno, denunciare razzismo o abusi della polizia NON è offensivo: è prop
 (es. "Sono musulmana e quando chiamo per un affitto mi dicono che la casa è già presa" -> "offensivo": false)
 
 Per ogni concetto indica:
-1. "parole": un pezzo dell'opinione, COPIATO CARATTERE PER CARATTERE dal testo del cittadino (da 1 a 6 parole consecutive),
-   centrato sul nome della cosa di cui parla. Mai parole che non compaiono nel suo testo.
+1. "parole": un pezzo dell'opinione, COPIATO CARATTERE PER CARATTERE dal testo del cittadino (da 2 a 8 parole consecutive).
+   La persona lo rileggerà da solo, come le sue parole chiave: deve dire la cosa di cui parla E che cosa non va, o che cosa chiede.
+   Se nega qualcosa, il "non" fa parte del pezzo. Non fermarti prima di una parola che completa il senso ("troppo", "poco",
+   "più", "anni"). Mai parole che non compaiono nel suo testo.
 2. "etichetta": il concetto, detto con parole tue in 1, 2 o 3 parole minuscole (preposizioni escluse), come il titolo di un tema di giornale:
    il nome concreto della cosa con, se serve, ciò che la precisa (un aggettivo, oppure "di", "per", "in" e un altro nome).
    Deve avere senso letta da sola, in italiano corretto. Mai un pezzo di frase copiato, mai verbi ("ci vuole",
    "ho aspettato", "pagano", "non funziona"), mai numeri o dettagli del racconto, mai parole generiche ("problema",
-   "difficoltà", "situazione", "regole", "occupazione"). Se il cittadino nega qualcosa ("non pagati", "senza medico")
-   la negazione resta nell'etichetta. L'etichetta dice il concetto di QUELLE parole, non del resto dell'opinione.
-   Scrivila SEMPRE con parole tue, pensando a questa opinione: non copiare le etichette degli esempi qui sotto.
-3. "uguale_a": se ti viene dato un elenco di etichette già usate da altri cittadini e una dice ESATTAMENTE la stessa cosa
-   (stesso oggetto, stesso problema), copiala qui identica. Altrimenti lascia "". Nel dubbio lascia "":
-   un costo, una pensione o un affitto NON sono "stipendi bassi"; il salario minimo non è "stipendi bassi".
-4. "materia": 1, 2 o 3. Usa lo stesso numero quando i passaggi descrivono aspetti dello stesso tema concreto.
-   Ad esempio i ritardi, le cancellazioni e la qualità del servizio riferiti ai treni formano una sola materia.
-   Dai un numero diverso a una richiesta autonoma su un altro tema, come le cure in ospedale o gli stipendi.
-   Anche se il settore è lo stesso, separa richieste autonome come la stabilità del contratto e la paga minima.
-   Sciogli i riferimenti impliciti (ad esempio "le corse" dei treni) leggendo l'intera opinione.
+   "difficoltà", "situazione"). Se il cittadino nega qualcosa la negazione resta nell'etichetta.
+   L'etichetta dice il concetto di QUELLE parole, non del resto dell'opinione, e non cambia mai il loro senso.
+   Scrivila SEMPRE pensando a questa opinione: non copiare le etichette degli esempi qui sotto.
+3. "materia": 1, 2 o 3. Di solito è una sola: usa lo stesso numero per tutti i passaggi che riguardano lo stesso servizio,
+   lo stesso luogo o le stesse persone, anche se elencano difetti o richieste diverse. Cambia numero solo quando il
+   cittadino passa a un argomento che non c'entra con il primo.
+   Sciogli i riferimenti impliciti leggendo l'intera opinione.
 
-Opinione: "I treni sono sempre in ritardo e cancellano molte corse. In ospedale si aspettano mesi per una visita."
+Opinione: "La piscina comunale è chiusa da due anni e quella privata costa troppo. E poi in spiaggia i cani non possono entrare."
 Risposta: {"offensivo": false, "concetti": [
-  {"parole": "treni sono sempre in ritardo", "etichetta": "treni in ritardo", "uguale_a": "", "materia": 1},
-  {"parole": "si aspettano mesi per una visita", "etichetta": "liste d'attesa", "uguale_a": "", "materia": 2}]}
-(le corse cancellate sono lo stesso problema dei treni in ritardo: nessun concetto in più)
+  {"parole": "La piscina comunale è chiusa da due anni", "etichetta": "piscina chiusa", "materia": 1},
+  {"parole": "quella privata costa troppo", "etichetta": "prezzo della piscina", "materia": 1},
+  {"parole": "in spiaggia i cani non possono entrare", "etichetta": "cani in spiaggia", "materia": 2}]}
+(le due piscine sono lo stesso argomento, i cani in spiaggia no)
 
-Opinione: "Gli stage non pagati andrebbero vietati, è sfruttamento."
+Opinione: "Il campanile suona troppo forte anche di notte e la mattina sono stanco."
 Risposta: {"offensivo": false, "concetti": [
-  {"parole": "stage non pagati", "etichetta": "stage non pagati", "uguale_a": "", "materia": 1}]}
+  {"parole": "Il campanile suona troppo forte anche di notte", "etichetta": "rumore del campanile", "materia": 1}]}
+(la stanchezza è una conseguenza: nessun concetto in più)
 
 Rispondi SOLO con un oggetto JSON valido:
-{"offensivo": false, "concetti": [{"parole": "...", "etichetta": "...", "uguale_a": "", "materia": 1}]}"""
+{"offensivo": false, "concetti": [{"parole": "...", "etichetta": "...", "materia": 1}]}"""
 
 # ------------------------------------------------------------------------------
 # PRESELEZIONE DEGLI ARTICOLI: Qwen 7B sbaglia spesso se deve scegliere tra tutti gli articoli
@@ -830,6 +813,12 @@ def articoli_candidati(testo):
     punteggi = {n: sum(PESO_RADICE[x] for x in cercate & r) for n, r in RADICI_ARTICOLI.items()}
     scelti = [n for n, p in sorted(punteggi.items(), key=lambda v: -v[1]) if p > 0][:MAX_CANDIDATI]
     return scelti if len(scelti) >= MIN_CANDIDATI else None
+
+def candidati_concordi(parole, etichetta):
+    """Gli articoli vicini a un concetto, solo se le parole della persona e l'etichetta indicano da sole lo stesso per primo.
+    Serve a dividere i temi: nei passaggi interi una parola generica ("comune", "ragazzi") porta ad articoli che non c'entrano."""
+    dette, sintesi = articoli_candidati(parole), articoli_candidati(etichetta)
+    return dette if dette and sintesi and dette[0] == sintesi[0] else None
 
 ISTRUZIONI_SCELTA = """Sei un giurista costituzionalista. Ricevi l'opinione di un cittadino, espressa a voce, e un elenco ristretto
 di articoli della Costituzione italiana. NON devi proporre modifiche e NON devi riscrivere l'opinione.
@@ -973,8 +962,6 @@ def scegli_articoli_concetti(testo, concetti, etichette, gruppi):
 
     return chiedi_al_modello(ISTRUZIONI_ASSEGNAZIONI, richiesta, valida, 0.1)
 
-ETICHETTE_SUGGERITE = 40   # le etichette più diffuse, proposte al modello perché le riusi
-
 ISTRUZIONI_OFFESA = """Devi solo decidere se l'opinione di un cittadino INSULTA o ATTACCA persone o gruppi
 (per origine, colore della pelle, religione, genere, orientamento, disabilità...), esprime odio o incita alla violenza.
 NON insulta chi racconta una discriminazione subita o vista, chi denuncia razzismo o abusi, chi nomina un gruppo per difenderlo,
@@ -1025,21 +1012,19 @@ def comprensibile(testo):
 
 def estrai_concetti(testo, *, con_materie=False):
     """Estrae parole originali, etichette e, per la classificazione, i gruppi tematici."""
-    in_uso = [forma for _, forma in sorted(diffusione_concetti().values(), reverse=True)[:ETICHETTE_SUGGERITE]]
+    # Le etichette degli altri visitatori non entrano nella richiesta: Qwen le riusava anche per opinioni diverse
+    # (prova del 18 dicembre: 8 riusi sbagliati su 12). Ogni opinione si legge da sola, il conteggio viene dopo.
     richiesta = f'Opinione del cittadino: "{testo}"'
-    if in_uso:
-        richiesta += "\n\nEtichette già usate da altri cittadini: " + "; ".join(in_uso)
     try:
-        in_uso_norm = {normalizza_etichetta(e) for e in in_uso} | ETICHETTE_ESEMPIO
-        tratti, etichette, materie, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, richiesta, lambda r: valida_concetti(r, testo, in_uso_norm), 0.2)
+        tratti, etichette, materie, offensivo = chiedi_al_modello(ISTRUZIONI_CONCETTI, richiesta, lambda r: valida_concetti(r, testo), 0.2)
     except ModelloNonDisponibile:
         raise   # Ollama spento: non vuol dire che l'opinione non abbia concetti
     except AnalisiFallita as e:
-        # di solito il modello ha indicato parole che nel testo non ci sono, o ha copiato l'etichetta di un altro:
-        # si riprova dicendogli l'errore e senza l'elenco delle etichette già usate
+        # di solito il modello ha indicato parole che nel testo non ci sono, o ha copiato l'etichetta di un esempio:
+        # si riprova dicendogli l'errore
         print(f"Concetti scartati ({e}): riprovo con la correzione")
         correzione = (f'Opinione del cittadino: "{testo}"\n\nATTENZIONE: la risposta precedente non andava bene. Le "parole" '
-                      "devono comparire identiche nell'opinione qui sopra, da 1 a 6 parole consecutive, e ogni \"etichetta\" "
+                      "devono comparire identiche nell'opinione qui sopra, da 2 a 8 parole consecutive, e ogni \"etichetta\" "
                       "deve dire con parole tue, in 1, 2 o 3 parole, il concetto di quelle parole.")
         try:
             # all'ultimo tentativo un'etichetta di quattro parole piene vale più di un concetto perso
@@ -1056,7 +1041,7 @@ def estrai_concetti(testo, *, con_materie=False):
         try:
             tratti, etichette, materie, _ = chiedi_al_modello(
                 ISTRUZIONI_CONCETTI, richiesta,
-                lambda r: valida_concetti({**r, "offensivo": False} if isinstance(r, dict) else r, testo, in_uso_norm), 0.2)
+                lambda r: valida_concetti({**r, "offensivo": False} if isinstance(r, dict) else r, testo), 0.2)
         except ModelloNonDisponibile:
             raise
         except AnalisiFallita as e:
@@ -1224,13 +1209,14 @@ def analizza_testo(testo_grezzo):
         # Qwen a volte mette temi diversi nella stessa materia (es. sanità e treni): se le parole dei concetti
         # puntano ad articoli nettamente diversi si separano, e l'articolo di ciascuno lo sceglie comunque il modello
         separati = separa_materie_distinte(
-            [articoli_candidati(concetti[i] + " " + etichette[i]) for i in range(len(concetti))])
+            [candidati_concordi(parole, etichetta) for parole, etichetta in zip(concetti, etichette)])
         if separati:
             print(f"Materie separate dalle parole dei concetti: {separati}")
             gruppi = separati
-    segna_tappa("Concetti chiave: " + " · ".join(etichette),
+    # a schermo le parole dette dalla persona; le etichette servono a cercare gli articoli e a contare le opinioni simili
+    segna_tappa("Concetti chiave: " + " · ".join(concetti),
                 f"{len(gruppi)} temi distinti: li colloco uno per uno." if len(gruppi) > 1 else "",
-                "concetti", concetti=list(etichette))
+                "concetti", concetti=list(concetti))
     segna_tappa_candidati(testo_grezzo, concetti, etichette, gruppi)
     if len(gruppi) > 1:
         try:
@@ -1388,12 +1374,12 @@ def scrivi_bozza(contributo):
     if _avanzamento_corrente.get() is None:
         return
     assegnazioni = assegnazioni_contributo(contributo)
-    etichette = contributo.get("etichette") or []
+    concetti = contributo.get("concetti") or []
     righe = []
     for a in assegnazioni:
-        temi = [etichette[i] for i in a.get("indici_concetti", []) if i < len(etichette)]
+        temi = [concetti[i] for i in a.get("indici_concetti", []) if i < len(concetti)]
         nome = ("Nuovo diritto: " if a.get("nuovo_diritto") else a["articolo"] + ", ") + a.get("titolo_articolo", "")
-        righe.append("- " + nome + (" (temi: " + ", ".join(temi) + ")" if temi else ""))
+        righe.append("- " + nome + (" (parole del cittadino: " + "; ".join(temi) + ")" if temi else ""))
         # il testo vigente: la proposta parte da ciò che la Costituzione dice già
         numero = None if a.get("nuovo_diritto") else numero_articolo_valido(a["articolo"])
         vigente = ARTICOLI[numero].get("testo", "") if numero in ARTICOLI else ""

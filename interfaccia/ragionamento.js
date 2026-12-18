@@ -115,23 +115,24 @@ export function opacitaArticolo(ms, collasso) {
 
 // ---------------------------------------------------------------- il racconto
 // Il messaggio sale per fare posto al suo risultato. Il passo successivo li sostituisce entrambi.
-// Il quadrato centrale resta nel disco anche agli angoli. Solo se la bozza non entra
-// ne riduciamo prima gli spazi e poi, sui dischi più piccoli, il corpo di lettura.
+// Il quadrato centrale resta nel disco anche agli angoli. Solo se la bozza o le parole della persona non entrano
+// ne riduciamo prima gli spazi e poi, sui dischi più piccoli, il corpo.
 function impagina(contenitore) {
     const blocco = contenitore.lastElementChild;
     if (!blocco) return;
     const bozza = blocco.classList.contains('rag-bozza');
+    const corpo = bozza ? '--corpo-lettura' : blocco.classList.contains('rag-concetti') ? '--corpo-risultato' : null;
     // Con una larghezza del 68% resta spazio per il 70% in altezza.
     const limite = contenitore.offsetWidth * (bozza ? 70 / 68 : 1);
     if (!limite) return;
-    if (bozza) blocco.style.removeProperty('--corpo-lettura');
+    if (corpo) blocco.style.removeProperty(corpo);
     blocco.classList.remove('rag-compatto');
     if (contenitore.offsetHeight <= limite) return;
     blocco.classList.add('rag-compatto');
-    if (!bozza) return;
-    const corpo = parseFloat(getComputedStyle(contenitore).fontSize);
-    for (let px = corpo - .5; px >= 12 && contenitore.offsetHeight > limite; px -= .5) {
-        blocco.style.setProperty('--corpo-lettura', px + 'px');
+    if (!corpo) return;
+    const partenza = parseFloat(getComputedStyle(bozza ? contenitore : blocco).fontSize);
+    for (let px = partenza - .5; px >= 12 && contenitore.offsetHeight > limite; px -= .5) {
+        blocco.style.setProperty(corpo, px + 'px');
     }
 }
 
@@ -214,7 +215,7 @@ function creaRacconto(contenitore, riduci) {
             cambia(() => {
                 if (etichetta) crea('rag-passo', etichetta);
                 const riga = crea('rag-concetti');
-                elenco.forEach(c => { const s = document.createElement('span'); s.textContent = c; riga.append(s); });
+                elenco.forEach(c => { const s = document.createElement('span'); s.textContent = spaziDiLettura(c); riga.append(s); });
             }, etichetta ? { entra: TEMPI.ingresso, scalato: TEMPI.ritardoTitolo } : ingresso);
         },
         candidati(elenco) {
@@ -356,7 +357,7 @@ export function creaCoda(racconto, alPasso) {
         // Un messaggio di lavoro generico arriva con i suoi pensieri e non si salta più: è l'ultimo dei tre.
         if (premetti(tappa.tipo ?? 'candidati', tappa.testo)) tappa = { ...tappa, passa: false };
         if (tappa.tipo === 'concetti' && tappa.concetti?.length) {
-            tappa = { ...tappa, etichetta: tappa.concetti.length > 1 ? 'Le tue parole chiave' : 'La tua parola chiave' };
+            tappa = { ...tappa, etichetta: 'Le tue parole chiave' };
         }
         if (tappa.tipo === 'candidati') annuncia('candidati', RICERCA);
         if (tappa.tipo === 'bozza' && !diretta) annuncia('bozza', etichettaBozza(tappa));
@@ -449,7 +450,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
     let meta = CRESCITA.inizio, rigidezza = CRESCITA.cresce, pronto = false;
     const racconto = creaRacconto(testo, riduci);
     const dimensioni = new ResizeObserver(() => {
-        if (testo.lastElementChild?.matches('.rag-bozza')) impagina(testo);
+        if (testo.lastElementChild?.matches('.rag-bozza, .rag-concetti')) impagina(testo);
     });
     dimensioni.observe(tondo);
     const coda = creaCoda(racconto, tipo => {

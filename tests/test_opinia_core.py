@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from opinia_core import (aggiunta_come_comma, difetti_modifica, formula_generica, indirizzo_loopback, opinioni_per_articolo, parole_ricopiate,
+from opinia_core import (aggiunta_come_comma, difetti_modifica, formula_generica, indirizzo_loopback, opinioni_per_articolo, parole_ricopiate, passaggio_fedele,
                          cifre, pulisci_bozza, pulisci_motivo, scegli_vincitore, separa_materie_distinte, solo_una_parola_ripetuta)
 
 
@@ -90,6 +90,48 @@ class MaterieDistinteTest(unittest.TestCase):
     def test_articoli_vicini_non_si_dividono(self):
         # «caro vita» suggerisce anche il 36 degli stipendi: nel dubbio resta una materia
         self.assertIsNone(separa_materie_distinte([[32, 36], [36]]))
+
+
+class PassaggioFedeleTest(unittest.TestCase):
+    """Le parole chiave a schermo sono della persona: il taglio non ne cambia il senso."""
+
+    def prova(self, casi):
+        for testo, tratto, atteso in casi:
+            with self.subTest(tratto=tratto):
+                self.assertEqual(passaggio_fedele(tratto, testo), atteso)
+                self.assertIn(atteso, testo)
+
+    def test_la_negazione_resta_nel_passaggio(self):
+        self.prova([
+            ("Noi giovani non possiamo comprare casa.", "possiamo comprare casa", "non possiamo comprare casa"),
+            ("Qui non c'è più il medico di base.", "medico di base", "non c'è più il medico di base"),
+            ("Non mi hanno rinnovato il contratto.", "Non mi hanno rinnovato il contratto", "Non mi hanno rinnovato il contratto"),
+            ("Lavoro senza contratto da anni.", "contratto da anni", "senza contratto da anni"),
+            ("Chi non ha soldi per curarsi aspetta.", "soldi per curarsi", "Chi non ha soldi per curarsi"),
+        ])
+
+    def test_una_negazione_che_parla_d_altro_non_si_aggiunge(self):
+        self.prova([
+            ("Non va bene. I treni sono pieni.", "treni sono pieni", "I treni sono pieni"),
+            ("Non è giusto che il miliardario paghi come me.", "miliardario paghi come me", "il miliardario paghi come me"),
+            ("Non solo i treni sono in ritardo.", "treni sono in ritardo", "i treni sono in ritardo"),
+        ])
+
+    def test_le_parole_che_completano_il_senso_restano(self):
+        self.prova([
+            ("L'università costa troppo, tra tasse e libri.", "università costa troppo", "L'università costa troppo"),
+            ("Una causa civile dura dieci anni, è assurdo.", "causa civile dura dieci anni", "Una causa civile dura dieci anni"),
+            ("Al sud la sanità funziona peggio che al nord.", "Al sud la sanità funziona peggio", "Al sud la sanità funziona peggio"),
+            ("In montagna se non hai la macchina sei isolato.", "se non hai la macchina sei isolato", "se non hai la macchina sei isolato"),
+            ("Ci sono troppi sprechi nella spesa pubblica.", "sprechi nella spesa pubblica", "troppi sprechi nella spesa pubblica"),
+        ])
+
+    def test_le_parole_appese_si_tolgono(self):
+        self.prova([
+            ("Le strade sono piene di buche e nessuno le ripara.", "strade sono piene di buche e", "Le strade sono piene di buche"),
+            ("Le tasse sono alte e gli affitti pure.", "e gli affitti pure", "gli affitti pure"),
+            ("I costi dell'università sono alti.", "università sono alti", "università sono alti"),
+        ])
 
 
 class DifettiModificaTest(unittest.TestCase):

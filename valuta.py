@@ -62,7 +62,7 @@ def main():
         except m.AnalisiFallita as e:
             print(f"\nOllama non risponde ({e}). È aperto?")
             return
-        # come nell'uso reale: le opinioni precedenti alimentano le etichette suggerite
+        # per l'elenco finale delle etichette più condivise
         m.contributi_archiviati.append({"concetti": concetti, "etichette": etichette, "articolo": f"Art. {numero}"})
 
         giusto = numero in op["articoli_attesi"]

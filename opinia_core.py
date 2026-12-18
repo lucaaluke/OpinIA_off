@@ -47,6 +47,67 @@ def opinioni_per_articolo(contributi, codice):
             break
 
 
+# ------------------------------------------------------------------------------
+# PASSAGGIO MOSTRATO: le parole chiave a schermo sono parole dette davvero, quindi un taglio non deve cambiarne il senso
+# ("non possiamo comprare casa" non può diventare "possiamo comprare casa").
+# ------------------------------------------------------------------------------
+PAROLA = re.compile(r"\w+(?:['’]\w+)*")
+ARTICOLI_GRAMMATICALI = set("il lo la i gli le un uno una".split())
+PREPOSIZIONI = set("""di a ad da in con su per tra fra del dello della dei degli delle al allo alla ai agli alle dal dallo dalla dai
+dagli dalle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle""".split())
+# all'inizio si tolgono solo i legami con la frase prima: "al sud", "se non hai", "quando piove" servono a capire
+BORDO_SINISTRO = set("e ed o ma però che cui perché poi quindi allora anche così".split())
+NEGAZIONI = set("non né senza neanche nemmeno neppure nessun nessuna nessuno niente".split())
+QUANTITA = set("troppo troppa troppi troppe poco poca pochi poche molto molta molti molte tanto tanta tanti tante più meno".split())
+# fra la negazione e il passaggio possono esserci solo parole di servizio: oltre, la negazione parla d'altro
+DOPO_LA_NEGAZIONE = ARTICOLI_GRAMMATICALI | set("""mi ti ci vi si li ne me te ce ve se a ad più mai ancora ho hai ha abbiamo avete hanno
+è era sono siamo erano posso puoi può possiamo potete possono potrei potrebbe voglio vuole vogliamo vogliono devo deve dobbiamo devono
+dovrebbe dovrebbero riesco riesce riusciamo riescono dovuto potuto possibile giusto""".split())
+ELISIONE_DI_SERVIZIO = re.compile(r"(?:[clnmtsv]|gl|ce l)['’](?:è|era|ho|ha|hai|hanno|abbiamo)", re.IGNORECASE)
+BORDO_DESTRO = (ARTICOLI_GRAMMATICALI | PREPOSIZIONI | BORDO_SINISTRO
+                | set("se come quando mentre non né senza chi mi ti ci vi si è sono".split()))
+MAX_PAROLE_NEGAZIONE = 5
+
+
+def passaggio_fedele(tratto, testo):
+    """Il tratto senza parole appese ai bordi, con la negazione che lo regge e il suo articolo. Sempre un pezzo di testo."""
+    inizio = testo.find(tratto)
+    if not tratto or inizio < 0:
+        return tratto
+    fine = inizio + len(tratto)
+    parole = list(PAROLA.finditer(testo))
+    dentro = [i for i, p in enumerate(parole) if p.end() > inizio and p.start() < fine]
+    if not dentro:
+        return ""
+    primo, ultimo = dentro[0], dentro[-1]
+    detta = lambda i: parole[i].group(0).lower()
+    unite = lambda i: not testo[parole[i].end():parole[i + 1].start()].strip()   # nessuna punteggiatura fra i e i + 1
+
+    while primo < ultimo and detta(primo) in BORDO_SINISTRO:
+        primo += 1
+    while ultimo > primo and detta(ultimo) in BORDO_DESTRO:
+        ultimo -= 1
+
+    for i in range(primo - 1, max(-1, primo - 1 - MAX_PAROLE_NEGAZIONE), -1):
+        if not unite(i):
+            break
+        if detta(i) in NEGAZIONI:
+            primo = i - 1 if i and unite(i - 1) and detta(i - 1) == "chi" else i   # "chi non ha soldi"
+            break
+        if detta(i) not in DOPO_LA_NEGAZIONE and not ELISIONE_DI_SERVIZIO.fullmatch(detta(i)):
+            break
+    if detta(primo) not in NEGAZIONI | {"chi"}:
+        if primo and unite(primo - 1) and detta(primo - 1) in QUANTITA:
+            primo -= 1
+        if primo and unite(primo - 1) and detta(primo - 1) in ARTICOLI_GRAMMATICALI:
+            primo -= 1
+
+    partenza = parole[primo].start()
+    if primo == dentro[0] and partenza < inizio and not re.match(r"(?:l|un)['’]", detta(primo)):
+        partenza = inizio   # "università" dentro "dell'università": la preposizione resta fuori
+    return testo[partenza:parole[ultimo].end()]
+
+
 def separa_materie_distinte(candidati_per_concetto, quanti=3):
     """Rete di sicurezza quando il modello mette tutti i concetti in UNA sola materia.
 
