@@ -14,11 +14,12 @@ const gruppi = [
     ['Principi fondamentali', 1, 12], ['Rapporti civili', 13, 28], ['Rapporti etico-sociali', 29, 34],
     ['Rapporti economici', 35, 47], ['Rapporti politici', 48, 54]
 ].map(([nome, da, a]) => ({ nome, codici: Array.from({ length: a - da + 1 }, (_, i) => String(i + da)) }));
-const titoloEsempio = 'Diritto allo studio';
-const panorama = creaPanorama({ tondo, tessuto, riduci: false, gruppi, titoloDi: c => c === '34' ? titoloEsempio : '' });
+const codiceEsempio = '34', titoloEsempio = 'Diritto allo studio';
+const panorama = creaPanorama({ tessuto, riduci: false, titoloDi: c => c === codiceEsempio ? titoloEsempio : '' });
 const voci = gruppi.flatMap(g => g.codici.flatMap(c =>
     Array.from({ length: c ** 3 % 9 }, (_, i) => ({ id: c + '-' + i, articoli: [c], temi: [] }))));
-voci.push({ id: 'mia', articoli: ['34', '9'], temi: [] });
+voci.push({ id: 'mia', articoli: [codiceEsempio, '9'], temi: [] });
+panorama.orienta(Number(codiceEsempio) - 1);
 panorama.aggiorna({ gruppiConCodici: gruppi, voci });
 
 const esempio = 'Vorrei più spazi verdi vicino alle scuole del mio quartiere.';
@@ -26,7 +27,7 @@ const tappe = [
     { tipo: 'capita', testo: LETTURA },
     { tipo: 'concetti', testo: 'Concetti', concetti: ['Scuola', 'Spazi verdi'] },
     { tipo: 'candidati', testo: 'Articoli', articoli: ['3', '9', '34'].map(codice => ({ codice })) },
-    { tipo: 'scelta', testo: 'Articolo scelto', articolo: '34', titolo: titoloEsempio, nota: 'La tua proposta riguarda gli spazi dedicati all’istruzione.' },
+    { tipo: 'scelta', testo: 'Articolo scelto', articolo: codiceEsempio, titolo: titoloEsempio, nota: 'La tua proposta riguarda gli spazi dedicati all’istruzione.' },
     { tipo: 'scelta', testo: 'Secondo articolo', articolo: '9', titolo: 'Cultura, ricerca, paesaggio e ambiente', nota: 'Chiedi più verde vicino alle scuole.' },
     // Con due articoli la bozza è una sola misura e tiene insieme i due temi: l'effetto, poi la regola che lo giustifica.
     { tipo: 'bozza', testo: 'Ogni scuola del tuo quartiere avrebbe un cortile verde, con alberi e ombra.', codici: ['34', '9'],

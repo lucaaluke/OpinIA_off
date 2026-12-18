@@ -1,12 +1,14 @@
 /* OpinIA — logica dell'interfaccia
  * Fasi della voce: grafico -> pronto -> ascolto -> analisi (la trascrizione si fa intanto, senza conferma) -> concetti -> grafico
- *       panoramica <-> dettaglio (clic su un organismo, sul registro o sugli articoli più discussi)
- * Le rotte del server sono le stesse di sempre: /trascrivi, /analizza, /dati, /provvedimento/<codice>, /provvedimenti,
- * /test_td, /azzera, più /articoli (titolo e argomento breve di ogni articolo).
+ * La ruota e il dettaglio provvisorio vivono nel grafico di inizio, dopo l'accesso.
  */
 import { animaAccesso, sfumaTestoAccesso } from './accesso/animazione.js';
 import { animaRegistrazione, creaIndicatoreRegistrazione, fasiRegistrazione } from './registrazione.js';
 import { creaPanorama } from './panorama.js';
+import { creaRuota, ARTICOLI } from './ruota/stato.js';
+import { creaVistaRuota } from './ruota/vista.js';
+import { collegaInput } from './ruota/input.js';
+import { leggiArticolo } from './ruota/server.js';
 import { creaProvvedimento } from './provvedimento.js';
 import { creaRagionamento, LETTURA, RICERCA, NUOVO_DIRITTO } from './ragionamento.js';
 import { avviaTessuto } from './tessuto.js';
@@ -101,8 +103,9 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     }
     // la panoramica è la schermata di riposo: si vede all'inizio, tranne durante l'accesso e l'esito del turno
     function aggiornaVisibilita() {
-        if (ragionamento) return;
-        panorama?.mostra(fase === 'inizio' && !document.body.dataset.accesso && !provvedimento.copre);
+        const riposo = fase === 'inizio' && !document.body.dataset.accesso && !ragionamento;
+        ruota.abilita(riposo && !provvedimento.aperto && !ffInCorso);
+        if (!ragionamento) panorama.mostra(riposo && !provvedimento.copre);
     }
     function impostaGruppo(i) {
         gruppoAperto = i;
@@ -920,7 +923,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         aggiornaVisibilita();
     }
     function apriRegistrazione() {
-        if (fase !== 'inizio') return;
+        if (fase !== 'inizio' || ruota.dettaglio || ruota.bloccata) return;
         // Il turno chiuso si riapre dopo l'ultimo messaggio di accesso.
         if (document.body.dataset.accesso) {
             if (document.body.dataset.accesso !== 'attesa') return;
@@ -940,7 +943,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         impostaFase('pronto');
     }
     function premiCerchio() {
-        if (provvedimento.aperto) return;       // mentre si legge il provvedimento il disco non è un pulsante
+        if (provvedimento.aperto || ruota.dettaglio) return;
         if (fase === 'inizio') apriRegistrazione();
         else if ((fase === 'pronto' || fase === 'avviso') && puoParlare()) avviaAscolto();
         else if (fase === 'ascolto') fermaAscolto();
@@ -1030,7 +1033,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
 
     function azioneArduino() {
         if (fase === 'concetti') return proseguiDaiConcetti;
-        if (fase === 'inizio' && turnoStato && !ffInCorso) return avantiVeloce;
+        if (fase === 'inizio' && turnoStato && !ffInCorso && !ruota.dettaglio) return avantiVeloce;
         return null;
     }
 
@@ -1130,7 +1133,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
             await spegnimento;
             writer?.releaseLock();
             if (porta?.readable || porta?.writable) await porta.close().catch(() => {});
-            indicazione.textContent = 'Clicca per registrare';
+            indicazione.textContent = 'Registra un’opinione';
             pulsante.hidden = false;
             pulsante.disabled = false;
         }
@@ -1315,6 +1318,8 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         // l'opinione appena archiviata ha già il suo posto nel turno; quelle di prova se lo prendono adesso
         let id = dati.id;
         if (prova || !(turnoStato.voci || []).some((v) => v.id === id)) id = aggiungiVoceProva(codici, dati, !prova);
+        const principale = Number(codici[0]);
+        if (Number.isInteger(principale) && principale >= 1 && principale <= ARTICOLI) ruota.azzera(principale);
         disegnaPanorama();
         const tondo = $('tondo');
         const lato = tondo.getBoundingClientRect().width;
@@ -1325,41 +1330,25 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         if (vivo()) chiudiConcetti();
     }
     // ---------------------------------------------------------------- la panoramica del turno (panorama.js)
-    const SP_SUFFISSI = ['bis', 'ter', 'quater', 'quinquies', 'sexies', 'septies', 'octies', 'novies', 'decies'];
+    const gruppiConCodici = MACRO.map(g => ({
+        ...g, codici: Array.from({ length: g.a - g.da + 1 }, (_, i) => String(g.da + i))
+    }));
     const opinioniProva = new Map();       // articolo → quante opinioni di prova, per scegliere il vincitore
     let vociProva = [];                    // le stesse, una per una, per disegnarle
-    let numeroTurnoProva = null, sorteggioProva = null;
+    let sorteggioProva = null;
     function conteggiGrafico() {
-        if (numeroTurnoProva !== turnoStato?.numero) {
-            opinioniProva.clear();
-            vociProva = [];
-            sorteggioProva = null;
-            numeroTurnoProva = turnoStato?.numero;
-            $('statoOpinioniProva').textContent = '';
-        }
         const conteggi = new Map((turnoStato?.articoli || []).map((a) => [String(a.codice), a.n]));
         for (const [codice, n] of opinioniProva) conteggi.set(codice, (conteggi.get(codice) || 0) + n);
         return conteggi;
     }
-    // i gruppi con i loro posti: gli articoli del gruppo, più i nuovi diritti dopo il loro articolo affine
-    function postiGrafico(conteggi) {
-        const gruppiGrafico = MACRO.map((g) => ({ ...g, codici: [] }));
-        const gruppoDi = (numero) => gruppiGrafico.find((g) => numero >= g.da && numero <= g.a) || gruppiGrafico[gruppiGrafico.length - 1];
-        for (const g of gruppiGrafico) for (let n = g.da; n <= g.a; n++) g.codici.push(String(n));
-        const ordine = (codice) => {
-            const [numero, suffisso] = String(codice).split('-');
-            return parseInt(numero, 10) * 100 + (suffisso ? SP_SUFFISSI.indexOf(suffisso) + 1 || 99 : 0);
-        };
-        for (const codice of conteggi.keys()) {
-            const numero = parseInt(codice, 10);
-            if (!Number.isFinite(numero)) continue;
-            const g = gruppoDi(numero);
-            if (!g.codici.includes(codice)) g.codici.push(codice);
-        }
-        for (const g of gruppiGrafico) g.codici.sort((x, y) => ordine(x) - ordine(y));
-        return gruppiGrafico;
-    }
-    const panorama = creaPanorama({ tondo: $('tondo'), tessuto, riduci, gruppi: MACRO, titoloDi: (codice) => articoli[codice]?.titolo });
+    // Il turno ha già i titoli degli articoli con opinioni anche se l'indice arriva dopo.
+    const titoloDi = codice => articoli[codice]?.titolo
+        || turnoStato?.articoli?.find(a => String(a.codice) === String(codice))?.titolo;
+    const panorama = creaPanorama({ tessuto, riduci, titoloDi });
+    const ruota = creaRuota({
+        vista: creaVistaRuota({ panorama, foglio: $('ruotaFoglio'), titoloDi, riduci, opinioniProva }),
+        leggi: (numero, signal) => leggiArticolo(numero, turnoStato?.numero, signal)
+    });
     // Le opinioni del turno una per una. Un server che non le manda dice solo quante sono per articolo.
     function vociGrafico() {
         const voci = turnoStato?.voci
@@ -1367,7 +1356,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         return [...voci.map((v) => ({ ...v, articoli: v.articoli.map(String) })), ...vociProva];
     }
     function disegnaPanorama(vincitore = '') {
-        panorama.aggiorna({ gruppiConCodici: postiGrafico(conteggiGrafico()), voci: vociGrafico(), vincitore });
+        panorama.aggiorna({ gruppiConCodici, voci: vociGrafico(), vincitore });
     }
     // un'opinione che il server non ha: quelle di prova contano anche per scegliere il vincitore dell'anteprima
     function aggiungiVoceProva(codici, dati, soloDisegno = false) {
@@ -1393,7 +1382,14 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
                 || (dati.numero === prima.numero && (dati.adesso < prima.adesso
                     || (prima.stato === 'concluso' && dati.stato === 'aperto'))))) return;
         if (!prima) esitoTurnoDaAprire = dati.stato === 'concluso';
-        else if (prima.numero !== dati.numero) esitoTurnoDaAprire = false;
+        else if (prima.numero !== dati.numero) {
+            esitoTurnoDaAprire = false;
+            opinioniProva.clear();
+            vociProva = [];
+            sorteggioProva = null;
+            $('statoOpinioniProva').textContent = '';
+            ruota.azzera(1);
+        }
         turnoStato = dati;
         const cambiati = !prima || prima.numero !== dati.numero || prima.stato !== dati.stato || prima.in_pausa !== dati.in_pausa
             || prima.vincitore !== dati.vincitore
@@ -1404,8 +1400,17 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     }
     async function leggiTurno() {
         try {
-            const res = await fetch('/turno', { cache: 'no-store' });
-            if (res.ok) applicaTurno(await res.json());
+            // Alla prima lettura arrivano anche i titoli degli articoli senza opinioni.
+            const serveIndice = Object.keys(articoli).length < ARTICOLI;
+            const dati = await leggi(serveIndice ? '/turno?indice=1' : '/turno');
+            if (serveIndice && dati.indice) articoli = dati.indice;
+            applicaTurno(dati);
+            if (serveIndice) {
+                // Compatibilità con il server precedente, che espone solo /articoli.
+                if (!dati.indice) articoli = await leggi('/articoli');
+                panorama.aggiornaCentro();
+                aggiornaDiscussi();
+            }
         } catch (e) {}
     }
     // la schermata di riposo (e finale): il grafico del turno, oppure il provvedimento se il turno è concluso
@@ -1415,7 +1420,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         else {
             chiudiProvvedimento();
             $('tondo').classList.remove('deciso');
-            disegnaPanorama(esitoTurnoDaAprire ? String(turnoStato.vincitore || '') : '');
+            disegnaPanorama();
             aggiornaVisibilita();
         }
     }
@@ -1485,6 +1490,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         const codice = prova ? scegliVincitoreProva(conteggi) : String(t.vincitore || '');
         const nProva = prova ? opinioniProva.get(codice) || 0 : 0;
         $('tondo').classList.add('deciso');
+        ruota.abilita(false);
         if (!provvedimento.copre) disegnaPanorama(codice);
         const turno = '/turno/' + t.numero, articolo = encodeURIComponent(codice);
         document.body.classList.add('legge-provvedimento');
@@ -1522,6 +1528,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         aggiornaPulsanteTurno();
     }
     function aggiornaPulsanteTurno() {
+        aggiornaVisibilita();
         const b = $('btnTurno'), concluso = turnoStato && turnoStato.stato === 'concluso';
         const testo = concluso ? 'NUOVO TURNO' : 'FAST FORWARD ▸▸';
         if (b.textContent !== testo) b.textContent = testo;
@@ -1571,7 +1578,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     }
     // FAST FORWARD: il turno si chiude subito e si va al provvedimento
     async function avantiVeloce() {
-        if (ffInCorso || !turnoStato) return;
+        if (ffInCorso || !turnoStato || ruota.dettaglio || ruota.bloccata) return;
         chiudiAccesso();
         if (provvedimento.precedente) chiudiProvvedimento(true);
         if (turnoStato.stato === 'concluso') {
@@ -1839,8 +1846,11 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
     });
     $('tondoDisco').addEventListener('scroll', (e) => { e.currentTarget.scrollTop = 0; e.currentTarget.scrollLeft = 0; });
-    // Il cerchio apre la registrazione dal grafico e avvia o ferma l'ascolto.
-    $('tondoDisco').addEventListener('click', (e) => { if (!e.target.closest('button')) premiCerchio(); });
+    collegaInput(ruota, $('tondoDisco'));
+    $('indicazioneRegistrazione').addEventListener('click', apriRegistrazione);
+    $('tondoDisco').addEventListener('click', e => {
+        if (fase !== 'inizio' && !e.target.closest('button')) premiCerchio();
+    });
     $('btnTurno').addEventListener('click', (e) => { e.currentTarget.blur(); avantiVeloce(); });
     $('btnContinua').addEventListener('click', () => proseguiDaiConcetti?.());
     $('btnEsitoTurno').addEventListener('click', apriEsitoTurno);
@@ -1886,6 +1896,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
             fermaAnimazioneAccesso();
             $('btnTessera').focus();
         }
+        else if (ruota.dettaglio) ruota.confirm();
         else if (provvedimento.aperto) lasciaProvvedimento();
         else if (fase === 'dettaglio') chiudiDettaglio();
         else if (fase === 'ascolto') annullaAscolto();
@@ -1952,12 +1963,6 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     aggiornaStatistiche();
     aggiornaDiscussi();
     aggiornaUltima();
-    fetch('/articoli', { cache: 'no-store' }).then((r) => r.json()).then((a) => {
-        articoli = a || {};
-        aggiornaDiscussi();
-        aggiornaPulsanteTurno();
-        if (fase === 'inizio' && turnoStato) mostraRiposo();   // i titoli degli articoli, al centro della panoramica
-    }).catch(() => {});
     controllaNuoviDati(true);
     setInterval(controllaNuoviDati, INTERVALLO_DATI_MS);
     leggiTurno();
@@ -1977,5 +1982,5 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
         if (dati.concetti?.length) scena.aggiungi({ tipo: 'concetti', testo: 'Concetti', concetti: dati.concetti });
         return rivelaContributo(scena, dati, mio, leggiTurno(), false, true);
     }
-    window.Materia = { provaConcetti, panorama, get organismi() { return organismi; }, get gruppi() { return gruppi; }, apriGruppo: impostaGruppo, get fase() { return fase; }, renderer, apriDettaglio };
+    window.Materia = { provaConcetti, panorama, ruota, get organismi() { return organismi; }, get gruppi() { return gruppi; }, apriGruppo: impostaGruppo, get fase() { return fase; }, renderer, apriDettaglio };
 })();

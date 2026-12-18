@@ -4,8 +4,9 @@
 // prima bozza propone a chi ha parlato una misura: che cosa cambierebbe e con quale regola. Quando il testo sfuma l'aura
 // si chiude, e il cerchio è la pallina: la scena si allontana e si scopre che è una fra tante.
 // Tutti i tempi sono in millisecondi, le misure in raggi del disco.
-import { componi, dissolvi, PASSAGGIO } from './transizioni.js';
-import { ASPETTO, bezier, creaMolla, creaScena, limita, mescola, sfuma, tra } from './regia.js';
+import { paroleAnimate, spaziDiLettura } from './tipografia.js';
+import { componi, CURVE_TESTO, dissolvi, PASSAGGIO, USCITA } from './transizioni.js';
+import { ASPETTO, creaMolla, creaScena, limita, mescola, sfuma, tra } from './regia.js';
 import { MOVIMENTO } from './movimento.js';
 import { OTTIMIZZAZIONE } from './tessuto/ottimizzazione.js';
 
@@ -15,16 +16,15 @@ export const NUOVO_DIRITTO = 'Sto scrivendo un nuovo diritto…';
 // Ogni lavoro della macchina si racconta in più frasi: quelle di qui, poi il suo messaggio, che resta l'ultimo e
 // introduce il risultato. Si leggono sempre tutte, anche quando il risultato è già pronto: è il tempo per capire che
 // cosa sta succedendo. A ogni cambio il bagliore si raccoglie mentre la frase esce e si apre mentre la nuova entra
-// (cambiaFrase, respiro in creaCoda). L'associazione ne ha cinque e segue quello che fa macchina.py: confronta
-// le radici dell'opinione con tutti gli articoli, tiene i più vicini e fra questi il modello sceglie.
+// (componi, respiro in creaCoda). Ogni sequenza ha due frasi introduttive e il messaggio finale.
 export const PENSIERI = {
     [LETTURA]: ['Raccolgo le tue parole…', 'Metto in ordine le idee…'],
-    [RICERCA]: ['Cerco nella Costituzione…', 'Scorro gli articoli uno per uno…', 'Confronto i tuoi temi con ognuno…', 'Tengo solo i più vicini…'],
+    [RICERCA]: ['Cerco nella Costituzione…', 'Scorro gli articoli uno per uno…'],
     [NUOVO_DIRITTO]: ['Nessun articolo ti rappresenta del tutto…', 'Do forma alla tua richiesta…']
 };
 
-// Un messaggio che finisce con i puntini è un lavoro in corso della macchina. I puntini restano scritti, ma pendono a
-// destra senza larghezza (.rag-sospensione): la frase resta centrata. Il lavoro in corso lo dice il respiro del bagliore.
+// Un messaggio che finisce con i puntini è un lavoro in corso. I tre punti del font
+// compaiono uno alla volta a destra della frase, che rimane centrata.
 const PUNTINI = /\s*(?:\.\.\.|…)$/;
 export function inCorso(testo) {
     return { testo: testo.replace(PUNTINI, ''), lavoro: PUNTINI.test(testo) };
@@ -65,12 +65,6 @@ export function minimoLuce(estensione, lavoro = false) {
 export function aperturaLuce(minimo) {
     return Math.min(CRESCITA.piena, minimo + ampiezzaRespiro());
 }
-// Il cambio di una frase di lavoro è un respiro: la vecchia esce mentre la luce si raccoglie, la nuova entra mentre la
-// luce si apre. Testo e luce hanno le stesse durate (tempi.frase) e la stessa curva, lenta all'inizio e alla fine come
-// un respiro: la luce si apre man mano che la frase si legge, senza scatti.
-const RESPIRO = bezier([.37, 0, .63, 1]);
-export const CURVE_FRASE = { esce: RESPIRO, entra: RESPIRO };
-
 // Il collasso finale è un movimento solo, dalla fine della lettura alla pallina posata nella panoramica, senza soste
 // fra un passaggio e l'altro (richiesta dell'utente del 17 dicembre). Una quota sola va da 0 a 1 in tempi.collasso:
 // la velocità parte da ferma e cresce in modo esponenziale (finale.esponente), poi nell'ultima parte
@@ -121,43 +115,37 @@ export function opacitaArticolo(ms, collasso) {
 
 // ---------------------------------------------------------------- il racconto
 // Il messaggio sale per fare posto al suo risultato. Il passo successivo li sostituisce entrambi.
+// Il quadrato centrale resta nel disco anche agli angoli. Solo se la bozza non entra
+// ne riduciamo prima gli spazi e poi, sui dischi più piccoli, il corpo di lettura.
+function impagina(contenitore) {
+    const blocco = contenitore.lastElementChild;
+    if (!blocco) return;
+    const bozza = blocco.classList.contains('rag-bozza');
+    // Con una larghezza del 68% resta spazio per il 70% in altezza.
+    const limite = contenitore.offsetWidth * (bozza ? 70 / 68 : 1);
+    if (!limite) return;
+    if (bozza) blocco.style.removeProperty('--corpo-lettura');
+    blocco.classList.remove('rag-compatto');
+    if (contenitore.offsetHeight <= limite) return;
+    blocco.classList.add('rag-compatto');
+    if (!bozza) return;
+    const corpo = parseFloat(getComputedStyle(contenitore).fontSize);
+    for (let px = corpo - .5; px >= 12 && contenitore.offsetHeight > limite; px -= .5) {
+        blocco.style.setProperty('--corpo-lettura', px + 'px');
+    }
+}
+
 function creaRacconto(contenitore, riduci) {
     const crea = (classe, testo) => {
         const n = document.createElement('p');
         n.className = classe;
         n.dataset.pezzo = '';
-        if (testo) n.textContent = testo;
+        if (testo) n.textContent = spaziDiLettura(testo);
         contenitore.append(n);
         return n;
     };
     const ingresso = { conservaPasso: true, entra: TEMPI.ingresso, scalato: TEMPI.ritardoTitolo };
-    // Una frase di lavoro, con i suoi puntini appesi a destra.
-    function creaFrase(testo) {
-        const frase = Object.assign(document.createElement('span'), { className: 'rag-frase', textContent: testo });
-        frase.append(Object.assign(document.createElement('span'), { className: 'rag-sospensione', textContent: '…' }));
-        return frase;
-    }
-    let attesaUltima = 0;       // ms dal cambio all'ingresso dell'ultimo testo: da qui la luce comincia ad aprirsi
-    // Un'altra frase dello stesso lavoro: cambia solo la frase. La vecchia esce e la nuova entra con il passo del respiro.
-    function cambiaFrase(passo, testo) {
-        const vecchia = passo.querySelector(':scope > .rag-frase');
-        const nuova = creaFrase(testo);
-        attesaUltima = TEMPI.frase.esce;
-        if (riduci) { vecchia.replaceWith(nuova); return; }
-        const r = vecchia.getBoundingClientRect();
-        vecchia.before(nuova);
-        vecchia.setAttribute('aria-hidden', 'true');
-        Object.assign(vecchia.style, { position: 'absolute', margin: 0, width: r.width + 'px' });
-        // ...e resta dov'era sullo schermo, anche se il messaggio si è ricentrato
-        const casa = passo.getBoundingClientRect();
-        Object.assign(vecchia.style, { left: r.left - casa.left + 'px', top: r.top - casa.top + 'px' });
-        const sfocato = 'blur(' + OTTIMIZZAZIONE.sfocatura + 'px)';
-        // gli stessi movimenti di componi, con il passo e le curve del respiro
-        vecchia.animate([{}, { opacity: 0, transform: 'translateY(-.5em)', filter: sfocato }],
-            { duration: TEMPI.frase.esce, easing: CURVE_FRASE.esce.css, fill: 'forwards' }).finished.then(() => vecchia.remove(), () => vecchia.remove());
-        nuova.animate([{ opacity: 0, transform: 'translateY(.6em) scale(.96)', filter: sfocato }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-            { duration: TEMPI.frase.entra, delay: TEMPI.frase.esce, easing: CURVE_FRASE.entra.css, fill: 'backwards' });
-    }
+    let attesaUltima = 0;       // ms dal cambio all'ingresso del testo e all'apertura della luce
     // Lo sguardo sugli articoli vicini, finché arriva la scelta.
     let sguardo = [];
     // Chi esce sfuma con il colore che ha in quel momento. Un numero già staccato per il volo
@@ -186,26 +174,16 @@ function creaRacconto(contenitore, riduci) {
             sguardo.push(nodo.animate(fotogrammi, { duration: giro, delay: pronto + i * passo, iterations: Infinity }));
         });
     }
-    // frase: entra una frase di lavoro. Quando una frase entra o esce il cambio ha il passo e le curve del respiro.
-    // espira: un risultato che entra sotto la frase di lavoro che resta e sale (gli articoli vicini sotto «Cerco
-    // l'articolo corrispondente…») aspetta che la luce abbia espirato, come le parole chiave dopo «Leggo la tua opinione…».
-    function cambia(scrivi, { conservaPasso = false, frase = false, espira = false, ...opzioni } = {}) {
+    function cambia(scrivi, { conservaPasso = false, ...opzioni } = {}) {
         fermaSguardo();
-        const esce = !conservaPasso && contenitore.querySelector(':scope > .rag-passo:not([data-via]) > .rag-frase');
-        const passoFrase = {};
-        if (esce || frase || espira) Object.assign(passoFrase, { uscita: TEMPI.frase.esce, curvaEsce: CURVE_FRASE.esce.css });
-        if (frase) Object.assign(passoFrase, { entra: TEMPI.frase.entra, curvaEntra: CURVE_FRASE.entra.css });
         return attesaUltima = componi(contenitore, riduci, togli => {
             for (const n of contenitore.querySelectorAll(':scope > :not([data-via])')) {
                 if (conservaPasso && n.classList.contains('rag-passo')) continue;
                 togli(n);
             }
             scrivi();
-            // Il quadrato centrale resta dentro il disco anche agli angoli. Misura prima dello scorrimento.
-            if (contenitore.offsetHeight > contenitore.offsetWidth) {
-                contenitore.lastElementChild.classList.add('rag-compatto');
-            }
-        }, { ...passoFrase, ...opzioni, inSequenza: true, sfocatura: OTTIMIZZAZIONE.sfocatura }) ?? 0;
+            impagina(contenitore);
+        }, { ...opzioni, inSequenza: true, sfocatura: OTTIMIZZAZIONE.sfocatura }) ?? 0;
     }
     return {
         ferma: fermaSguardo,
@@ -217,12 +195,15 @@ function creaRacconto(contenitore, riduci) {
         },
         attesa(messaggio) {
             const { testo, lavoro } = inCorso(messaggio);
-            const scena = contenitore.querySelectorAll(':scope > :not([data-via])');
-            if (lavoro && scena.length === 1 && scena[0].querySelector(':scope > .rag-frase')) return cambiaFrase(scena[0], testo);
             cambia(() => {
-                const passo = crea('rag-passo', lavoro ? '' : testo);
-                if (lavoro) passo.append(creaFrase(testo));
-            }, { frase: lavoro });
+                const passo = crea('rag-passo', testo);
+                if (!lavoro) return;
+                const punti = document.createElement('span');
+                punti.className = 'rag-sospensione';
+                punti.setAttribute('aria-hidden', 'true');
+                punti.textContent = '...';
+                passo.append(punti);
+            }, { entra: TEMPI.ingresso });
         },
         // Il passo dell'ultimo cambio: dopo quanti ms comincia a entrare il testo nuovo.
         ritmo() { return { attesa: attesaUltima }; },
@@ -246,7 +227,7 @@ function creaRacconto(contenitore, riduci) {
                     s.textContent = 'Art. ' + codice;
                     riga.append(s);
                 }
-            }, { ...ingresso, espira: true });
+            }, ingresso);
             soppesa(riga);
         },
         // Uno o più articoli insieme: [{ codice, titolo, nota }]. Ogni numero già tra i candidati passa al suo posto.
@@ -278,7 +259,7 @@ function creaRacconto(contenitore, riduci) {
                     const riga = (tag, contenuto, n = document.createElement(tag)) => {
                         n.dataset.pezzo = '';
                         n.dataset.posto = blocco.childElementCount;
-                        if (n !== voli[i]?.nodo) n.textContent = contenuto;
+                        if (n !== voli[i]?.nodo) n.textContent = spaziDiLettura(contenuto);
                         blocco.append(n);
                     };
                     riga('strong', codice ? 'Art. ' + codice : 'Un nuovo diritto', voli[i]?.nodo);
@@ -311,13 +292,8 @@ function creaRacconto(contenitore, riduci) {
                 blocco.className = 'rag-bozza';
                 const titolo = document.createElement('p');
                 titolo.className = 'rag-effetto';
-                const parole = effetto.split(/\s+/).filter(Boolean);
-                parole.forEach((parola, i) => {
-                    const s = document.createElement('span');
-                    s.dataset.pezzo = '';
-                    s.textContent = parola;
-                    titolo.append(...(i ? [' ', s] : [s]));
-                });
+                const parole = paroleAnimate(titolo, effetto);
+                for (const parola of parole) parola.dataset.pezzo = '';
                 blocco.append(titolo);
                 if (regola) {
                     const norma = document.createElement('p');
@@ -325,7 +301,7 @@ function creaRacconto(contenitore, riduci) {
                     norma.dataset.pezzo = '';
                     norma.dataset.posto = parole.length;
                     norma.dataset.ritardo = TEMPI.ritardoTitolo;
-                    norma.textContent = regola;
+                    norma.textContent = spaziDiLettura(regola);
                     blocco.append(norma);
                 }
                 contenitore.append(blocco);
@@ -349,9 +325,11 @@ export function creaCoda(racconto, alPasso) {
     function respiro(t) {
         if (!corrente) return 0;
         const { inizio, lavoro: apre, da, attesa } = corrente, trascorso = t - inizio;
-        const chiude = da * (1 - CURVE_FRASE.esce.valore(trascorso / TEMPI.frase.esce));
+        // Il primo ingresso ha solo la breve attesa iniziale di componi.
+        const uscita = apre && attesa ? attesa : USCITA;
+        const chiude = da * (1 - CURVE_TESTO.esce.valore(trascorso / uscita));
         if (!apre || trascorso < attesa) return chiude;
-        return Math.max(chiude, CURVE_FRASE.entra.valore((trascorso - attesa) / TEMPI.frase.entra));
+        return Math.max(chiude, CURVE_TESTO.entra.valore((trascorso - attesa) / TEMPI.ingresso));
     }
     // I due pensieri che precedono un messaggio di lavoro, una volta sola. Vero se ci sono.
     function premetti(tipo, testo) {
@@ -470,6 +448,10 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
     const bevute = [];
     let meta = CRESCITA.inizio, rigidezza = CRESCITA.cresce, pronto = false;
     const racconto = creaRacconto(testo, riduci);
+    const dimensioni = new ResizeObserver(() => {
+        if (testo.lastElementChild?.matches('.rag-bozza')) impagina(testo);
+    });
+    dimensioni.observe(tondo);
     const coda = creaCoda(racconto, tipo => {
         alPasso?.(tipo);
         // Prima della scelta la misura la decide il testo (leggi). Con più articoli, e poi con la bozza, l'aura resta:
@@ -662,6 +644,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
     // Il grafico cambia il diametro del disco. Conserviamo l'impaginazione
     // dell'ultima scelta, o della bozza, fino al risucchio, anche quando il titolo va a capo.
     async function sfumaLettura() {
+        dimensioni.disconnect();
         if (riduci) return;
         fase('accumulo');
         const articolo = testo.querySelector('.rag-scelta, .rag-bozza');
@@ -762,6 +745,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
     }
 
     function chiudi() {
+        dimensioni.disconnect();
         racconto.ferma();
         scena.annulla();
         panorama.nascondi(null);

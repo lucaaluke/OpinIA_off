@@ -6,18 +6,20 @@
 //   altezza       quante opinioni ha l'articolo: le palline sono tutte uguali, si confrontano a occhio
 //   colore        da quanto tempo è arrivata l'opinione: le ultime sono blu, poi schiariscono verso il lavanda
 //   più articoli  un'opinione che ne tocca più d'uno ha una pallina su ciascuno
-//   centro        l'articolo più discusso in questo momento, segnato anche sul suo raggio
+//   centro        l'articolo selezionato, sempre a ore 12
 //   velo di seta  quanto si parla in quella direzione: si alza verso il centro dove le opinioni sono di più
 // Tutte le misure sono in raggi del disco, con la y verso l'alto come nello shader.
+import { spaziDiLettura } from './tipografia.js';
 import { rgb } from './tessuto/token.js';
+import { ARTICOLI, numeroDi, PASSO } from './ruota/stato.js';
+import { MOVIMENTO } from './movimento.js';
 
-const BASE = .405, CIMA = .815;                 // dove comincia e dove finisce lo spazio delle palline
+const BASE = .405, CIMA = .774;                 // dove comincia e dove finisce lo spazio delle palline
 const PASSO_MAX = .043, PASSO_MIN = .0185;      // da una pallina all'altra; sotto il minimo si scrive "+N"
 const PIENO = .465;                             // raggio della pallina in quote del passo
-const R_NUMERI = .855, R_ARCO = .904, R_TITOLI = .950;
+const R_NUMERI = .814, R_ARCO = .916, R_TITOLI = .950;
 const U = 1000;                                 // unità del viewBox per un raggio
-// angoli, in passi da un articolo al successivo: stacco tra due gruppi, stacco largo in basso e in alto, primo articolo
-const STACCO = 12.76 / 5.675, STACCO_LARGO = 21.8 / 5.675, PRIMO = 9.83 / 5.675, STACCHI_LARGHI = new Set([1, 4]);
+const INGRANDIMENTO = .08;
 const ARCO_OLTRE = 2.2 * Math.PI / 180;
 const DENSITA = 64, LARGHEZZA_DENSITA = 10 * Math.PI / 180;
 const MOLLA = 5.5, MOLLA_PRESENZA = 4;          // rad/s
@@ -62,26 +64,20 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
     let principale = null, affiorata = 0;
     let densita = new Float32Array(DENSITA), densitaMeta = new Float32Array(DENSITA), vivo = true, riserva = null;
     let mia = null, scritto = '', filaNascosta = null;
+    let posizione = 0, copertura = 0;
+    const attivo = () => String(numeroDi(posizione));
 
     // ------------------------------------------------------------ dai dati alle posizioni
-    // gruppiConCodici: i gruppi con i codici dei loro articoli, compresi i nuovi diritti dopo il loro articolo affine
+    // I 54 raggi hanno la stessa distanza anche ai confini tra le cinque aree.
     function aggiorna({ gruppiConCodici, voci, vincitore = '' }) {
         dati = { voci };
         vince = vincitore;
         articoli = new Map();
-        const posti = gruppiConCodici.reduce((n, g) => n + g.codici.length, 0);
-        const stacchi = gruppiConCodici.reduce((n, g, i) => n + (STACCHI_LARGHI.has(i) ? STACCO_LARGO : STACCO), 0);
-        const unita = 2 * Math.PI / (posti - gruppiConCodici.length + stacchi);
-        let cursore = unita * PRIMO;
         gruppi = gruppiConCodici.map((g, i) => {
-            const a0 = cursore;
             for (const codice of g.codici) {
-                articoli.set(codice, { codice, gruppo: i, angolo: cursore, voci: [] });
-                cursore += unita;
+                articoli.set(codice, { codice, gruppo: i, indice: Number(codice) - 1, voci: [] });
             }
-            const a1 = cursore - unita;
-            cursore = a1 + unita * (STACCHI_LARGHI.has(i) ? STACCO_LARGO : STACCO);
-            return { nome: g.nome, a0, a1, voci: 0 };
+            return { nome: g.nome, a0: (g.codici[0] - 1) * PASSO, a1: (g.codici.at(-1) - 1) * PASSO, voci: 0 };
         });
         const ordinate = [...voci].sort((a, b) => (a.momento ?? 1e9) - (b.momento ?? 1e9) || String(a.id).localeCompare(String(b.id), 'it', { numeric: true }));
         ordinate.forEach((voce, k) => {
@@ -105,24 +101,25 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
             a.voci.slice(-capienza).forEach((voce, k) => {
                 const chiave = voce.id + ':' + a.codice;
                 presenti.add(chiave);
-                const [x, y] = polare(BASE + (k + .5) * passo, a.angolo);
+                const distanza = BASE + (k + .5) * passo;
                 let p = perle.get(chiave);
                 if (!p) {
                     let seme = 0;
                     for (const c of chiave) seme = (seme * 31 + c.charCodeAt(0)) % 997;
-                    perle.set(chiave, p = { chiave, id: voce.id, codice: a.codice, ora: [x, y, 0, 0], vel: [0, 0, 0, 0], seme: seme / 997 });
+                    perle.set(chiave, p = { chiave, id: voce.id, codice: a.codice, ora: [distanza, 0, 0], vel: [0, 0, 0], seme: seme / 997 });
                 }
-                p.meta = [x, y, passo * PIENO, 1];
+                p.via = false;
+                p.articolo = a;
+                p.meta = [distanza, passo * PIENO, 1];
                 p.colore = coloreEta(voce.quota);
                 p.gruppo = a.gruppo;
             });
         }
-        for (const [chiave, p] of perle) if (!presenti.has(chiave)) { p.meta = [p.ora[0], p.ora[1], 0, 0]; p.via = true; }
+        for (const [chiave, p] of perle) if (!presenti.has(chiave)) { p.meta = [p.ora[0], 0, 0]; p.via = true; }
         disegnaScritte();
-        misuraDensita();
-        segnaPrimo();
+        orienta(posizione);
+        segnaMie(false);
         evidenziaVincitore();
-        racconta();
         scriviTemi();
         vivo = true;
     }
@@ -149,33 +146,71 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
     function disegnaScritte() {
         const scena = document.createDocumentFragment();
         const defs = nodo('defs', {}, scena);
-        // la misura: un cerchio sottile ogni 5 opinioni, con il numero nello stacco in alto
+        // Le tacche della scala restano a metà strada fra due raggi.
         const misure = nodo('g', { class: 'pano-misure' }, scena);
         for (let n = 5; BASE + n * passo <= CIMA + .004; n += 5) {
             const r = BASE + n * passo;
             nodo('circle', { class: 'pano-misura', r: r * U }, misure);
-            nodo('text', { class: 'pano-misura-numero', x: 0, y: (-r * U).toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central' }, misure, n);
+            const [x, y] = polare(r, PASSO / 2);
+            nodo('text', { class: 'pano-misura-numero', x: x * U, y: -y * U, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, misure, n);
         }
         riserva = tessuto ? null : nodo('g', {}, scena);
         for (const a of articoli.values()) {
             a.nodo = nodo('g', { class: 'pano-articolo' + (a.voci.length ? '' : ' senza-voci') }, scena);
-            if (!a.voci.length) nodo('path', { class: 'pano-base', d: 'M' + punto(BASE + .004, a.angolo) + 'L' + punto(BASE + .02, a.angolo) }, a.nodo);
-            const [x, y] = polare(R_NUMERI, a.angolo);
-            nodo('text', { class: 'pano-numero', x: (x * U).toFixed(1), y: (-y * U).toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central' },
-                a.nodo, a.codice + (a.oltre ? ' +' + a.oltre : ''));
+            a.nodo.dataset.articolo = a.codice;
+            a.raggio = nodo('g', {}, a.nodo);
+            a.spicchio = nodo('path', { class: 'pano-spicchio', d: 'M' + punto(BASE, -PASSO * .44) + 'L' + punto(R_NUMERI + .031, -PASSO * .44)
+                + 'L' + punto(R_NUMERI + .031, PASSO * .44) + 'L' + punto(BASE, PASSO * .44) + 'Z' }, a.raggio);
+            if (!a.voci.length) nodo('path', { class: 'pano-base', d: 'M0 -409V-425' }, a.raggio);
+            a.etichetta = nodo('g', {}, a.nodo);
+            const etichetta = a.codice + (a.oltre ? ' +' + a.oltre : '');
+            const largo = 16 + 8 * etichetta.length;
+            nodo('rect', { class: 'pano-segno', x: -largo, y: -24, width: 2 * largo, height: 48, rx: 24 }, a.etichetta);
+            nodo('text', { class: 'pano-numero', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, a.etichetta, etichetta);
         }
         gruppi.forEach((g, i) => {
             g.nodo = nodo('g', { class: 'pano-settore' }, scena);
             nodo('path', { class: 'pano-arco', d: arco(R_ARCO, g.a0 - ARCO_OLTRE, g.a1 + ARCO_OLTRE) }, g.nodo);
-            // il nome segue il cerchio; in basso il percorso va al contrario, per restare dritto
-            const mezzo = (g.a0 + g.a1) / 2, ampio = 1.1, sotto = mezzo > Math.PI / 2 && mezzo < 3 * Math.PI / 2;
-            nodo('path', { id: 'pano-titolo-' + i, d: sotto ? arco(R_TITOLI, mezzo + ampio, mezzo - ampio) : arco(R_TITOLI, mezzo - ampio, mezzo + ampio) }, defs);
+            g.percorso = nodo('path', { id: 'pano-titolo-' + i }, defs);
             const testo = nodo('textPath', { href: '#pano-titolo-' + i, startOffset: '50%' }, nodo('text', { class: 'pano-gruppo' }, g.nodo), g.nome);
             nodo('tspan', { class: 'pano-gruppo-conteggio' }, testo, '  ' + g.voci);
         });
         nodo('g', { class: 'pano-mie' }, scena);
         svg.replaceChildren(scena);
-        segnaMie(false);
+    }
+
+    // Un'unica posizione frazionaria per le scritte, le perle WebGL o SVG e il velo di densità.
+    // La molla delle perle lavora solo su distanza, raggio e opacità, senza ritardo angolare sullo scatto.
+    function orienta(passi) {
+        posizione = passi;
+        for (const a of articoli.values()) {
+            const distanza = a.indice - passi;
+            a.angolo = distanza * PASSO;
+            const quota = Math.max(0, 1 - Math.abs(distanza - ARTICOLI * Math.round(distanza / ARTICOLI)));
+            a.scala = 1 + INGRANDIMENTO * quota;
+            a.spicchio.style.opacity = vince ? 0 : .14 * quota;
+            a.nodo.setAttribute('transform', 'scale(' + a.scala + ')');
+            a.raggio.setAttribute('transform', 'rotate(' + a.angolo * 180 / Math.PI + ')');
+            a.etichetta.setAttribute('transform', 'translate(' + punto(R_NUMERI, a.angolo) + ')');
+            a.nodo.classList.toggle('attivo', a.codice === attivo());
+        }
+        for (const g of gruppi) {
+            g.nodo.setAttribute('transform', 'rotate(' + -passi * PASSO * 180 / Math.PI + ')');
+            const mezzo = (g.a0 + g.a1) / 2, sotto = Math.cos(mezzo - passi * PASSO) < 0;
+            if (sotto === g.sotto) continue;
+            g.sotto = sotto;
+            const ampio = sotto ? -1.1 : 1.1;
+            g.percorso.setAttribute('d', arco(R_TITOLI, mezzo - ampio, mezzo + ampio));
+        }
+        posizionaMie();
+        misuraDensita();
+        racconta();
+        vivo = true;
+    }
+
+    function coordinate(p, valori = p.ora) {
+        const { angolo, scala } = p.articolo;
+        return [...polare(valori[0] * scala, angolo), valori[1] * scala];
     }
     // un cerchio e due parole accanto alla pallina di chi ha appena parlato: restano finché qualcun altro non comincia
     function segnaMie(anima) {
@@ -185,16 +220,33 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
         if (mia === null) return;
         for (const p of perle.values()) {
             if (p.id !== mia || p.via) continue;
-            const [x, y, r] = p.meta;
-            const anello = nodo('circle', { class: 'pano-mia', cx: (x * U).toFixed(1), cy: (-y * U).toFixed(1), r: (r * U + 9).toFixed(1) }, gruppo);
+            const anello = nodo('circle', { class: 'pano-mia' }, gruppo);
+            const scritta = nodo('text', { class: 'pano-mia-scritta' }, gruppo, 'la tua voce');
+            p.segno = { anello, scritta };
             if (anima && !riduci) {
                 anello.animate([{ opacity: 0, transform: 'scale(2.6)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.16, .7, .24, 1)' });
+                scritta.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 500, fill: 'backwards' });
             }
-            // la scritta sta fuori dalla fila, dalla parte in cui c'è posto per leggerla
-            const angolo = articoli.get(p.codice).angolo, [tx, ty] = polare(Math.hypot(x, y) + r + .030, angolo), destra = Math.sin(angolo) >= 0;
-            const scritta = nodo('text', { class: 'pano-mia-scritta', x: (tx * U + (destra ? 12 : -12)).toFixed(1), y: (-ty * U).toFixed(1),
-                'text-anchor': destra ? 'start' : 'end', 'dominant-baseline': 'central' }, gruppo, 'la tua voce');
-            if (anima && !riduci) scritta.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 500, fill: 'backwards' });
+        }
+        posizionaMie();
+    }
+    function posizionaMie() {
+        if (mia === null) return;
+        for (const p of perle.values()) {
+            if (p.id !== mia || p.via || !p.segno) continue;
+            const { anello, scritta } = p.segno;
+            const [x, y, r] = coordinate(p, p.meta);
+            anello.setAttribute('cx', x * U);
+            anello.setAttribute('cy', -y * U);
+            anello.setAttribute('r', r * U + 9);
+            const laterale = Math.sin(p.articolo.angolo);
+            const spazio = Math.hypot(x, y) + r + .055;
+            const [tx, ty] = polare(spazio, p.articolo.angolo);
+            scritta.setAttribute('x', tx * U);
+            scritta.setAttribute('y', -ty * U);
+            scritta.setAttribute('dominant-baseline', 'central');
+            scritta.setAttribute('text-anchor', Math.abs(laterale) < .7 ? 'middle' : laterale > 0 ? 'start' : 'end');
+            scritta.style.display = spazio > (Math.abs(laterale) < .7 ? .75 : .65) ? 'none' : '';
         }
     }
 
@@ -203,7 +255,10 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
         return !vince || a.codice === vince;
     }
     function evidenziaVincitore() {
-        for (const a of articoli.values()) a.nodo.classList.toggle('spento', !dentro(a));
+        for (const a of articoli.values()) {
+            a.nodo.classList.toggle('spento', !dentro(a));
+            a.nodo.classList.toggle('primo', a.codice === vince);
+        }
         gruppi.forEach((g, i) => g.nodo.classList.toggle('spento', !!vince && articoli.get(vince)?.gruppo !== i));
         svg.classList.toggle('con-vincitore', !!vince);
     }
@@ -251,51 +306,31 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
             if (Math.abs(dy) > 1) li.animate([{ translate: '0 ' + dy + 'px' }, { translate: '0 0' }], { duration: 620, easing: 'cubic-bezier(.37, 0, .18, 1)' });
         }
     }
-    // la scritta al centro: una riga piccola, una grande, una o due sotto
-    function scriviCentro({ su = '', grande = '', giu = '', nota = '' }) {
-        const chiave = [su, grande, giu, nota].join('|');
-        if (chiave === scritto) return;
-        scritto = chiave;
-        const prima = centro.lastElementChild;
-        const blocco = document.createElement('div');
-        blocco.className = 'pano-racconto';
-        for (const [classe, testo] of [['pano-su', su], ['pano-grande', grande], ['pano-giu', giu], ['pano-nota', nota]]) {
-            if (!testo) continue;
-            const p = document.createElement('p');
-            p.className = classe;
-            p.textContent = testo;
-            blocco.append(p);
-        }
-        centro.append(blocco);
-        if (riduci) { prima?.remove(); return; }
-        prima?.animate([{}, { opacity: 0, transform: 'translateY(-8px)', filter: 'blur(5px)' }], { duration: 320, easing: 'ease-in', fill: 'forwards' })
-            .finished.then(() => prima.remove(), () => prima.remove());
-        blocco.animate([{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-            { duration: 720, delay: prima ? 180 : 0, easing: 'cubic-bezier(.16, .7, .24, 1)', fill: 'backwards' });
-    }
     const opinioni = (n) => n === 1 ? 'opinione' : 'opinioni';
     const art = (codice) => 'Art.\u00a0' + codice;
-    const piuDiscusso = () => Array.from(articoli.values()).reduce((s, a) => a.voci.length > (s?.voci.length || 0)
-        || (a.voci.length && a.voci.length === s?.voci.length && (a.voci.at(-1).quota > s.voci.at(-1).quota)) ? a : s, null);
-    // Il raggio del più discusso ha il numero in evidenza: lo stesso che si legge al centro.
-    function segnaPrimo() {
-        const primo = vince || piuDiscusso()?.codice;
-        for (const a of articoli.values()) {
-            const si = a.codice === primo;
-            a.nodo.classList.toggle('primo', si);
-            if (!si) continue;
-            const testo = a.nodo.querySelector('.pano-numero'), largo = 17 + 9 * testo.textContent.length;
-            const [x, y] = polare(R_NUMERI, a.angolo);
-            a.nodo.insertBefore(nodo('rect', { class: 'pano-segno', x: (x * U - largo).toFixed(1), y: (-y * U - 25).toFixed(1), width: 2 * largo, height: 50, rx: 25 }), testo);
-        }
-    }
-    // Al centro c'è sempre l'articolo più discusso in questo momento (a turno chiuso, quello che ha vinto).
     function racconta() {
-        const primo = vince ? articoli.get(vince) : piuDiscusso(), n = dati.voci.length;
-        if (!primo) { scriviCentro({ grande: '0', giu: 'opinioni in questo turno', nota: 'La prima voce darà forma al disegno' }); return; }
-        const sue = primo.voci.length;
-        scriviCentro({ su: vince ? 'Il più discusso del turno' : 'Il più discusso adesso', grande: art(primo.codice), giu: titoloDi(primo.codice) || '',
-            nota: sue === n ? (n === 1 ? 'una sola opinione, per ora' : 'tutte le ' + n + ' opinioni') : sue + ' ' + opinioni(sue) + ' su ' + n });
+        const codice = vince || attivo(), titolo = titoloDi(codice);
+        const chiave = vince + '|' + codice + '|' + titolo;
+        const primaVolta = !centro.firstElementChild;
+        if (!primaVolta && chiave === scritto) return;
+        if (primaVolta) {
+            centro.innerHTML = `<div class="pano-racconto">
+                <div class="pano-scelta"><p class="pano-codice"></p><p class="pano-titolo"></p></div>
+                <p class="pano-invito"></p>
+            </div>`;
+        }
+        const scelta = centro.querySelector('.pano-scelta');
+        scelta.querySelector('.pano-codice').textContent = 'ART ' + codice;
+        scelta.querySelector('.pano-titolo').textContent = spaziDiLettura(titolo || '');
+        centro.querySelector('.pano-invito').textContent = vince ? 'Il più discusso del turno' : 'Clicca per esplorare';
+        scritto = chiave;
+        if (!primaVolta && !riduci) {
+            // Scatti ravvicinati interrompono la transizione precedente. Numero e titolo
+            // restano leggibili anche se la prossima animazione parte al primo fotogramma.
+            scelta.getAnimations().forEach(a => a.cancel());
+            scelta.animate([{ transform: 'translateY(3px)' }, { transform: 'none' }],
+                { duration: MOVIMENTO.tempi.scattoRuota * .7, easing: 'ease-out' });
+        }
     }
 
     // ------------------------------------------------------------ ogni fotogramma
@@ -317,7 +352,9 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
         const leggibile = (guidata ? guidata.scritte : 1) * sfuma(presenza);
         for (const e of testi()) {
             if (!e) continue;
-            const o = e === centro && guidata ? 0 : leggibile;
+            // Al termine dello zoom il centro entra appena la camera libera la zona interna.
+            const o = e === centro && guidata ? leggibile * sfuma((1.22 - z) / .20)
+                : leggibile * (e === legenda || e === elencoTemi ? 1 - copertura : 1);
             e.style.opacity = o.toFixed(3);
             e.style.visibility = o < .004 ? 'hidden' : 'visible';
         }
@@ -328,16 +365,16 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
         const elenco = [];
         for (const [chiave, p] of perle) {
             const acceso = dentro(p);
-            const meta = p.via ? p.meta : [p.meta[0], p.meta[1], p.meta[2] * (vince && acceso ? 1.12 : 1), acceso ? 1 : SPENTA];
-            for (let k = 0; k < 4; k++) {
+            const meta = p.via ? p.meta : [p.meta[0], p.meta[1] * (vince && acceso ? 1.12 : 1), acceso ? 1 : SPENTA];
+            for (let k = 0; k < 3; k++) {
                 if (riduci) { p.ora[k] = meta[k]; continue; }
                 [p.ora[k], p.vel[k]] = mollaVerso(p.ora[k], p.vel[k], meta[k], MOLLA, dt);
                 if (Math.abs(p.ora[k] - meta[k]) < 2e-4 && Math.abs(p.vel[k]) < 2e-3) { p.ora[k] = meta[k]; p.vel[k] = 0; } else fermo = false;
             }
-            if (p.via && p.ora[3] < .01) { perle.delete(chiave); continue; }
+            if (p.via && p.ora[2] < .01) { perle.delete(chiave); continue; }
             const sua = eroe === p.id, opacita = sua ? affiorata : 1;
-            if (p.ora[2] < 1e-4 || (sua && (p.codice === principale || !opacita)) || filaNascosta === p.codice) continue;
-            elenco.push([p.ora[0], p.ora[1], p.ora[2], ...p.colore, limita(p.ora[3]) * sfuma(presenza) * opacita, p.seme]);
+            if (p.ora[1] < 1e-4 || (sua && (p.codice === principale || !opacita)) || filaNascosta === p.codice) continue;
+            elenco.push([...coordinate(p), ...p.colore, limita(p.ora[2]) * sfuma(presenza) * opacita, p.seme]);
         }
         let mossa = false;
         for (let i = 0; i < DENSITA; i++) {
@@ -373,7 +410,8 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
     }
 
     return {
-        aggiorna, coloreEta,
+        aggiorna, coloreEta, orienta, aggiornaCentro: racconta,
+        copri(quota) { copertura = quota; },
         mostra(si) {
             if (visibile === si) return;
             visibile = si;
@@ -393,8 +431,11 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
         // Le palline di un articolo, dalla prima all'ultima arrivata. Chi le prende (provvedimento.js) le disegna da sé.
         fila(codice) {
             return Array.from(perle.values()).filter((p) => p.codice === codice && !p.via)
-                .sort((a, b) => Math.hypot(a.meta[0], a.meta[1]) - Math.hypot(b.meta[0], b.meta[1]))
-                .map((p) => ({ x: p.ora[0], y: p.ora[1], raggio: p.ora[2], colore: p.colore }));
+                .sort((a, b) => a.meta[0] - b.meta[0])
+                .map((p) => {
+                    const [x, y, raggio] = coordinate(p);
+                    return { x, y, raggio, colore: p.colore };
+                });
         },
         nascondiFila(codice) { filaNascosta = codice; vivo = true; },
         // dove vanno le palline di un'opinione e il loro colore: il posto principale è il primo
@@ -403,7 +444,8 @@ export function creaPanorama({ tessuto, riduci, titoloDi }) {
             if (!voce) return [];
             return voce.articoli.map((codice) => perle.get(id + ':' + codice)).filter(Boolean).map((p) => {
                 p.ora = [...p.meta];      // è già al suo posto: ci arriva la scena, non la pallina
-                return { codice: p.codice, x: p.meta[0], y: p.meta[1], raggio: p.meta[2], colore: p.colore, angolo: articoli.get(p.codice).angolo };
+                const [x, y, raggio] = coordinate(p);
+                return { codice: p.codice, x, y, raggio, colore: p.colore, angolo: p.articolo.angolo };
             });
         },
         get vincitore() { return vince; },

@@ -5,6 +5,7 @@
 # ATTESA_BOZZA=1.5: i secondi in più per scrivere la bozza dopo l'analisi. BOZZA=0: il modello non la scrive.
 import json, os, random, re, sys, time, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import parse_qs, urlsplit
 
 RADICE = os.path.abspath(sys.argv[1])
 # opinioni per articolo (1-54) del turno finto
@@ -16,6 +17,8 @@ if os.environ.get('POCHE'):
 with open(os.path.join(RADICE, 'costituzione.json'), encoding='utf-8') as f:
     ARTICOLI = {str(a["numero"]): a for a in json.load(f)["articoli"] if int(a["numero"]) <= 54}
 DURATA, RESTA = 900, 369
+INDICE = {n: {"titolo": a["titolo"], "argomento": a["argomento"].split(",")[0].strip(), "area": a["area"]}
+          for n, a in ARTICOLI.items()}
 # Le opinioni finte, sempre le stesse: una su cinque tocca due articoli, i temi sono le parole chiave dell'articolo.
 caso = random.Random(7)
 def opinioni_finte():
@@ -39,6 +42,7 @@ def opinioni_finte():
         v["momento"] = round(t, 1)
     return voci
 VOCI = opinioni_finte()
+PROVVISORI = {}
 # Il turno finto si può chiudere e riaprire; la stesura dura ATTESA_STESURA secondi.
 TURNO = {"numero": 2, "stato": "aperto", "vincitore": None}
 ATTESA_STESURA = float(os.environ.get('ATTESA_STESURA', '4'))
@@ -113,12 +117,26 @@ class Gestore(BaseHTTPRequestHandler):
             for v in VOCI:
                 for a in v["articoli"]:
                     conti[a] = conti.get(a, 0) + 1
-            return self.manda({**TURNO, "precedente": "9", "adesso": time.time(), "resta": RESTA, "durata": DURATA,
-                               "in_pausa": False, "motivo": None, "opinioni": len(VOCI), "voci": VOCI,
-                               "articoli": [{"codice": a, "n": n, "titolo": ARTICOLI[a]["titolo"]} for a, n in conti.items()]})
+            dati = {**TURNO, "precedente": "9", "adesso": time.time(), "resta": RESTA, "durata": DURATA,
+                    "in_pausa": False, "motivo": None, "opinioni": len(VOCI), "voci": VOCI,
+                    "articoli": [{"codice": a, "n": n, "titolo": ARTICOLI[a]["titolo"]} for a, n in conti.items()]}
+            if parse_qs(urlsplit(self.path).query).get("indice") == ["1"]:
+                dati["indice"] = INDICE
+            return self.manda(dati)
         if p == '/provvedimento/precedente':
             return self.manda({**provvedimento("9", 3), "titolo": "Tempi certi contro l’inquinamento",
                                "testo": "Le amministrazioni pubblicano ogni anno i dati sull’inquinamento e fissano un termine per ridurlo.", "opinioni": FRASI[1:4]})
+        if p.startswith('/articolo/'):
+            codice = p.rsplit('/', 1)[1]
+            if codice not in ARTICOLI:
+                return self.manda({}, codice=404)
+            n = sum(codice in v["articoli"] for v in VOCI)
+            versione = (TURNO["numero"], codice, n)
+            if n and versione not in PROVVISORI:
+                time.sleep(ATTESA_STESURA)
+                PROVVISORI[versione] = provvedimento(codice, n)["testo"]
+            return self.manda({"numero": int(codice), "titolo": ARTICOLI[codice]["titolo"], "turno": versione[0],
+                               "opinioni": n, "basato_su": n, "aggiornato": True, "provvedimento": PROVVISORI.get(versione)})
         if '/opinioni/' in p:
             n = sum(p.rsplit('/', 1)[1] in v["articoli"] for v in VOCI)
             frasi = [FRASI[i % len(FRASI)] for i in range(n)]
@@ -134,7 +152,7 @@ class Gestore(BaseHTTPRequestHandler):
         if p in ('/dati', '/provvedimenti', '/concetti'):
             return self.manda([] if p != '/provvedimenti' else {})
         if p == '/articoli':
-            return self.manda({n: {"titolo": a["titolo"], "argomento": a["argomento"].split(",")[0], "area": a["area"]} for n, a in ARTICOLI.items()})
+            return self.manda(INDICE)
         return self.manda({}, codice=404)
 
     def do_POST(self):

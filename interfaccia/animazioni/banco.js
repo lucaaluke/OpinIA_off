@@ -33,7 +33,7 @@ for (const [titolo, campi] of Object.entries(GRUPPI)) {
             if (/^(voce|tocco|luce)\./.test(percorso)) modo.value = 'voce';
             // Dalla voce si vedono anche l'articolo e la bozza: chi è già lì ci resta.
             else if (['Articolo e aura', 'Bozza'].includes(titolo)) { if (modo.value !== 'tutto') modo.value = 'articolo'; }
-            else if (/^(crescita|passaggio)\.|^tempi\.(bevuta|respiro|lettura|numero|frase)/.test(percorso)) modo.value = 'tutto';
+            else if (/^(crescita|passaggio)\.|^tempi\.(bevuta|respiro|lettura|numero)/.test(percorso)) modo.value = 'tutto';
             else if (modo.value === 'voce') modo.value = 'finale';
             prova();
         });

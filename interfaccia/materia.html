@@ -66,7 +66,7 @@
                 <p class="tondo-frase" id="tondoFrase"></p>
                 <div class="tondo-elaborazione">
                     <span class="elabora-anello" id="elaboraAnello" aria-hidden="true"></span>
-                    <p class="tondo-elabora" id="tondoElabora" role="status" aria-atomic="false"></p>
+                    <div class="tondo-elabora" id="tondoElabora" role="status" aria-atomic="false"></div>
                 </div>
                 <button class="rec-comando" id="btnRec" type="button">Clicca il pulsante per registrare</button>
                 <div class="azioni" id="azioni">
@@ -92,7 +92,10 @@
                     <svg id="tondoSpicchi" viewBox="-1000 -1000 2000 2000"></svg>
                 </div>
             </div>
-            <div class="pano-centro" id="panoCentro" aria-live="off"></div>
+            <div class="pano-centro" id="panoCentro" aria-live="polite" aria-atomic="true"></div>
+            <section class="ruota-foglio" id="ruotaFoglio" aria-label="Dettaglio dell’articolo" hidden>
+                <div class="ruota-testo" role="status" aria-atomic="true"></div>
+            </section>
             <div class="tondo-articoli" id="tondoArticoli"></div>
             <!-- il provvedimento (provvedimento.js): il testo sul corpo di luce e i pulsanti, gocce come gli altri -->
             <div class="tondo-decisione" id="tondoDecisione">
@@ -109,6 +112,7 @@
     <!-- la panoramica si legge da sola: a sinistra che cosa dice ogni segno, a destra di cosa si parla -->
     <aside class="pano-lato pano-legenda" id="panoLegenda" aria-label="Come si legge">
         <h2>Come si legge</h2>
+        <p class="pano-istruzioni">Scorri per scegliere un articolo. Clicca sul disco per aprirlo e per tornare alla ruota.</p>
         <dl>
             <div><dt><svg viewBox="0 0 48 20" aria-hidden="true"><circle class="l-perla" cx="24" cy="10" r="7"/></svg></dt>
                 <dd>Una pallina è un’opinione, sul raggio del suo articolo</dd></div>
@@ -212,7 +216,7 @@
     <button class="turno-pulsante turno-indietro" id="btnPrecedente" type="button" hidden>◂◂ PROVVEDIMENTO PRECEDENTE</button>
     <div class="turno-prova">
         <p class="turno-prova-stato" id="statoOpinioniProva" role="status"></p>
-        <p class="turno-indicazione" id="indicazioneRegistrazione">Clicca per registrare</p>
+        <button type="button" class="turno-indicazione" id="indicazioneRegistrazione">Registra un’opinione</button>
         <button id="btnEsitoTurno" type="button" hidden>Vedi il provvedimento</button>
         <p class="turno-prova-stato" id="statoArduino" role="status"></p>
         <button id="btnArduino" type="button" hidden>Collega Arduino</button>

@@ -5,6 +5,7 @@
 //   stesura    le voci si leggono una alla volta, e a ognuna la luce cresce un poco
 //   proposta   la luce riempie il cerchio e il testo emerge parola per parola, come quando si parlava
 // Tutti i tempi sono in millisecondi, le misure in raggi del disco.
+import { paroleAnimate, spaziDiLettura } from './tipografia.js';
 import { componi } from './transizioni.js';
 import { ASPETTO, creaMolla, creaScena, mescola, sfuma, tra } from './regia.js';
 
@@ -125,7 +126,7 @@ export function creaProvvedimento({ tondo, tessuto, panorama, riduci, alPanorama
         const n = document.createElement(tag);
         n.className = classe;
         n.dataset.pezzo = '';
-        if (testo) n.textContent = testo;
+        if (testo) n.textContent = spaziDiLettura(testo);
         return n;
     };
     // cambia tutto il foglio: quello che c'era si scioglie, il nuovo emerge quando la luce gli ha fatto posto
@@ -263,14 +264,7 @@ export function creaProvvedimento({ tondo, tessuto, panorama, riduci, alPanorama
         pezziDelTesto(p).forEach(({ testo: brano, nuovo }, i) => {
             if (i && !/^[.,;:!?]/.test(brano)) testo.append(' ');
             const n = document.createElement(nuovo ? 'ins' : 'span');
-            brano.split(/\s+/).filter(Boolean).forEach((parola, k) => {
-                if (k) n.append(' ');
-                const w = document.createElement('span');
-                w.className = 'w';
-                w.textContent = parola;
-                n.append(w);
-                parole.push(w);
-            });
+            parole.push(...paroleAnimate(n, brano));
             testo.append(n);
         });
         testo.classList.toggle('lungo', testo.textContent.length > 240);

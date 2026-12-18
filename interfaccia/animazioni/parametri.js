@@ -33,13 +33,13 @@ export const GRUPPI = {
     ],
     'Panoramica': [
         ['tempi.divisione', 'Comparsa altri articoli', .05, .95, .01],
-        ['tempi.posa', 'Posa · ms', 0, 4000, 10]
+        ['tempi.posa', 'Posa · ms', 0, 4000, 10],
+        ['tempi.scattoRuota', 'Scatto ruota · ms', 100, 900, 10],
+        ['tempi.dettaglioRuota', 'Dissolvenza dettaglio · ms', 200, 1500, 10]
     ],
     'Conferma e lettura · ms': [
         ['tempi.bevuta', 'Comparsa luce', 100, 3000, 10],
         ['tempi.respiro', 'Pausa iniziale', 0, 2000, 10],
-        ['tempi.frase.esce', 'Frase che esce', 200, 3000, 10],
-        ['tempi.frase.entra', 'Frase che entra', 200, 3000, 10],
         ['tempi.lettura.pensiero', 'Frase ferma', 200, 8000, 10],
         ['tempi.lettura.concetti', 'Parole chiave', 200, 10000, 10],
         ['tempi.lettura.candidati', 'Articoli vicini', 200, 10000, 10],
@@ -96,12 +96,13 @@ export function campo(parametri, percorso) {
 
 // Nei preset v1 precedenti la durata aveva un altro nome o non era regolabile.
 // I tempi della bozza, dello sguardo, delle frasi di lavoro e le misure del bagliore sono arrivati dopo: se mancano
-// valgono quelli dell'app. Si ignorano le chiavi tolte: le misure per tappa (crescita.capita, concetti, candidati), il
+// valgono quelli dell'app. Si ignorano le chiavi tolte: tempi.frase, le misure per tappa (crescita.capita, concetti, candidati), il
 // respiro a ciclo fisso (tempi.pulsazione, crescita.pulsazione), il logo in attesa (tempi.pensa), tempi.lettura.capita,
 // crescita.respiroMinimo (il respiro ha sempre l'ampiezza fra raccolta e aperta), e le fasi del vecchio collasso
 // (tempi.tensione, scatto, distanza, raccordo; finale.convogliato, inizioZoom, fineZoom): ora è un movimento solo.
 const AGGIUNTI = new Set(['tempi.scrittura', 'tempi.lettura.bozza', 'tempi.lettura.limiteBozza', 'tempi.soppesa',
-    'tempi.lettura.pensiero', 'tempi.frase.esce', 'tempi.frase.entra',
+    'tempi.scattoRuota', 'tempi.dettaglioRuota',
+    'tempi.lettura.pensiero',
     'crescita.raccolta', 'crescita.aperta', 'crescita.margine', 'tempi.collasso', 'finale.atterraggio', 'finale.riempimento']);
 function leggi(parametri, percorso) {
     const [gruppo, chiave] = campo(parametri, percorso);

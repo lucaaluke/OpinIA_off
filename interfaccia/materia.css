@@ -4,6 +4,12 @@
    versione Medium si chiama "Mediu". */
 @font-face {
     font-family: "Neue Haas Grotesk Display Pro";
+    src: local("Neue Haas Grotesk Display Pro 35 Thin"), local("NHaasGroteskDSPro-35Th"), local("HaasGrotDispTrial-35Thin"), local("NeueHaasDisplay-Thin"), local("HelveticaNeue-Thin"), local("NeueHaasDisplay-Light");
+    font-style: normal;
+    font-weight: 200;
+}
+@font-face {
+    font-family: "Neue Haas Grotesk Display Pro";
     src: local("Neue Haas Grotesk Display Pro 45 Light"), local("NHaasGroteskDSPro-45Lt"), local("HaasGrotDispTrial-45Light"), local("NeueHaasDisplay-Light");
     font-style: normal;
     font-weight: 300;
@@ -39,6 +45,7 @@
     --font-size-5: 24px;
     --font-size-7: 32px;
     --font-size-9: 48px;
+    --font-weight-thin: 200;
     --font-weight-light: 300;
     --font-weight-medium: 400;
     --font-weight-bold: 500;
@@ -1282,12 +1289,28 @@ body:has(#tondo[data-ragionamento]) .testata,
 .rag-passo, .rag-candidati { color: var(--inchiostro-2); }
 .rag-candidati { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-xs) var(--space-s); }
 .rag-candidati strong { font: inherit; white-space: nowrap; }
-/* Una frase di lavoro (inCorso in ragionamento.js): un blocco, perché all'uscita sale e sfuma restando dov'era
-   (cambiaFrase). I puntini pendono a destra, senza larghezza: la frase resta centrata nel disco. Il lavoro in corso lo
-   dice il respiro del bagliore. Mentre il modello sceglie lo sguardo passa sugli articoli vicini (soppesa). */
+/* I tre punti del font hanno lo stesso avanzamento e non spostano la frase. */
 .rag-passo { position: relative; }
-.rag-frase { display: block; }
-.rag-sospensione { display: inline-block; inline-size: 0; white-space: nowrap; }
+.rag-sospensione {
+    position: absolute;
+    white-space: nowrap;
+    font-kerning: none;
+    font-variant-ligatures: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .ruota-attesa {
+        animation: attesa-colore 1.6s ease-in-out infinite alternate;
+    }
+    .rag-sospensione { animation: rag-punti 1.6s steps(3, end) infinite; }
+}
+@keyframes attesa-colore {
+    from { color: var(--color-neutral-b); }
+    to { color: color-mix(in srgb, var(--color-neutral-b) 52%, transparent); }
+}
+@keyframes rag-punti {
+    0% { clip-path: inset(0 100% 0 0); }
+    75%, 100% { clip-path: inset(0); }
+}
 .rag-scelte { display: flex; flex-direction: column; align-items: center; gap: var(--space-xxl); max-width: 100%; }
 .rag-compatto.rag-scelte { gap: var(--space-m); }
 .rag-concetti, .rag-scelta { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); max-width: 100%; }
@@ -1297,15 +1320,17 @@ body:has(#tondo[data-ragionamento]) .testata,
 .rag-scelta span { font-size: var(--corpo-titolo); }
 .rag-scelta small { max-width: 32ch; font-size: clamp(var(--font-size-2), var(--corpo-lettura), var(--font-size-3)); }
 .rag-scelta span + small { margin-block-start: var(--space-s); }
-/* La bozza: l'effetto è il risultato, in Medium al corpo del titolo, con righe brevi per il cerchio; le sue parole sono
-   blocchi in linea perché entrano una alla volta. La regola che lo giustifica è testo da leggere: Regular, al corpo della
-   motivazione dell'articolo, con una misura più larga. */
-.rag-bozza { display: flex; flex-direction: column; align-items: center; gap: var(--space-s); max-width: 100%; }
-.rag-effetto { max-width: 22ch; font-size: var(--corpo-titolo); font-weight: var(--font-weight-bold); line-height: 1.2; }
-.rag-effetto span { display: inline-block; }
-.rag-regola { max-width: 36ch; font-size: clamp(var(--font-size-2), var(--corpo-lettura), var(--font-size-3)); line-height: 1.4; }
-.rag-compatto .rag-regola { font-size: var(--font-size-1); }
+/* L'effetto mantiene il corpo del titolo, la regola segue il corpo della lettura. */
+.rag-bozza { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: clamp(10px, calc(var(--d) * .024), 24px); width: 100%; }
+.rag-effetto { max-width: min(100%, 24ch); font-size: var(--corpo-titolo); font-weight: var(--font-weight-bold); line-height: 1.2; }
+.unita-testo, .unita-testo > span { display: inline-block; max-width: 100%; }
+.rag-regola { max-width: min(100%, 38ch); font-size: var(--corpo-lettura); line-height: 1.34; }
+#tondo[data-ragionamento] .tondo-elabora:has(.rag-bozza) { gap: clamp(8px, calc(var(--d) * .019), 16px); }
+/* Nei dischi piccoli sfrutta la fascia più larga al centro per mantenere il corpo del titolo. */
+.tondo-elabora:has(.rag-bozza.rag-compatto) .rag-passo { font-size: var(--font-size-1); line-height: 1.15; }
 .rag-compatto.rag-bozza { gap: var(--space-xs); }
+.rag-compatto .rag-effetto { width: max-content; max-width: min(115%, 26ch); line-height: 1.12; }
+.rag-compatto .rag-regola { width: max-content; max-width: min(105%, 42ch); line-height: 1.22; }
 .rag-compatto { --corpo-risultato: var(--font-size-5); --corpo-titolo: var(--font-size-3); }
 .rag-compatto small { font-size: var(--font-size-1); }
 .rag-compatto span + small { margin-block-start: var(--space-xs); }
@@ -1338,11 +1363,13 @@ body:has(#tondo[data-ragionamento]) .testata,
 .pano-gruppo-conteggio { font-weight: var(--font-weight-bold); }
 .pano-misura { fill: none; stroke: var(--color-neutral-b); stroke-opacity: .10; stroke-width: 1.4; }
 .pano-misura-numero { font-size: 20px; fill: color-mix(in srgb, var(--color-neutral-b) 66%, transparent); paint-order: stroke; stroke: var(--color-neutral-100); stroke-width: 12; }
-.pano-segno { fill: var(--color-neutral-b); }
-.pano-articolo.primo .pano-numero { fill: var(--color-neutral-100); opacity: 1; }
+.pano-segno { fill: var(--color-neutral-b); opacity: 0; }
+.pano-spicchio { fill: var(--color-blue-500); }
+svg:not(.con-vincitore) .pano-articolo.attivo .pano-segno, .pano-articolo.primo .pano-segno { opacity: 1; }
+svg:not(.con-vincitore) .pano-articolo.attivo .pano-numero, .pano-articolo.primo .pano-numero { fill: var(--color-neutral-100); opacity: 1; }
 .pano-mia-scritta { font-size: 29px; font-weight: var(--font-weight-medium); fill: var(--color-neutral-b); paint-order: stroke; stroke: var(--color-neutral-100); stroke-width: 9; stroke-linejoin: round; }
 .pano-mia { fill: none; stroke: var(--color-neutral-b); stroke-width: 3.4; transform-box: fill-box; transform-origin: center; }
-/* al centro: una riga piccola, il dato, una o due righe sotto */
+/* I tre livelli restano dentro il primo anello di opinioni. */
 .pano-centro {
     position: absolute;
     z-index: 2;
@@ -1353,11 +1380,58 @@ body:has(#tondo[data-ragionamento]) .testata,
     pointer-events: none;
     color: var(--color-neutral-b);
 }
-.pano-racconto { grid-area: 1 / 1; display: grid; justify-items: center; width: calc(var(--d) * .255); text-align: center; text-wrap: balance; }
-.pano-su, .pano-giu { font-size: clamp(13px, calc(var(--d) * 17 / 1048), 20px); line-height: 1.25; }
-.pano-grande { margin-block: .06em .1em; font-size: calc(var(--d) * .068); font-weight: var(--font-weight-light); line-height: 1; white-space: nowrap; }
-.pano-giu { font-weight: var(--font-weight-medium); }
-.pano-nota { margin-top: .5em; font-size: clamp(12px, calc(var(--d) * 14.5 / 1048), 17px); line-height: 1.3; color: color-mix(in srgb, var(--color-neutral-b) 78%, transparent); }
+.pano-racconto { width: calc(var(--d) * .33); text-align: center; text-wrap: balance; }
+.pano-codice {
+    font-size: calc(var(--d) * .078);
+    line-height: 1;
+    letter-spacing: -.025em;
+    font-weight: var(--font-weight-bold);
+}
+.pano-titolo {
+    margin-top: calc(var(--d) * .009);
+    font-size: clamp(11px, calc(var(--d) * .025), var(--font-size-7));
+    line-height: 1.14;
+    overflow-wrap: anywhere;
+}
+.pano-titolo:empty { display: none; }
+.pano-invito {
+    margin-top: calc(var(--d) * .023);
+    font-size: clamp(11px, calc(var(--d) * .021), var(--font-size-5));
+    font-weight: var(--font-weight-thin);
+    line-height: 1.15;
+}
+.pano-istruzioni { margin-bottom: 1.6em; }
+.ruota-foglio:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    background: white;
+    color: var(--color-neutral-b);
+    opacity: 0;
+}
+.ruota-testo {
+    width: 72%;
+    max-height: calc(var(--d) * .66);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+    font-size: clamp(12px, calc(var(--d) * .022), var(--font-size-5));
+}
+.ruota-titolo {
+    font-size: clamp(var(--font-size-2), calc(var(--d) * .045), var(--font-size-9));
+    font-weight: var(--font-weight-bold);
+    line-height: 1.12;
+    margin: 0 0 calc(var(--d) * .045);
+}
+.ruota-proposta, .ruota-attesa { font-size: clamp(var(--font-size-1), calc(var(--d) * .032), var(--font-size-7)); }
+.ruota-conteggio { margin-top: calc(var(--d) * .036); }
+.ruota-nota { margin-top: .45em; }
+body:has(.ruota-foglio:not([hidden])) :is(.turno-prova, .turno-pulsante, .tondo-pausa, .comandi) { display: none; }
 /* ai lati, sul blu notte: come si legge e di cosa si parla. Solo dove c'è spazio accanto al disco. */
 .pano-lato {
     position: fixed;
@@ -1510,7 +1584,6 @@ body[data-gruppo="inizio"] .tondo.deciso ~ .tondo-pausa { opacity: 0; pointer-ev
 .dec-nuovo.lungo { font-size: 1.04em; text-wrap: pretty; }
 .dec-nuovo ins { text-decoration: none; }
 .dec-nuovo > span { font-weight: var(--font-weight-light); color: color-mix(in srgb, var(--color-neutral-b) 70%, transparent); }
-.dec-nuovo .w { display: inline-block; }
 .dec-nota { margin-top: calc(var(--d) * .010); max-width: 30em; font-size: .74em; font-weight: var(--font-weight-light); }
 .dec-opinione { max-width: 27em; line-height: 1.32; }
 .dec-opinione + .dec-opinione { margin-top: .5em; }
@@ -1577,7 +1650,7 @@ body[data-gruppo="inizio"] .turno-prova { visibility: visible; opacity: 1; trans
 .turno-prova-stato:empty { display: none; }
 .turno-indicazione { color: var(--inchiostro-2); font-size: 12px; }
 /* dove c'è spazio accanto al disco i comandi di servizio non coprono la panoramica */
-@media (min-aspect-ratio: 14 / 10) and (min-height: 620px) {
+@media (min-aspect-ratio: 14 / 10) {
     body:not([data-accesso]) .turno-prova { left: 28px; bottom: 74px; transform: none; justify-items: start; gap: 8px; max-width: calc((100vw - 100dvh) / 2 - 28px); white-space: normal; text-align: left; }
     body:not([data-accesso]) .turno-prova button { border-color: color-mix(in srgb, var(--color-neutral-100) 40%, transparent); background: transparent; color: var(--color-neutral-100); }
     body:not([data-accesso]) .turno-prova-stato { color: color-mix(in srgb, var(--color-neutral-100) 78%, transparent); }
@@ -1828,6 +1901,29 @@ body:not([data-gruppo="riposo"]) .voce { opacity: 0; pointer-events: none; }
 
 @media (max-width: 480px) {
     .turno-prova { bottom: 58px; }
+}
+
+@media (aspect-ratio < 14 / 10) {
+    body:not([data-accesso]) .turno-indietro { bottom: 58px; }
+    body:not([data-accesso]) .turno-prova {
+        inset: auto var(--space-s) 114px;
+        transform: none;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--space-xs);
+    }
+    body:not([data-accesso]) .turno-indicazione { position: fixed; top: var(--space-s); right: var(--space-s); }
+    body:not([data-accesso]) .turno-prova-stato { color: var(--color-neutral-100); }
+}
+@media (max-width: 640px), (max-height: 620px) {
+    .pano-numero { font-size: 35px; }
+    .pano-articolo.attivo .pano-numero { font-weight: var(--font-weight-bold); }
+    .pano-racconto { width: calc(var(--d) * .34); }
+    .pano-titolo { font-size: clamp(9px, calc(var(--d) * .031), 13px); }
+    .pano-invito { font-size: clamp(9px, calc(var(--d) * .031), 12px); }
+    .turno-pulsante, .tondo-pausa { padding: 9px 12px; letter-spacing: .06em; }
+    .turno-indietro { max-width: min(42vw, 165px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

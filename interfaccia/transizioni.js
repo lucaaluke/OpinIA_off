@@ -4,6 +4,7 @@
 //   chi è nuovo       emerge dopo un attimo, quando la luce della seta gli ha già fatto posto
 //   chi resta         scivola dal posto vecchio a quello nuovo
 // Le parole di chi parla hanno una regia loro (creaFrase), perché cambiano di continuo e a metà movimento.
+import { bezier } from './regia.js';
 import { MOVIMENTO } from './movimento.js';
 export const PASSAGGIO = {
     get esce() { return MOVIMENTO.passaggio.esce; },
@@ -12,7 +13,9 @@ export const PASSAGGIO = {
     disco: 900,                                         // il disco che cambia misura tra panoramica e registrazione
     sfocatura: 7, salita: 10                            // px
 };
-const CURVA = { esce: 'cubic-bezier(.4, 0, .7, 1)', entra: 'cubic-bezier(.16, .7, .24, 1)', scivola: 'cubic-bezier(.37, 0, .18, 1)' };
+// Le stesse curve guidano anche il bagliore durante la lettura.
+export const CURVE_TESTO = { esce: bezier([.4, 0, .7, 1]), entra: bezier([.16, .7, .24, 1]) };
+const CURVA = { esce: CURVE_TESTO.esce.css, entra: CURVE_TESTO.entra.css, scivola: 'cubic-bezier(.37, 0, .18, 1)' };
 
 const PEZZI = ['.accesso-indicazione', '#btnRec', '#tondoTempo', '#btnRiprova', '#tondoElabora', '#tondoFrase'].join(', ');
 // Cosa si porta dietro una copia: fuori dalla sua fase le regole del foglio di stile non la riconoscono più.

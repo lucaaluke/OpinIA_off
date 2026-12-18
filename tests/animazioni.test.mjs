@@ -3,8 +3,20 @@ import assert from 'node:assert/strict';
 import { PRESET, MOVIMENTO } from '../interfaccia/movimento.js';
 import { GRUPPI, trasferisci, valida } from '../interfaccia/animazioni/parametri.js';
 import { creaCoda, creaCollasso, etichettaBozza, inCorso, minimoLuce, opacitaArticolo, profiloOnda, testoVia,
-    aperturaLuce, CURVE_FRASE, LETTURA, RICERCA, NUOVO_DIRITTO, PENSIERI } from '../interfaccia/ragionamento.js';
+    aperturaLuce, LETTURA, RICERCA, NUOVO_DIRITTO, PENSIERI } from '../interfaccia/ragionamento.js';
+import { CURVE_TESTO, USCITA } from '../interfaccia/transizioni.js';
 import { bezier } from '../interfaccia/regia.js';
+import { spaziDiLettura } from '../interfaccia/tipografia.js';
+
+test('la composizione protegge i gruppi brevi senza alterare parole o punteggiatura', () => {
+    const testo = 'La tua voce modifica gli articoli 34 e 9. I Comuni avrebbero un fondo per i lavori entro 30 giorni.';
+    const composto = spaziDiLettura(testo);
+    assert.ok(composto.includes('articoli\u00a034\u00a0e\u00a09.'));
+    assert.ok(composto.includes('un\u00a0fondo'));
+    assert.ok(composto.includes('30\u00a0giorni.'));
+    assert.equal(composto.replaceAll('\u00a0', ' '), testo);
+    assert.equal(spaziDiLettura(composto), composto);
+});
 
 test('anche con i risultati già pronti ogni tappa si legge dopo la fine del suo ingresso', () => {
     const { lettura } = MOVIMENTO.tempi;
@@ -56,7 +68,10 @@ test('la ricerca già annunciata non si ripete e gli articoli scelti si leggono 
         coda.aggiungi({ tipo: 'candidati', testo: 'Articoli', articoli: [{ codice: '34' }, { codice: '5' }] });
         for (const articolo of ['34', '5']) coda.aggiungi({ tipo: 'scelta', testo: 'Art. ' + articolo, articolo });
         for (let t = 10000; t <= 100000; t += 10000) coda.passo(t, true);
-        assert.deepEqual(viste, [...PENSIERI[RICERCA], 'Cerco l’articolo corrispondente…', 'candidati', '34+5']);
+        assert.deepEqual(viste, [
+            'Cerco nella Costituzione…', 'Scorro gli articoli uno per uno…', 'Cerco l’articolo corrispondente…',
+            'candidati', '34+5'
+        ]);
     }
 });
 
@@ -77,9 +92,9 @@ test('anche una scelta diretta e un nuovo diritto hanno un annuncio prima del ri
     }
 });
 
-test('ogni lavoro si racconta in più frasi, cinque per l’associazione, l’ultima è il suo messaggio, e nessuna si salta', () => {
-    for (const [finale, quante] of [[LETTURA, 3], [RICERCA, 5], [NUOVO_DIRITTO, 3]]) {
-        assert.equal(PENSIERI[finale].length + 1, quante);
+test('ogni lavoro mostra tutte e tre le frasi e termina con il suo messaggio', () => {
+    for (const finale of [LETTURA, RICERCA, NUOVO_DIRITTO]) {
+        assert.equal(PENSIERI[finale].length + 1, 3);
         for (const frase of [...PENSIERI[finale], finale]) assert.equal(inCorso(frase).lavoro, true);
     }
     const viste = [];
@@ -112,39 +127,39 @@ test('la stessa curva per testo e luce: i valori di una cubic-bezier come in CSS
     assert.equal(ease.valore(1), 1);
     assert.ok(Math.abs(ease.valore(.25) - .4085) < 1e-3);      // il valore noto di ease a un quarto
     assert.ok(Math.abs(bezier([.42, 0, .58, 1]).valore(.5) - .5) < 1e-6);
-    for (const curva of Object.values(CURVE_FRASE)) {
+    for (const curva of Object.values(CURVE_TESTO)) {
         let prima = 0;
         for (let x = 0; x <= 1; x += .01) { const y = curva.valore(x); assert.ok(y >= prima - 1e-9); prima = y; }
     }
 });
 
 test('il bagliore si raccoglie mentre la frase esce e si apre mentre la nuova entra, e resta aperto finché c’è', () => {
-    const { lettura, frase } = MOVIMENTO.tempi;
+    const { lettura, ingresso } = MOVIMENTO.tempi;
     let attesa = 0;
     const viste = [];
     const coda = creaCoda({
-        durataIngresso: () => attesa + frase.entra,
+        durataIngresso: () => attesa + ingresso,
         attesa: testo => viste.push(testo),
         candidati: () => viste.push('candidati'),
         ritmo: () => ({ attesa })
     }, () => {});
-    const durata = frase.esce + frase.entra + lettura.pensiero;
+    const durata = USCITA + ingresso + lettura.pensiero;
     coda.aggiungi({ testo: RICERCA, passa: true });
     // la prima frase: niente da raccogliere, la luce si apre con il suo ingresso
     attesa = 160;
     coda.passo(0, false);
     assert.equal(coda.respiro(0), 0);
     assert.equal(coda.respiro(160), 0);
-    assert.equal(coda.respiro(160 + frase.entra / 2), CURVE_FRASE.entra.valore(.5));
-    assert.equal(coda.respiro(160 + frase.entra), 1);
+    assert.equal(coda.respiro(160 + ingresso / 2), CURVE_TESTO.entra.valore(.5));
+    assert.equal(coda.respiro(160 + ingresso), 1);
     // dalla seconda: aperta al cambio, raccolta quando la vecchia è uscita, di nuovo aperta quando la nuova è entrata
-    attesa = frase.esce;
-    let t = 160 + frase.entra + lettura.pensiero;
+    attesa = USCITA;
+    let t = 160 + ingresso + lettura.pensiero;
     coda.passo(t, false);
     assert.equal(coda.respiro(t), 1);
-    assert.equal(coda.respiro(t + frase.esce / 2), 1 - CURVE_FRASE.esce.valore(.5));
-    assert.equal(coda.respiro(t + frase.esce), 0);
-    assert.equal(coda.respiro(t + frase.esce + frase.entra), 1);
+    assert.equal(coda.respiro(t + USCITA / 2), 1 - CURVE_TESTO.esce.valore(.5));
+    assert.equal(coda.respiro(t + USCITA), 0);
+    assert.equal(coda.respiro(t + USCITA + ingresso), 1);
     for (let i = 2; i <= PENSIERI[RICERCA].length; i++) coda.passo(t += durata, false);
     assert.equal(viste.at(-1), RICERCA);
     // l'ultima aspetta il server con la luce aperta, e il risultato entra appena arriva, mentre la luce si raccoglie
@@ -152,34 +167,34 @@ test('il bagliore si raccoglie mentre la frase esce e si apre mentre la nuova en
     assert.equal(coda.passo(t, false), false);
     assert.equal(coda.respiro(t), 1);
     coda.aggiungi({ tipo: 'candidati', testo: 'Articoli', articoli: [{ codice: '34' }, { codice: '5' }] });
-    attesa = 380;
+    attesa = USCITA;
     coda.passo(t + 10, false);
     assert.equal(viste.at(-1), 'candidati');
-    assert.ok(coda.respiro(t + 10 + frase.esce / 2) < 1);
-    assert.equal(coda.respiro(t + 10 + frase.esce), 0);
-    assert.equal(coda.respiro(t + 10 + 10 * frase.esce), 0);
+    assert.ok(coda.respiro(t + 10 + USCITA / 2) < 1);
+    assert.equal(coda.respiro(t + 10 + USCITA), 0);
+    assert.equal(coda.respiro(t + 10 + 10 * USCITA), 0);
 });
 
 test('la prima frase di un lavoro espira da dove si trova la luce, come le frasi che seguono', () => {
-    const { frase } = MOVIMENTO.tempi;
+    const { ingresso } = MOVIMENTO.tempi;
     const coda = creaCoda({
-        durataIngresso: () => frase.esce + frase.entra,
+        durataIngresso: () => USCITA + ingresso,
         attesa() {},
-        ritmo: () => ({ attesa: frase.esce })
+        ritmo: () => ({ attesa: USCITA })
     }, () => {});
     assert.equal(coda.corrente, null);
     coda.aggiungi({ testo: RICERCA, passa: true });
     coda.passo(0, false);
     assert.equal(coda.corrente.lavoro, true);
-    assert.equal(coda.corrente.attesa, frase.esce);
+    assert.equal(coda.corrente.attesa, USCITA);
     // dalle parole chiave, più ampie della misura raccolta: la luce comincia da lì e scende con la curva dell'uscita
     coda.espira(.5);
     assert.equal(coda.respiro(0), .5);
-    assert.equal(coda.respiro(frase.esce / 2), .5 * (1 - CURVE_FRASE.esce.valore(.5)));
-    assert.equal(coda.respiro(frase.esce), 0);
+    assert.equal(coda.respiro(USCITA / 2), .5 * (1 - CURVE_TESTO.esce.valore(.5)));
+    assert.equal(coda.respiro(USCITA), 0);
     // poi la frase entra e la luce si apre come sempre
-    assert.equal(coda.respiro(frase.esce + frase.entra / 2), CURVE_FRASE.entra.valore(.5));
-    assert.equal(coda.respiro(frase.esce + frase.entra), 1);
+    assert.equal(coda.respiro(USCITA + ingresso / 2), CURVE_TESTO.entra.valore(.5));
+    assert.equal(coda.respiro(USCITA + ingresso), 1);
 });
 
 test('il banco può partire dall’articolo senza annunciare la ricerca', () => {
@@ -226,9 +241,9 @@ test('il titolo e la motivazione dell’articolo si leggono insieme e contano en
         scelta: risultato => assert.deepEqual(risultato, [dati])
     }, () => {});
     coda.aggiungi({ tipo: 'scelta', testo: 'Art. 34', articolo: dati.codice, titolo: dati.titolo, nota: dati.nota });
-    // prima le cinque frasi della ricerca, l'ultima è il suo messaggio
-    for (let i = 0; i < 5; i++) coda.passo(i * lettura.pensiero, true);
-    const inizio = 5 * lettura.pensiero;
+    const frasi = PENSIERI[RICERCA].length + 1;
+    for (let i = 0; i < frasi; i++) coda.passo(i * lettura.pensiero, true);
+    const inizio = frasi * lettura.pensiero;
     coda.passo(inizio, true);
     const fine = inizio + lettura.scelta + 6 * lettura.parola;
     assert.equal(coda.passo(fine - 1, true), false);
@@ -283,9 +298,9 @@ test('gli articoli vicini restano finché lo sguardo è passato su tutti', () =>
         const coda = creaCoda({ durataIngresso: () => 0, attesa() {}, candidati() {} }, () => {});
         const articoli = Array.from({ length: quanti }, (_, i) => ({ codice: String(i + 1) }));
         coda.aggiungi({ tipo: 'candidati', testo: 'Articoli', articoli });
-        // le cinque frasi della ricerca, l'ultima è il suo messaggio
-        for (let i = 0; i < 5; i++) coda.passo(i * lettura.pensiero, false);
-        const annuncio = 5 * lettura.pensiero;
+        const frasi = PENSIERI[RICERCA].length + 1;
+        for (let i = 0; i < frasi; i++) coda.passo(i * lettura.pensiero, false);
+        const annuncio = frasi * lettura.pensiero;
         coda.passo(annuncio, false);
         const sosta = quanti > 1 ? Math.max(lettura.candidati, (quanti + 1) * soppesa) : lettura.candidati;
         assert.equal(coda.passo(annuncio + sosta - 1, true), false);
@@ -335,19 +350,19 @@ test('il banco importa la durata dei vecchi preset come dissolvenza', () => {
 test('i preset salvati prima restano validi con i tempi e le misure dell’app, e le chiavi tolte si ignorano', () => {
     const prima = structuredClone(PRESET);
     const { tempi, crescita, finale } = prima.parametri;
-    for (const k of ['scrittura', 'soppesa', 'frase', 'collasso']) delete tempi[k];
+    for (const k of ['scrittura', 'soppesa', 'collasso']) delete tempi[k];
     for (const k of ['atterraggio', 'riempimento']) delete finale[k];
     // il vecchio collasso a fasi, come nel preset esportato dal banco il 17 dicembre
     Object.assign(tempi, { tensione: 1000, scatto: 1000, distanza: 3740, raccordo: .39 });
     Object.assign(finale, { convogliato: .14, inizioZoom: 2, fineZoom: 2 });
     for (const k of ['pensiero', 'bozza', 'limiteBozza']) delete tempi.lettura[k];
     for (const k of ['raccolta', 'aperta', 'margine']) delete crescita[k];
-    Object.assign(tempi, { pensa: 640, pulsazione: 3600 });
+    Object.assign(tempi, { frase: { esce: 1400, entra: 1800 }, pensa: 640, pulsazione: 3600 });
     tempi.lettura.capita = 1450;
     Object.assign(crescita, { capita: .62, concetti: .78, candidati: .96, pulsazione: .30, respiroMinimo: .20 });
     assert.equal(valida(prima), '');
     const copia = structuredClone(PRESET.parametri);
-    copia.tempi.scrittura = copia.tempi.soppesa = copia.tempi.frase.esce = copia.tempi.frase.entra = 1;
+    copia.tempi.scrittura = copia.tempi.soppesa = 1;
     copia.tempi.lettura.pensiero = copia.tempi.lettura.bozza = copia.tempi.lettura.limiteBozza = 1;
     copia.crescita.raccolta = copia.crescita.aperta = copia.crescita.margine = 1;
     copia.tempi.collasso = copia.finale.atterraggio = copia.finale.riempimento = 1;
@@ -384,13 +399,14 @@ test('il bagliore ha due misure standard, chiare solo dove c’è il testo, sott
     assert.ok(crescita.piena < crescita.scelta);
 });
 
-test('testo e luce cambiano con la stessa curva, lenta all’inizio e alla fine', () => {
-    for (const curva of [CURVE_FRASE.esce, CURVE_FRASE.entra]) {
-        assert.ok(curva.valore(.1) < .05 && curva.valore(.9) > .95);
-        assert.ok(Math.abs(curva.valore(.5) - .5) < 1e-6);
-        // nessuno scatto: la pendenza resta sotto 1,6
-        for (let x = 0; x < 1; x += .01) assert.ok(curva.valore(x + .01) - curva.valore(x) < .016 + 1e-9);
-    }
+test('il bagliore segue la durata di comparsa dei testi scelta nel banco', t => {
+    t.after(() => trasferisci(PRESET.parametri, MOVIMENTO));
+    MOVIMENTO.tempi.ingresso = 900;
+    const coda = creaCoda({ attesa() {}, durataIngresso: () => 900 }, () => {});
+    coda.aggiungi({ testo: LETTURA });
+    coda.passo(0, false);
+    assert.equal(coda.respiro(450), CURVE_TESTO.entra.valore(.5));
+    assert.equal(coda.respiro(900), 1);
 });
 
 test('l’aura nasce con l’articolo e resta ferma attorno al testo fino alla chiusura', () => {
