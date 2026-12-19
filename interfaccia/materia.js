@@ -1291,6 +1291,8 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
                 scena.aggiungi({ tipo: 'scelta', testo: a.articolo, articolo: a.nuovo_diritto ? null : codice, titolo });
             }
         }
+        // Ogni opinione mostra come cambierebbe l'articolo: se la tappa si è persa la proposta è nella risposta. Già letta, si salta.
+        if (dati.bozza) scena.aggiungi(dati.bozza);
         scena.completa();
         await Promise.all([scena.lettura, turnoPronto]);
         if (!vivo()) return;
@@ -1482,7 +1484,7 @@ import { creaFrase, creaTransizioni } from './transizioni.js';
     async function leggi(percorso, opzioni = {}) {
         const res = await fetch(percorso, { cache: 'no-store', ...opzioni });
         const dati = await res.json();
-        if (!res.ok) throw new Error(dati?.errore || 'HTTP ' + res.status);
+        if (!res.ok) throw Object.assign(new Error(dati?.errore || 'HTTP ' + res.status), { stato: res.status });
         return dati;
     }
     function mostraDecisione() {

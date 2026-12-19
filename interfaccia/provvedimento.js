@@ -159,7 +159,7 @@ export function creaProvvedimento({ tondo, tessuto, panorama, riduci, alPanorama
             return;
         }
         const voci = Promise.resolve().then(c.opinioni).catch(() => []);
-        const proposta = Promise.resolve().then(c.proposta).then((p) => ({ p }), (errore) => { console.error('Provvedimento non scritto', errore); return {}; });
+        const proposta = Promise.resolve().then(c.proposta).then((p) => ({ p }), (errore) => ({ errore }));
         if (!c.diretto) {
             if (!riduci) await io.scena.aspetta(TEMPI.vince);
             if (!vivo()) return;
@@ -170,10 +170,10 @@ export function creaProvvedimento({ tondo, tessuto, panorama, riduci, alPanorama
             copri(io, 'stesura');
             illumina(io);
         }
-        const { p } = await proposta;
+        const { p, errore } = await proposta;
         io.voci = await voci;
         if (!vivo()) return;
-        if (p) mostraProposta(io, p); else nonRiuscita(io);
+        if (p) mostraProposta(io, p); else nonRiuscita(io, errore);
     }
     // la scena prende il posto della panoramica
     function copri(io, passo) {
@@ -290,11 +290,14 @@ export function creaProvvedimento({ tondo, tessuto, panorama, riduci, alPanorama
             })]);
         azioni.opinioni.textContent = 'La proposta';
     }
-    function nonRiuscita(io) {
+    // 409: le opinioni chiedono cose opposte. Riprovare darebbe lo stesso esito, quindi si dice e basta.
+    function nonRiuscita(io, errore) {
+        const opposte = errore?.stato === 409;
+        if (!opposte) console.error('Provvedimento non scritto', errore);
         tondo.dataset.provvedimento = 'riprova';
         io.meta = RAGGIO.stesura;
-        scrivi([pezzo('p', 'dec-voce', 'Non sono riuscito a scrivere una proposta.')]);
-        mostraAzioni(['panorama', 'riprova']);
+        scrivi([pezzo('p', 'dec-voce', opposte ? errore.message : 'Non sono riuscito a scrivere una proposta.')]);
+        mostraAzioni(opposte ? ['panorama'] : ['panorama', 'riprova']);
     }
 
     azioni.opinioni.addEventListener('click', () => {
@@ -307,9 +310,9 @@ export function creaProvvedimento({ tondo, tessuto, panorama, riduci, alPanorama
         if (!io) return;
         mostraAzioni([]);
         scrivi([pezzo('p', 'dec-passo', 'Ci riprovo')]);
-        const p = await Promise.resolve().then(io.c.proposta).catch(() => null);
+        const { p, errore } = await Promise.resolve().then(io.c.proposta).then((p) => ({ p }), (errore) => ({ errore }));
         if (corrente !== io) return;
-        if (p) mostraProposta(io, p); else nonRiuscita(io);
+        if (p) mostraProposta(io, p); else nonRiuscita(io, errore);
     });
 
     // subito: senza accompagnare l'uscita, quando al suo posto arriva già un'altra scena

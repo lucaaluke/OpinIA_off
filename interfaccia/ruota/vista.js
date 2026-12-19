@@ -58,8 +58,13 @@ export function creaVistaRuota({ panorama, foglio, titoloDi, riduci, opinioniPro
             riga('h2', 'ruota-titolo', 'Articolo ' + numero + (titolo ? ' · ' + titolo : ''));
             if (dati?.provvedimento) {
                 riga('p', 'ruota-proposta', dati.provvedimento);
-                riga('p', 'ruota-conteggio', 'Elaborato dall’IA sulla base di ' + opinioni(dati.basato_su) + '.');
+                // quante voci non significa quante d'accordo
+                const contrarie = dati.contrarie ? ', ' + dati.contrarie + ' in disaccordo' : '';
+                riga('p', 'ruota-conteggio', 'Elaborato dall’IA sulla base di ' + opinioni(dati.basato_su) + contrarie + '.');
                 if (!dati.aggiornato) riga('p', 'ruota-nota', 'Ultima versione disponibile. Totale del turno · ' + opinioni(dati.opinioni));
+            } else if (dati?.opposte) {
+                riga('p', 'ruota-proposta', 'Le opinioni raccolte su questo articolo chiedono cose opposte. Per ora non nasce nessuna proposta.');
+                riga('p', 'ruota-conteggio', opinioni(dati.opinioni) + ' nel turno');
             } else if (dati?.opinioni === 0) {
                 riga('p', 'ruota-proposta', 'In questo turno non sono ancora state raccolte opinioni su questo articolo.');
             } else {

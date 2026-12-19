@@ -31,7 +31,8 @@ const tappe = [
     { tipo: 'scelta', testo: 'Secondo articolo', articolo: '9', titolo: 'Cultura, ricerca, paesaggio e ambiente', nota: 'Chiedi più verde vicino alle scuole.' },
     // Con due articoli la bozza è una sola misura e tiene insieme i due temi: l'effetto, poi la regola che lo giustifica.
     { tipo: 'bozza', testo: 'Ogni scuola del tuo quartiere avrebbe un cortile verde, con alberi e ombra.', codici: ['34', '9'],
-        regola: 'Una legge darebbe ai Comuni un fondo per trasformare in giardini i cortili asfaltati delle scuole entro tre anni, con controlli pubblici sui lavori.' }
+        regola: 'Una legge darebbe ai Comuni un fondo per trasformare in giardini i cortili asfaltati delle scuole entro tre anni, con controlli pubblici sui lavori.',
+        nota: 'Scritta dall’IA a partire dalla tua richiesta.' }
 ];
 // L'opinione di esempio tocca due articoli, come la sua pallina nella panoramica. Si legge da qui in poi.
 const scelte = tappe.filter(t => t.tipo === 'scelta');

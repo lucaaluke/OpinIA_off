@@ -257,7 +257,7 @@ test('dopo gli articoli la bozza arriva con la sua domanda, e effetto e regola s
         durataIngresso: () => 0,
         attesa: testo => viste.push(testo),
         scelta: elenco => viste.push(elenco.map(s => s.codice).join('+')),
-        bozza: ({ effetto, regola }) => viste.push(effetto + ' | ' + regola)
+        bozza: ({ effetto, regola, nota }) => viste.push(effetto + ' | ' + regola + ' | ' + nota)
     }, tipo => passi.push(tipo));
     const testo = 'Ogni scuola del tuo quartiere avrebbe un cortile verde.';
     const regola = 'Una legge darebbe ai Comuni un fondo per trasformare i cortili asfaltati delle scuole in giardini entro tre anni.';
@@ -265,21 +265,34 @@ test('dopo gli articoli la bozza arriva con la sua domanda, e effetto e regola s
     coda.passo(0, false);
     // Il modello scrive mentre si legge l'articolo: se la bozza arriva dopo, la lettura la aspetta.
     assert.equal(coda.passo(20000, false), false);
-    coda.aggiungi({ tipo: 'bozza', testo, regola, codici: ['34', '9'] });
+    const nota = 'Un’ipotesi dell’IA a partire da ciò che hai raccontato.';
+    coda.aggiungi({ tipo: 'bozza', testo, regola, nota, codici: ['34', '9'] });
     const t = 20010, domanda = Math.max(lettura.altro, MOVIMENTO.tempi.ritardoTitolo);
     coda.passo(t, false);
     assert.deepEqual(viste, ['34+9', 'La tua voce modifica gli articoli 34 e 9']);
     coda.passo(t + domanda - 1, true);
     assert.equal(viste.length, 2);
     coda.passo(t + domanda, true);
-    assert.equal(viste.at(-1), testo + ' | ' + regola);
+    assert.equal(viste.at(-1), testo + ' | ' + regola + ' | ' + nota);
     assert.deepEqual(passi, ['scelta', 'bozza', 'bozza']);
     // la regola conta nella sosta, che ha un limite suo, più largo di quello degli altri passi
-    const parole = (testo + ' ' + regola).split(' ').length;
+    const parole = (testo + ' ' + regola + ' ' + nota).split(' ').length;
     const sosta = Math.min(lettura.limiteBozza, lettura.bozza + parole * lettura.parola);
     assert.ok(sosta > lettura.massimo);
     assert.equal(coda.passo(t + domanda + sosta - 1, true), false);
     assert.equal(coda.passo(t + domanda + sosta, true), true);
+});
+
+test('la bozza torna anche con la risposta: se la tappa si era persa si legge, altrimenti non si ripete', () => {
+    const bozza = { tipo: 'bozza', testo: 'I musei sarebbero aperti.', regola: 'Una legge lo garantirebbe.', nota: '', codici: ['9'] };
+    for (const arrivi of [1, 2]) {
+        const viste = [];
+        const coda = creaCoda({ durataIngresso: () => 0, attesa() {}, scelta() {}, bozza: ({ effetto }) => viste.push(effetto) }, () => {});
+        coda.aggiungi({ tipo: 'scelta', testo: 'Art. 9', articolo: '9' }, true);
+        for (let i = 0; i < arrivi; i++) coda.aggiungi({ ...bozza });
+        for (let t = 0; !coda.passo(t, true) && t < 120000; t += 100);
+        assert.deepEqual(viste, [bozza.testo]);
+    }
 });
 
 test('i messaggi che finiscono con i puntini sono lavori in corso, le etichette no', () => {

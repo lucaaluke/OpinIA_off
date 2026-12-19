@@ -286,8 +286,9 @@ function creaRacconto(contenitore, riduci) {
             }
         },
         // La bozza sotto l'etichetta che sale. L'effetto entra una parola dopo l'altra, come le parole di chi parlava;
-        // la regola che lo giustifica entra intera, dopo, perché una norma si legge tutta insieme.
-        bozza({ effetto, regola }) {
+        // la regola che lo giustifica entra intera, dopo, perché una norma si legge tutta insieme. Con la regola entra l'origine:
+        // la proposta è scritta dall'IA, e se la persona non ha chiesto una soluzione è solo un'ipotesi.
+        bozza({ effetto, regola, nota }) {
             cambia(() => {
                 const blocco = document.createElement('div');
                 blocco.className = 'rag-bozza';
@@ -304,6 +305,15 @@ function creaRacconto(contenitore, riduci) {
                     norma.dataset.ritardo = TEMPI.ritardoTitolo;
                     norma.textContent = spaziDiLettura(regola);
                     blocco.append(norma);
+                }
+                if (nota) {
+                    const origine = document.createElement('small');
+                    origine.className = 'rag-origine';
+                    origine.dataset.pezzo = '';
+                    origine.dataset.posto = parole.length;
+                    origine.dataset.ritardo = TEMPI.ritardoTitolo;
+                    origine.textContent = spaziDiLettura(nota);
+                    blocco.append(origine);
                 }
                 contenitore.append(blocco);
             }, { ...ingresso, scalato: TEMPI.scrittura });
@@ -377,7 +387,7 @@ export function creaCoda(racconto, alPasso) {
         else if (tipo === 'candidati' && t.articoli?.length) racconto.candidati(t.articoli);
         else if (tipo === 'candidati') racconto.risposta(testo);
         else if (tipo === 'scelta') racconto.scelta(gruppo.map(s => ({ codice: s.articolo, titolo: s.titolo, nota: s.nota })));
-        else if (tipo === 'bozza') racconto.bozza({ effetto: testo, regola: t.regola });
+        else if (tipo === 'bozza') racconto.bozza({ effetto: testo, regola: t.regola, nota: t.nota });
         else { attende = true; racconto.attesa(testo); }
         alPasso(TAPPE.has(tipo) ? tipo : 'ascolto');
         const { lettura } = TEMPI;
@@ -390,7 +400,7 @@ export function creaCoda(racconto, alPasso) {
         let risultato = '';
         if (tipo === 'concetti') risultato = t.concetti?.join(' ');
         if (tipo === 'scelta') risultato = gruppo.flatMap(s => [s.titolo, s.nota]).filter(Boolean).join(' ');
-        if (tipo === 'bozza') risultato = [testo, t.regola].filter(Boolean).join(' ');
+        if (tipo === 'bozza') risultato = [testo, t.regola, t.nota].filter(Boolean).join(' ');
         const parole = risultato?.match(/\S+/g)?.length ?? 0;
         // la bozza è il testo più lungo della sequenza: ha un limite suo
         const limite = tipo === 'bozza' ? lettura.limiteBozza : lettura.massimo;
@@ -543,7 +553,7 @@ export function creaRagionamento({ tondo, tessuto, riduci, parole = [], panorama
             const fermo = creaRacconto(testo, true);
             if (bozzaFinale) {
                 fermo.attesa(etichettaBozza(bozzaFinale));
-                fermo.bozza({ effetto: bozzaFinale.testo, regola: bozzaFinale.regola });
+                fermo.bozza({ effetto: bozzaFinale.testo, regola: bozzaFinale.regola, nota: bozzaFinale.nota });
             } else if (sceltaFinale?.length) {
                 fermo.scelta(sceltaFinale.map(({ articolo, titolo, nota }) => ({ codice: articolo, titolo, nota })));
             }

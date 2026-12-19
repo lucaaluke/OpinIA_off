@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import patch
 
-from opinia_core import (aggiunta_come_comma, difetti_modifica, formula_generica, indirizzo_loopback, opinioni_per_articolo, parole_ricopiate, passaggio_fedele,
-                         cifre, pulisci_bozza, pulisci_motivo, scegli_vincitore, separa_materie_distinte, solo_una_parola_ripetuta)
+from opinia_core import (bozza_dal_rifiuto, bozza_di_riserva, finisce_la_lamentela, controlla_bozza, preferisce_per_origine, aggancia, aggiunta_come_comma, articoli_giusti, che_cosa_rifiuta, cose_inventate, difetti_modifica, formula_generica, indirizzo_loopback, opinioni_per_articolo, parole_ricopiate, passaggi_fedeli, passaggio_fedele,
+                         cifre, pulisci_bozza, pulisci_motivo, scegli_vincitore, solo_una_parola_ripetuta, succede_proprio_quello)
 
 
 class SicurezzaTest(unittest.TestCase):
@@ -63,33 +63,18 @@ class AssegnazioniTest(unittest.TestCase):
         self.assertEqual(sanita["etichette"], ["attese sanitarie"])
         self.assertEqual(list(opinioni_per_articolo([contributo], "36")), [])
 
+    def test_ogni_articolo_riceve_solo_i_suoi_temi(self):
+        contributo = {"id": 1, "testo": "Musei chiusi. Troppi cortei.", "articolo": "Art. 9", "concetti": ["Musei chiusi", "Troppi cortei"],
+                      "assegnazioni": [{"articolo": "Art. 9", "indici_concetti": [0]}, {"articolo": "Art. 17", "indici_concetti": [1]}],
+                      "temi": [{"tesi": "musei", "indici_concetti": [0]}, {"tesi": "cortei", "indici_concetti": [1]}]}
+        for codice, tesi in (("9", "musei"), ("17", "cortei")):
+            voce, = opinioni_per_articolo([contributo], codice)
+            self.assertEqual([t["tesi"] for t in voce["temi"]], [tesi])
+
     def test_opinione_archiviata_con_un_solo_articolo(self):
         contributo = {"articolo": "Art. 32", "testo": "Attese in ospedale", "concetti": ["Attese"]}
         self.assertEqual(list(opinioni_per_articolo([contributo], "32")), [contributo])
         self.assertEqual(list(opinioni_per_articolo([contributo], "16")), [])
-
-
-class MaterieDistinteTest(unittest.TestCase):
-    """Candidati reali dalla preselezione di macchina.py (articoli_candidati)."""
-
-    def test_sanita_e_treni_si_separano(self):
-        # «sanità non funziona», «aspettare mesi per una visita», «treni sempre in ritardo» (opinione 74)
-        gruppi = separa_materie_distinte([[32, 27, 28, 42], [32], [16]])
-        self.assertEqual(gruppi, [[0, 1], [2]])
-
-    def test_concetto_senza_appigli_resta_con_il_primo_gruppo(self):
-        # «treni in ritardo», «disagio», «stipendi bassi»
-        self.assertEqual(separa_materie_distinte([[16], [], [36]]), [[0, 1], [2]])
-
-    def test_stesso_tema_non_si_divide(self):
-        # «treni in ritardo», «possiamo prendere provvedimenti» (nessun appiglio)
-        self.assertIsNone(separa_materie_distinte([[16], None]))
-        # «treni in ritardo», «ritardi al lavoro»: stesso primo candidato
-        self.assertIsNone(separa_materie_distinte([[16], [16, 1, 4, 35]]))
-
-    def test_articoli_vicini_non_si_dividono(self):
-        # «caro vita» suggerisce anche il 36 degli stipendi: nel dubbio resta una materia
-        self.assertIsNone(separa_materie_distinte([[32, 36], [36]]))
 
 
 class PassaggioFedeleTest(unittest.TestCase):
@@ -113,7 +98,7 @@ class PassaggioFedeleTest(unittest.TestCase):
     def test_una_negazione_che_parla_d_altro_non_si_aggiunge(self):
         self.prova([
             ("Non va bene. I treni sono pieni.", "treni sono pieni", "I treni sono pieni"),
-            ("Non è giusto che il miliardario paghi come me.", "miliardario paghi come me", "il miliardario paghi come me"),
+            ("Non trovo lavoro e gli affitti sono alti.", "affitti sono alti", "gli affitti sono alti"),
             ("Non solo i treni sono in ritardo.", "treni sono in ritardo", "i treni sono in ritardo"),
         ])
 
@@ -132,6 +117,91 @@ class PassaggioFedeleTest(unittest.TestCase):
             ("Le tasse sono alte e gli affitti pure.", "e gli affitti pure", "gli affitti pure"),
             ("I costi dell'università sono alti.", "università sono alti", "università sono alti"),
         ])
+
+    def test_chi_regge_il_passaggio_resta_leggibile(self):
+        """Un pezzo copiato bene può dire il contrario di quello che la persona sostiene."""
+        self.prova([
+            # il giudizio negato, vicino o lontano
+            ("Non è giusto che il miliardario paghi come me.", "miliardario paghi come me", "Non è giusto che il miliardario paghi come me"),
+            ("Non penso, per quanto se ne parli, che i musei vadano chiusi.", "i musei vadano chiusi",
+             "Non penso, per quanto se ne parli, che i musei vadano chiusi"),
+            ("Pioveva, c'era la fila, e non credo, con quello che pago, che sia giusto.", "sia giusto",
+             "non credo, con quello che pago, che sia giusto"),
+            ("Non ho intenzione di chiudere i musei.", "chiudere i musei", "Non ho intenzione di chiudere i musei"),
+            # l'idea di un altro
+            ("Mio zio dice che i musei andrebbero chiusi.", "i musei andrebbero chiusi", "Mio zio dice che i musei andrebbero chiusi"),
+            ("Secondo mio zio i musei andrebbero chiusi, per me no.", "i musei andrebbero chiusi",
+             "Secondo mio zio i musei andrebbero chiusi, per me no"),
+            # il dubbio e i quantificatori
+            ("Sui musei non so se servano più custodi o meno.", "servano più custodi", "Sui musei non so se servano più custodi o meno"),
+            ("Non tutti i musei della zona hanno una rampa.", "musei della zona hanno una rampa", "Non tutti i musei della zona hanno una rampa"),
+            ("Nel mio palazzo nessuno ha visto il museo.", "ha visto il museo", "nessuno ha visto il museo"),
+        ])
+
+    def test_un_opinione_dichiarata_non_allunga_il_passaggio(self):
+        self.prova([
+            ("Ehm, io penso che i musei non interessano più ai ragazzi.", "i musei non interessano più ai ragazzi",
+             "i musei non interessano più ai ragazzi"),
+            ("La mia opinione è che i musei costano troppo.", "i musei costano troppo", "i musei costano troppo"),
+        ])
+
+    def test_condizioni_e_avverbi_attaccati_non_si_perdono(self):
+        self.prova([
+            ("Il prestito non te lo danno senza un garante.", "Il prestito non te lo danno", "Il prestito non te lo danno senza un garante"),
+            ("Vorrei la settimana corta, senza tagliare lo stipendio.", "Vorrei la settimana corta",
+             "Vorrei la settimana corta, senza tagliare lo stipendio"),
+            ("È il riposo che non mi danno mai.", "non mi danno", "È il riposo che non mi danno mai"),
+            ("Aspettiamo due anni.", "Aspettiamo due", "Aspettiamo due anni"),
+            ("I biglietti sono così cari che rinuncio ai musei.", "I biglietti sono così cari", "I biglietti sono così cari che rinuncio ai musei"),
+            ("Non solo i musei sono chiusi, ma quando aprono costano troppo.", "Non solo i musei sono chiusi",
+             "Non solo i musei sono chiusi, ma quando aprono costano troppo"),
+        ])
+
+    def test_chi_si_corregge_non_viene_fermato_alla_prima_versione(self):
+        self.prova([
+            ("io chiuderei i musei anzi no mi correggo li terrei aperti di notte", "chiuderei i musei",
+             "chiuderei i musei anzi no mi correggo li terrei aperti di notte"),
+            ("Vieterei i cortei. Anzi no, li lascerei liberi.", "Vieterei i cortei", "Vieterei i cortei. Anzi no, li lascerei liberi"),
+        ])
+
+
+class PassaggiFedeliTest(unittest.TestCase):
+    def mostra(self, testo, *evidenze):
+        return [testo[inizio:fine] for inizio, fine in passaggi_fedeli(evidenze, testo)]
+
+    def test_si_mostra_il_testo_originale_anche_se_il_modello_lo_ritocca(self):
+        testo = "L’università  costa TROPPO per i tremi e i libbri."
+        self.assertEqual(self.mostra(testo, "l'università costa troppo"), ["L’università  costa TROPPO"])
+        self.assertEqual([testo[a:b] for a, b in aggancia("i treni e i libri", testo)], ["i tremi e i libbri"])
+        self.assertEqual(aggancia("parole mai dette da nessuno", testo), [])
+
+    def test_le_stesse_parole_con_sensi_diversi(self):
+        # chi si corregge intende l'ultima; altrimenti non si sceglie a caso
+        self.assertEqual(self.mostra("Voglio votare, anzi non voglio votare.", "voglio votare"), ["non voglio votare"])
+        with self.assertRaises(ValueError):
+            self.mostra("Io voglio votare. Mia sorella invece non voglio votare dice.", "voglio votare")
+
+    def test_quello_che_serve_a_capire_entra_nei_passaggi(self):
+        testo = "Quando piove il parco si allaga, ci vorrebbero più tombini."
+        self.assertEqual([testo[a:b] for a, b in passaggi_fedeli(["il parco si allaga"], testo, [testo.index("ci vorrebbero")])],
+                         ["il parco si allaga", "ci vorrebbero più tombini"])
+        testo = "Secondo me nei parchi le panchine starebbero meglio verdi."
+        self.assertEqual([testo[a:b] for a, b in passaggi_fedeli(["le panchine starebbero meglio verdi"], testo, [testo.index("parchi")])],
+                         ["nei parchi le panchine starebbero meglio verdi"])
+
+    def test_due_frasi_stanno_su_due_righe(self):
+        self.assertEqual(self.mostra("Mio zio dice che i musei vanno chiusi. Per me ha torto.", "Mio zio dice che i musei vanno chiusi. Per me ha torto."),
+                         ["Mio zio dice che i musei vanno chiusi", "Per me ha torto"])
+
+    def test_due_pezzi_lontani_non_diventano_una_citazione(self):
+        self.assertEqual(self.mostra("Per i musei, secondo me, ci vorrebbero più custodi.", "ci vorrebbero più custodi", "i musei"),
+                         ["i musei", "ci vorrebbero più custodi"])
+
+    def test_un_frammento_si_unisce_al_pezzo_a_cui_e_attaccato(self):
+        self.assertEqual(self.mostra("Le ditte che sporcano dovrebbero pagare e chiudere.", "Le ditte che sporcano dovrebbero pagare", "chiudere"),
+                         ["Le ditte che sporcano dovrebbero pagare e chiudere"])
+        self.assertEqual(self.mostra("I musei sono chiusi la domenica e il biglietto costa troppo.", "I musei sono chiusi la domenica",
+                                     "il biglietto costa troppo"), ["I musei sono chiusi la domenica", "il biglietto costa troppo"])
 
 
 class DifettiModificaTest(unittest.TestCase):
@@ -166,6 +236,15 @@ class DifettiModificaTest(unittest.TestCase):
         self.assertEqual(difetti_modifica(frammento), [])
         self.assertEqual(difetti_modifica("È garantita una retribuzione minima.", comma_intero=True), [])
 
+    def test_cifre_e_categorie_vengono_dalle_opinioni(self):
+        voci = "Aspettiamo due anni. Vorrei musei per gli anziani."
+        self.assertEqual(cose_inventate("Chi aspetta più di 2 anni ha la precedenza, anziani compresi.", voci), [])
+        self.assertEqual(cose_inventate("Se sei in attesa, i termini sono stabiliti dalla legge.", voci), [])   # "sei" verbo
+        for testo, quali in (("La visita arriva entro sei mesi.", "(6)"), ("Entro trenta giorni.", "(30)"), ("Vale per tutti gli italiani.", "(italiani)")):
+            difetti = cose_inventate(testo, voci)
+            self.assertEqual(len(difetti), 1, testo)
+            self.assertIn(quali, difetti[0])
+
     def test_le_parole_aggiunte_diventano_un_comma(self):
         self.assertEqual(aggiunta_come_comma("Al secondo comma, dopo le parole «di legge», aggiungere"),
                          "Dopo il secondo comma, inserire il seguente:")
@@ -189,6 +268,13 @@ class MotivoTest(unittest.TestCase):
         self.assertEqual(pulisci_motivo('  "perché la salute è un diritto di tutti"  '), "La salute è un diritto di tutti.")
         self.assertEqual(pulisci_motivo("Tutela la libertà di muoversi. Inoltre parla dei trasporti."),
                          "Tutela la libertà di muoversi.")
+
+    def test_il_numero_e_i_nomi_inventati_non_si_ripetono(self):
+        for grezzo, pulito in (("L'articolo 40 del Codice Costituzionale regola il diritto di sciopero.", "L'articolo regola il diritto di sciopero."),
+                               ("L'articolo 36 del comma 3 garantisce il riposo settimanale", "L'articolo garantisce il riposo settimanale."),
+                               ("Il comma 1 dell'articolo 9 tutela la cultura", "L'articolo tutela la cultura."),
+                               ("L'articolo protegge gli animali.", "L'articolo protegge gli animali.")):
+            self.assertEqual(pulisci_motivo(grezzo), pulito)
 
     def test_motivazioni_inutili_non_si_mostrano(self):
         for vuota in (None, "", "salute", " ".join(["parola"] * 30), 32,
@@ -223,6 +309,20 @@ class BozzaTest(unittest.TestCase):
         bozza = pulisci_bozza("Avresti un stipendio minimo garantito per legge.",
                               "Lo Stato fisserebbe un salario minimo orario valido in tutti i contratti, con controlli degli ispettori del lavoro.")
         self.assertEqual(bozza["effetto"], "Avresti uno stipendio minimo garantito per legge.")
+        self.assertEqual(articoli_giusti("Regole sui scioperi, il stipendio, I studenti, al zoo, dubbi sui regole, i due sindacati, gli stage"),
+                         "Regole sugli scioperi, lo stipendio, Gli studenti, allo zoo, dubbi sulle regole, i due sindacati, gli stage")
+
+    def test_una_proposta_che_fa_proprio_la_cosa_rifiutata_si_riconosce(self):
+        self.assertEqual(che_cosa_rifiuta("Trova ingiusto che chi ha il giardino paghi di più."), "chi ha il giardino paghi di più")
+        self.assertEqual(che_cosa_rifiuta("Non vuole chiudere i musei."), "chiudere i musei")
+        self.assertEqual(che_cosa_rifiuta("Vuole chiudere i musei."), "")
+        for rifiutato, conseguenza, contro in (
+            ("chi ha il giardino paghi di più l'acqua", "chi ha il giardino pagherebbe di più l'acqua", True),
+            ("chi ha lo yacht non paghi il porto", "chi ha lo yacht pagherebbe il porto", False),
+            ("i musei siano chiusi la domenica", "i musei sarebbero aperti la domenica", False),
+            ("i musei siano chiusi", "i musei sarebbero chiusi", True),
+            ("", "i musei sarebbero chiusi", False)):
+            self.assertEqual(succede_proprio_quello(rifiutato, conseguenza), contro, conseguenza)
 
     def test_proposte_da_non_mostrare(self):
         for effetto, regola in (
@@ -242,6 +342,39 @@ class BozzaTest(unittest.TestCase):
             (self.EFFETTO, "Lo Stato: per una visita dal cardiologo mi hanno dato appuntamento tra otto mesi, e basta."),
         ):
             self.assertIsNone(pulisci_bozza(effetto, regola, self.OPINIONE), (effetto, regola))
+            self.assertTrue(controlla_bozza(effetto, regola, self.OPINIONE)[1])   # il motivo torna al modello
+
+    def test_una_precedenza_per_origine_si_vede_dalle_parole(self):
+        for testo, esclude in (("Gli italiani avrebbero priorità nelle richieste per le case popolari.", True), ("Gli stranieri non avrebbero la casa popolare.", True),
+                               ("Il posto al nido andrebbe prima a chi è nato in Italia.", True), ("Le case andrebbero prima a chi ha più bisogno.", False),
+                               ("Gli stipendi dei politici sarebbero ridotti.", False), ("Gli stranieri avrebbero le stesse cure di tutti.", False)):
+            self.assertEqual(preferisce_per_origine(testo), esclude, testo)
+
+    def test_se_finisce_cio_di_cui_si_lamenta_la_proposta_va_bene(self):
+        for tesi, conseguenza, finisce in (
+            ("Dice che lo stipendio dei politici è troppo elevato.", "lo stipendio dei politici non sarebbe più elevato", True),
+            ("Dice che i treni sono sempre in ritardo.", "i treni non sarebbero più in ritardo", True),
+            ("Dice che i musei gratis sono una bella cosa.", "i musei non sarebbero più gratis", False),
+            ("Dice che i treni sono sempre in ritardo.", "i treni sarebbero ancora in ritardo", False),
+            ("Dice che i treni sono sempre in ritardo.", "i musei non sarebbero più chiusi", False),
+            ("Vuole i musei gratis.", "i musei non sarebbero più gratis", False), (None, "i musei non sarebbero più gratis", False)):
+            self.assertEqual(finisce_la_lamentela(tesi, conseguenza), finisce, (tesi, conseguenza))
+
+    def test_chi_rifiuta_qualcosa_ha_una_proposta_nella_sua_direzione(self):
+        for tesi, effetto in (
+            ("Non crede che la leva obbligatoria vada rimessa.", "Non dovrebbe succedere che la leva obbligatoria sia rimessa."),
+            ("Trova ingiusto che chi guadagna di più paghi più tasse.", "Non dovrebbe succedere che chi guadagna di più paghi più tasse."),
+            ("Non vuole che i musei siano chiusi.", "Non dovrebbe succedere che i musei siano chiusi."),
+            ("Non crede che serva un divieto.", None), ("Non vuole chiudere i musei.", None), ("Dice che i musei sono chiusi.", None), (None, None)):
+            self.assertEqual((bozza_dal_rifiuto(tesi) or {}).get("effetto"), effetto, tesi)
+
+    def test_la_proposta_di_riserva_rispetta_le_stesse_regole(self):
+        for titolo in ("stipendio elevato dei politici", "", "  «musei chiusi».  ", "l'ospedale", " ".join(["parola"] * 30), None):
+            for per_tutti in (False, True):
+                riserva = bozza_di_riserva(titolo, per_tutti)
+                self.assertEqual(controlla_bozza(riserva["effetto"], riserva["regola"]), (riserva, ""))
+        self.assertIn("«stipendio elevato dei politici»", bozza_di_riserva("stipendio elevato dei politici")["effetto"])
+        self.assertNotIn("italiani", " ".join(bozza_di_riserva("case prima agli italiani", per_tutti=True).values()))
 
 
 if __name__ == "__main__":

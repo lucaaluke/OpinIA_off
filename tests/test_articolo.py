@@ -56,8 +56,10 @@ class ArticoloTest(unittest.TestCase):
     def test_post_cache_riavvio_e_assegnazioni_multiple(self):
         m = self.m
         m.analizza_testo = Mock(side_effect=voce)
-        m.scrivi_bozza = Mock()
-        self.assertEqual(self.client.post("/analizza", json={"testo": "Vorrei libri per tutti."}).status_code, 200)
+        m.scrivi_bozza = Mock(return_value={"tipo": "bozza", "testo": "I libri sarebbero gratis."})
+        risposta = self.client.post("/analizza", json={"testo": "Vorrei libri per tutti."})
+        self.assertEqual((risposta.status_code, risposta.json["bozza"]["testo"]), (200, "I libri sarebbero gratis."))
+        self.assertNotIn("bozza", m.contributi_archiviati[0])   # solo per lo schermo
         m.archivia_contributo(voce("Accesso alle cure.", 32))
         m.stendi_provvedimento.assert_not_called()
         prima = self.client.get("/articolo/34").json

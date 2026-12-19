@@ -2,7 +2,9 @@
 # Non legge né scrive l'archivio delle opinioni, il turno o i provvedimenti veri, e non usa Whisper né Ollama.
 # uso: PORTA=8767 python3 -I tests/baseline-tessuto/strumenti/server_prova.py <cartella del repository>
 # POCHE=1: un turno appena cominciato, con sei opinioni. TOCCATI=34,4,18: gli articoli dell'opinione di chi parla.
-# ATTESA_BOZZA=1.5: i secondi in più per scrivere la bozza dopo l'analisi. BOZZA=0: il modello non la scrive.
+# ATTESA_BOZZA=1.5: i secondi in più per scrivere la bozza dopo l'analisi. BOZZA=0: il server non la manda (quello vero la manda sempre).
+# TAPPA_PERSA=1: la bozza arriva solo con la risposta, come se l'ultima lettura di /avanzamento si fosse persa.
+# CONTRARIE=2: quante voci di ogni articolo sono contro la sua proposta. OPPOSTE=34,40: gli articoli con voci alla pari, senza proposta.
 import json, os, random, re, sys, time, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
@@ -82,7 +84,7 @@ if ATTESA_BOZZA:
                  "Nella scuola dell’obbligo libri, mensa e trasporto sarebbero gratuiti.",
         "regola": "Lo Stato li comprerebbe con un fondo nazionale e le scuole li darebbero in comodato, da restituire a fine anno." if UNO else
                   "Una legge coprirebbe questi costi con un fondo nazionale e le Regioni risponderebbero dei servizi, con controlli ogni anno.",
-        "nota": "", "tipo": "bozza", "codici": TOCCATI, "nuovo": False}))
+        "nota": "Scritta dall’IA a partire dalla tua richiesta.", "tipo": "bozza", "codici": TOCCATI, "ipotesi": False, "nuovo": False}))
 inizi = {}   # chiave di avanzamento → (rotta, quando è partita)
 
 
@@ -132,11 +134,13 @@ class Gestore(BaseHTTPRequestHandler):
                 return self.manda({}, codice=404)
             n = sum(codice in v["articoli"] for v in VOCI)
             versione = (TURNO["numero"], codice, n)
-            if n and versione not in PROVVISORI:
+            opposte = codice in os.environ.get('OPPOSTE', '').split(',')
+            if n and not opposte and versione not in PROVVISORI:
                 time.sleep(ATTESA_STESURA)
                 PROVVISORI[versione] = provvedimento(codice, n)["testo"]
             return self.manda({"numero": int(codice), "titolo": ARTICOLI[codice]["titolo"], "turno": versione[0],
-                               "opinioni": n, "basato_su": n, "aggiornato": True, "provvedimento": PROVVISORI.get(versione)})
+                               "opinioni": n, "basato_su": n, "aggiornato": True, "provvedimento": PROVVISORI.get(versione),
+                               "opposte": opposte, "contrarie": min(n - 1, int(os.environ.get('CONTRARIE', '0'))) if n else 0})
         if '/opinioni/' in p:
             n = sum(p.rsplit('/', 1)[1] in v["articoli"] for v in VOCI)
             frasi = [FRASI[i % len(FRASI)] for i in range(n)]
@@ -148,7 +152,8 @@ class Gestore(BaseHTTPRequestHandler):
             quota = (time.time() - inizio) / ATTESA_ANALISI
             arrivate = [t for t in TAPPE if t[0] <= quota] if rotta == '/analizza' else []
             passo = 'trascrizione' if rotta == '/trascrivi' else arrivate[-1][1] if arrivate else 'concetti'
-            return self.manda({"passo": passo, "tappe": [t[2] for t in arrivate]})
+            persa = lambda t: os.environ.get('TAPPA_PERSA') and t["tipo"] == "bozza"
+            return self.manda({"passo": passo, "tappe": [t[2] for t in arrivate if not persa(t[2])]})
         if p in ('/dati', '/provvedimenti', '/concetti'):
             return self.manda([] if p != '/provvedimenti' else {})
         if p == '/articoli':
@@ -177,12 +182,14 @@ class Gestore(BaseHTTPRequestHandler):
         if '/provvedimento' in p:
             time.sleep(ATTESA_STESURA)
             codice = p.rsplit('/', 1)[1]
+            if codice in os.environ.get('OPPOSTE', '').split(','):
+                return self.manda({"errore": "Le opinioni su questo articolo chiedono cose opposte: nessuna proposta."}, codice=409)
             return self.manda(provvedimento(codice, sum(codice in v["articoli"] for v in VOCI)))
         if p == '/analizza':
             time.sleep(ATTESA_ANALISI + ATTESA_BOZZA)
             VOCI.append({"id": len(VOCI) + 1, "articoli": TOCCATI, "momento": DURATA - RESTA,
                          "temi": [{"tema": c, "articolo": TOCCATI[min(i, len(TOCCATI) - 1)]} for i, c in enumerate(ANALISI["concetti"])]})
-            return self.manda({**ANALISI, "id": len(VOCI)})
+            return self.manda({**ANALISI, "id": len(VOCI), **({"bozza": TAPPE[-1][2]} if ATTESA_BOZZA else {})})
         return self.manda({}, codice=404)
 
 

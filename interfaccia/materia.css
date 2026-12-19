@@ -1330,6 +1330,8 @@ body:has(#tondo[data-ragionamento]) .testata,
 .rag-effetto { max-width: min(100%, 24ch); font-size: var(--corpo-titolo); font-weight: var(--font-weight-bold); line-height: 1.2; }
 .unita-testo, .unita-testo > span { display: inline-block; max-width: 100%; }
 .rag-regola { max-width: min(100%, 38ch); font-size: var(--corpo-lettura); line-height: 1.34; }
+/* Di chi è la proposta: si legge per ultima e non compete con l'effetto. */
+.rag-origine { max-width: min(100%, 40ch); color: var(--inchiostro-2); font-size: clamp(var(--font-size-1), calc(var(--corpo-lettura) * .7), var(--font-size-2)); }
 #tondo[data-ragionamento] .tondo-elabora:has(.rag-bozza) { gap: clamp(8px, calc(var(--d) * .019), 16px); }
 /* Nei dischi piccoli sfrutta la fascia più larga al centro per mantenere il corpo del titolo. */
 .tondo-elabora:has(.rag-bozza.rag-compatto) .rag-passo { font-size: var(--font-size-1); line-height: 1.15; }

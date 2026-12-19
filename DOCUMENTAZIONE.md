@@ -95,29 +95,39 @@ Le opinioni si raccolgono in **turni di 15 minuti**. In ogni turno il cerchio de
    - Il silenzio non diventa mai un'opinione.
 4. **Nessuna conferma.** Dal 17 dicembre il testo di Whisper va subito all'analisi, senza farlo rileggere: la trascrizione si fa mentre il tondo mostra le prime frasi del ragionamento (`fermaAscolto()`, `trascrivi()`, `inviaOpinione()` in `materia.js`). Se la trascrizione o l'analisi falliscono compare l'avviso con **Riprova**. Non si salva nulla finché l'analisi non accetta l'opinione.
 
-### 4.2 Testo → concetti → articolo (`/analizza`)
+### 4.2 Testo → temi → articolo (`/analizza`)
 
-**Filtro del rumore.** Prima di tutto `comprensibile()` ferma parole sconnesse, saluti e prove del microfono. Una sola parola ripetuta almeno tre volte è rumore anche senza chiederlo a Qwen. Se poi Qwen non trova nessun concetto, l'opinione non viene salvata e la persona legge "Non ho capito bene la tua opinione…". Nel dubbio l'opinione passa. Se Ollama è spento compare invece l'avviso di servizio non disponibile.
+**Filtro del rumore.** Prima di tutto `comprensibile()` ferma parole sconnesse, saluti e prove del microfono. Una sola parola ripetuta almeno tre volte è rumore anche senza chiederlo a Qwen. Nel dubbio l'opinione passa. Se Ollama è spento compare invece l'avviso di servizio non disponibile.
 
-1. **Concetti.** Qwen indica i concetti concreti, di solito uno per tema e al massimo 3. Ognuno ha un **passaggio** copiato dal testo (2–8 parole) e un'**etichetta** di 1–3 parole.
-   - Il passaggio è la parola chiave mostrata nel tondo: sono parole dette davvero dalla persona. Per esempio «Le strade sono piene di buche».
-   - L'etichetta non compare nel ragionamento e non entra nella bozza. Serve a cercare gli articoli e a contare le opinioni simili. Si legge ancora nell'elenco «Di cosa si parla» accanto alla ruota.
-   - `passaggio_fedele()` in `opinia_core.py` rifinisce il passaggio senza cambiarne il senso. Recupera la negazione che lo regge («possiamo comprare casa» → «non possiamo comprare casa»), l'articolo e le quantità («troppi sprechi»). Toglie solo le parole rimaste appese. Il risultato è sempre un pezzo del testo.
-   - Le etichette degli altri visitatori non vengono più proposte a Qwen, che le riusava anche per opinioni diverse. Ogni opinione si legge da sola. Due etichette contano insieme solo se sono uguali, a parte singolare, plurale e maiuscole.
-   - Ogni concetto ha una materia. Se Qwen ne indica una sola, il codice divide i temi solo quando le parole della persona e l'etichetta, lette separatamente, indicano lo stesso articolo (`candidati_concordi()`), diverso da quello dell'altro concetto.
-   - Gli esempi del prompt parlano di temi rari (`ETICHETTE_ESEMPIO`), così una copia si riconosce. `valida_concetti()` la scarta se l'opinione non usa quelle parole. Scarta anche le etichette con caratteri non italiani e quelle oltre tre parole piene. Se non resta nulla si richiede una volta, e allora vale anche un'etichetta di quattro parole piene.
-2. **Controllo offese.** Nella stessa risposta Qwen dice se l'opinione insulta persone o gruppi.
+**Manca la cosa di cui si parla.** Una frase come «Non è giusto, dovrebbero cambiarlo» si capisce ma non dice che cosa. Non si indovina: la persona legge che deve dire la cosa che vorrebbe cambiare, e non si salva niente (`OpinioneDaChiarire`).
+
+1. **Lettura.** `leggi_temi()` chiede a Qwen di leggere l'intervento fino in fondo e di trovare la posizione finale di chi parla. La risposta ha una forma imposta da Ollama (`SCHEMA_LETTURA`), a temperatura 0, e si controlla comunque in Python. I temi sono al massimo 3. Per ciascuno restano distinte:
+   - le **evidenze**, uno o due pezzi copiati dal testo: sono le parole chiave mostrate nel tondo;
+   - la **tesi**, che cosa sostiene chi parla, in terza persona: guida la scelta dell'articolo e le bozze, non si mostra;
+   - la **richiesta** esplicita, vuota se la persona racconta, giudica o si lamenta soltanto. Se Qwen non la riconosce si usano le parole della persona («ci vuole un salario minimo»);
+   - il **titolo**, una sintesi per l'elenco «Di cosa si parla» accanto alla ruota. Non è una citazione.
+2. **Controlli sul senso.** Un pezzo copiato bene può dire il contrario: «voglio vietare gli scioperi» sta dentro «Non voglio vietare gli scioperi».
+   - `passaggi_fedeli()` in `opinia_core.py` aggancia le evidenze al testo originale e le allarga fino a ciò che le regge: una negazione anche lontana, «Mio padre dice che», un dubbio, una condizione attaccata («senza contratto fisso»), la correzione di chi ci ripensa. Aggiunge l'oggetto o la richiesta se sono rimasti fuori. Mostra sempre pezzi continui del testo e tiene separati quelli lontani. Se le stesse parole compaiono con sensi diversi, si rilegge.
+   - Quando la persona riporta l'idea di un altro o si corregge, `senso_tradito()` verifica la tesi: con una regola se risponde «la penso al contrario», altrimenti con una seconda domanda a Qwen (coerente, contraddetto, incompleto, incerto).
+   - Una rilettura sola, che dice al modello che cosa manca. Se il difetto resta la tesi non si usa, si mostrano le parole della persona, e la bozza parte da quelle (4.6).
+   - Una richiesta che la persona non ha formulato si scarta.
+   - Il titolo si chiede a parte, dalla tesi verificata (`titola()`). `titolo_leggibile()` lo rifiuta se perde la negazione, se prende posizione al posto della persona o se contiene parole che non ha detto. Allora resta la cosa di cui parla, oppure l'argomento dell'articolo.
+   - Le etichette degli altri visitatori non vengono proposte a Qwen. Nell'elenco due titoli contano insieme solo se sono uguali.
+3. **Controllo offese.** Nella stessa risposta Qwen dice se l'intervento insulta persone o gruppi.
    - Raccontare una discriminazione subita, o denunciare razzismo o abusi, non è un'offesa.
-   - Una segnalazione viene ricontrollata con una seconda domanda dedicata. L'opinione è rifiutata solo se anche il secondo controllo conferma.
-3. **Preselezione.** Le parole dell'opinione e delle etichette vengono confrontate con titolo e parole chiave di ogni articolo, e si tengono i 12 candidati più vicini.
-4. **Scelta.** Qwen sceglie un articolo e un'alternativa tra i candidati, oppure tra tutti i 54 articoli se i candidati sono troppo pochi. Le regole principali:
-   - si sceglie in base al problema denunciato, non al contesto;
-   - i temi istituzionali (Parlamento, Presidente, Regioni, giustizia) vanno sul principio o sul diritto più vicino.
-5. **Nessun articolo nuovo.** Con `NUOVI_ARTICOLI = False` (in `macchina.py`) ogni opinione va a uno dei 54 articoli. Se Qwen risponde "nessuno", `articolo_piu_vicino()` gli chiede quello più affine. Se neanche così c'è un articolo, l'opinione non viene salvata.
+   - Una segnalazione viene ricontrollata con una seconda domanda dedicata. L'opinione è rifiutata solo se anche il secondo controllo conferma. Se Ollama non risponde compare l'avviso di servizio, non l'accusa.
+4. **Scelta dell'articolo, un tema alla volta.** Quanti temi ci sono lo decide la lettura, non gli articoli.
+   - `articoli_vicini()`: guardando l'indice dei 54 articoli Qwen nomina la materia e indica i due più vicini. Le parole in comune (titolo, argomenti e, con peso minore, testo vigente) danno solo un suggerimento. Nella prova del 18 dicembre l'articolo giusto dei sette errori non era mai fra i candidati scelti per parole.
+   - `scegli_fra()`: fra quei pochi Qwen sceglie guardando gli argomenti, e risponde solo con il numero o con 0. Con il testo davanti scartava articoli giusti perché la norma non nomina la cosa (i treni nell'art. 16). Conta il problema, non la posizione: chi difende e chi contesta la stessa regola vanno sullo stesso articolo.
+   - `leggi_articolo()`: solo adesso legge il testo vigente dell'articolo scelto, e indica il comma, una frase di motivo su ciò che il comma dice davvero e se è una questione pubblica o solo un gusto personale. Il numero del comma si verifica in codice.
+   - Se nessuno va bene il confronto si allarga una volta ad altri due. Un'alternativa debole non si promuove da sé.
+   - I testi dei 54 articoli insieme superano il contesto di 8.192 token e Ollama li taglierebbe senza avvisare: per questo si leggono pochi alla volta.
+5. **Nessun articolo nuovo.** Con `NUOVI_ARTICOLI = False` (in `macchina.py`) ogni opinione va a uno dei 54 articoli. Se anche il confronto allargato dice "nessuno" si prende l'articolo che ha fra gli argomenti una cosa detta dalla persona (`articolo_nominato()`), altrimenti il meno lontano secondo Qwen (`articolo_piu_vicino()`). L'opinione si salva con `nesso: false` e la bozza parte da ciò che la persona ha detto, senza il testo dell'articolo, come per un gusto personale.
+   - **Esperimento spento.** Con `OPINIA_NESSUN_NESSO=1` (`NESSUN_NESSO`) una frase di cui nessun articolo parla davvero, come «sui treni i sedili starebbero meglio blu», non viene forzata: la persona legge perché e non si salva niente. È uno stato a sé, diverso dallo 0 dei nuovi articoli.
    - Con `NUOVI_ARTICOLI = True` torna il comportamento precedente: una richiesta che nessun articolo tratta crea un articolo "N-bis" (poi "N-ter" e così via) dopo quello più affine.
    - Gli articoli nuovi creati in passato restano nell'archivio, ma non ricevono più provvedimenti.
-6. **Archivio.** L'opinione viene aggiunta a `contributi.jsonl` in una sola riga con tutte le assegnazioni.
-7. **Alternativa.** La risposta contiene anche `alternativa`: il secondo articolo indicato da Qwen, oppure il candidato più vicino dopo quello scelto. Per un nuovo diritto è l'articolo affine. Serve solo per la seconda pillola: l'opinione non viene contata lì.
+6. **Archivio.** L'opinione viene aggiunta a `contributi.jsonl` in una sola riga con tutte le assegnazioni. Dal 18 dicembre la riga ha anche `temi` (titolo, tesi, richiesta, dubbio, articolo, comma, nesso). Le opinioni precedenti non lo hanno e si leggono come prima.
+7. **Alternativa.** La risposta contiene anche `alternativa`: il più vicino fra gli articoli letti e non scelti, se c'è un tema solo. Per un nuovo diritto è l'articolo affine. Serve solo per la seconda pillola: l'opinione non viene contata lì.
 
 ### 4.3 Provvedimento provvisorio e provvedimento di fine turno
 
@@ -130,8 +140,8 @@ Alla chiusura del turno resta la stesura del vincitore. Se la versione coincide 
 **Cosa riceve Qwen**
 
 - il **testo vigente** dell'articolo, comma per comma.
-- **tutte le opinioni del turno** su quell'articolo. Per un'opinione su più articoli si usano i concetti assegnati a questo. Oltre 5.000 byte di voci, `voci_per_stesura()` le raggruppa e chiede a Qwen sintesi successive per rispettare il contesto di 8.192 token. Il limite di 15 resta solo sui contributi sintetici del comando di prova a fine turno.
-- i concetti più ricorrenti in quelle opinioni.
+- **tutte le opinioni del turno** su quell'articolo, ognuna intera: in un frammento si perderebbero una negazione lontana o una correzione in fondo. Accanto, fra parentesi quadre, che cosa riguarda questo articolo, la tesi verificata e la richiesta, o che non c'è una richiesta precisa. Oltre 5.000 byte di voci, `voci_per_stesura()` le raggruppa e chiede a Qwen sintesi successive per rispettare il contesto di 8.192 token. Il limite di 15 resta solo sui contributi sintetici del comando di prova a fine turno.
+- i temi nominati, con la precisazione che il numero conta chi ne parla, non chi è d'accordo.
 
 Non riceve la stesura precedente: gli errori di un turno non passano al successivo.
 
@@ -147,7 +157,9 @@ Non riceve la stesura precedente: gli errori di un turno non passano al successi
 - **Riferimenti:** se cita parole o commi che non esistono, l'indicazione diventa "Aggiungere in fine il seguente comma:".
 - **Solo commi interi:** le aggiunte a metà di un comma diventano un comma nuovo (`aggiunta_come_comma()`), che deve reggersi da solo.
 - **Niente testo ricopiato:** un'aggiunta è scartata se ha 7 o più parole di fila già presenti nell'articolo.
-- **Coerenza:** con una seconda domanda (`incoerenza()`), Qwen dice a quale opinione risponde la proposta e se va contro chi ha parlato. Se non risponde a nessuna, o è dannosa, è scartata.
+- **Niente di inventato:** `cose_inventate()` scarta cifre e categorie di persone («30 giorni», «gli italiani») che non compaiono né nelle opinioni né nell'articolo. Al loro posto si chiede «nei termini stabiliti dalla legge».
+- **Coerenza:** con una seconda domanda (`giudica_proposta()`) Qwen dice per ogni opinione se la proposta le è a favore, contro o non la tocca, e se è dannosa. Senza nessuno a favore è scartata.
+- **Posizioni opposte:** se qualcuno è contro, `conta_posizioni()` confronta le posizioni una per una, perché il giudizio d'insieme si accorge del conflitto ma conta male. Il numero delle contrarie resta nella proposta (`contrarie`) e si legge nel dettaglio della ruota. Se sono tante quante le favorevoli in due stesure diverse, non nasce nessuna proposta e la persona legge che le opinioni chiedono cose opposte. L'esito si ricorda finché non arriva un'altra voce.
 - **Formule generiche** ("La Repubblica promuove…"): si cerca una stesura più precisa. Una proposta coerente ma generica si usa solo se non ne esce una migliore.
 
 Se nessuna stesura va bene, a fine turno compare "Provvedimento non disponibile" con il pulsante **Riprova**.
@@ -172,7 +184,7 @@ Dalla fine dell'ascolto il tondo mostra il ragionamento (`ragionamento.js`): le 
   - analisi: `concetti`, `articolo`, eventualmente `nuovo_diritto`.
 - **Messaggi.** Sono in `MESSAGGI_PASSI`, in `materia.js`. Finché il server non dice di più il ragionamento legge le frasi della lettura (`LETTURA`).
 - **Tappe.** Durante l'analisi `/avanzamento` restituisce anche `tappe`: i risultati veri di ogni passaggio, aggiunti da `segna_tappa()` in `analizza_testo()` (opinione comprensibile, concetti e temi, articoli vicini per le parole, articolo scelto). La frase sotto l'articolo scelto è il campo `motivo` (`motivi` per più temi) che Qwen scrive nella stessa risposta in cui sceglie l'articolo, dopo il numero; `pulisci_motivo()` la riduce a una frase sola e la scarta se manca o supera 22 parole. È una spiegazione scritta dal modello, non il suo percorso interno. Il tondo mostra le tappe una alla volta (`messaggi()` in `ragionamento.js`), ciascuna per il tempo che serve a leggerla. Ogni tappa ha un `tipo` e i suoi dati (`concetti`, `articoli`, `articolo` e `titolo`), da cui il tondo compone le righe. L'ultima tappa arriva insieme alla risposta, quindi il browser legge `/avanzamento` un'ultima volta.
-- **Nel ragionamento.** Ogni messaggio di lavoro (`LETTURA`, `RICERCA`, `NUOVO_DIRITTO`) è preceduto da due frasi (`PENSIERI` in `ragionamento.js`). Per l’associazione `macchina.py` confronta le radici dell’opinione con tutti gli articoli e seleziona i più vicini, fra cui il modello sceglie. Si leggono sempre tutte, anche quando il risultato è già pronto, e anche il messaggio generico del server non si salta più quando porta le sue frasi. Frasi e risultati usano `componi()` in `transizioni.js`. Il bagliore segue le stesse curve (`CURVE_TESTO`) e le stesse durate. Si raccoglie in uscita (`USCITA`, 380 ms) e si apre durante la comparsa (`tempi.ingresso`, 1450 ms). Nel banco **Comparsa testi** vale per entrambi. Ogni frase resta visibile per `tempi.lettura.pensiero` (**Frase ferma**), l'ultima attende anche l'eventuale risposta del server. Il titolo «Le tue parole chiave» entra insieme alle parole chiave, dopo l'espirazione, così la luce cresce una volta sola come con gli articoli vicini. Lettura e associazione respirano allo stesso modo anche dove cominciano e finiscono (`leggi()`): la prima frase di un lavoro parte dalla misura raccolta, e la luce ci arriva espirando con la curva dell'uscita anche dalle parole chiave, più ampie (`espira()` della coda); un risultato prende la sua misura solo quando comincia a entrare, e gli articoli vicini entrano sotto «Cerco l'articolo corrispondente…» dopo che la luce ha espirato, come le parole chiave dopo «Leggo la tua opinione…». Le misure sono standard (`minimoLuce()`, `aperturaLuce()`): `crescita.raccolta` e `crescita.aperta`, uguali per tutte le frasi e dentro il disco, così il bianco resta attorno al testo. Il testo con il suo margine (`crescita.margine`) allarga l'aperta solo se non ci starebbe, e la raccolta la segue: il respiro ha sempre la stessa ampiezza. Etichette, parole chiave e candidati non respirano e restano alla misura raccolta, allargata dal loro testo. Le frasi di lavoro mantengono un colore fisso. Solo «Leggo le opinioni…» nel dettaglio della ruota pulsa (`attesa-colore`). I tre punti del font compaiono uno alla volta ogni 400 ms e ripartono insieme da zero, senza spostare la frase. Con movimento ridotto il colore rimane costante e i tre punti sono sempre visibili. Sugli articoli vicini `soppesa()` accende un articolo alla volta, in ordine di lettura e a passo costante (`tempi.soppesa`, **Sguardo per articolo** nel banco), finché arriva la scelta. La tappa resta almeno il tempo di un giro completo e il numero scelto parte dal colore che ha in quel momento. Lo sguardo rappresenta l'attesa della scelta, non il percorso interno del modello. Con "riduci movimento" le frasi cambiano senza movimento, il bagliore non respira e lo sguardo non c'è.
+- **Nel ragionamento.** Ogni messaggio di lavoro (`LETTURA`, `RICERCA`, `NUOVO_DIRITTO`) è preceduto da due frasi (`PENSIERI` in `ragionamento.js`). Per l’associazione Qwen guarda l’indice dei 54 articoli, poi legge il testo dei pochi più vicini e sceglie. Si leggono sempre tutte, anche quando il risultato è già pronto, e anche il messaggio generico del server non si salta più quando porta le sue frasi. Frasi e risultati usano `componi()` in `transizioni.js`. Il bagliore segue le stesse curve (`CURVE_TESTO`) e le stesse durate. Si raccoglie in uscita (`USCITA`, 380 ms) e si apre durante la comparsa (`tempi.ingresso`, 1450 ms). Nel banco **Comparsa testi** vale per entrambi. Ogni frase resta visibile per `tempi.lettura.pensiero` (**Frase ferma**), l'ultima attende anche l'eventuale risposta del server. Il titolo «Le tue parole chiave» entra insieme alle parole chiave, dopo l'espirazione, così la luce cresce una volta sola come con gli articoli vicini. Lettura e associazione respirano allo stesso modo anche dove cominciano e finiscono (`leggi()`): la prima frase di un lavoro parte dalla misura raccolta, e la luce ci arriva espirando con la curva dell'uscita anche dalle parole chiave, più ampie (`espira()` della coda); un risultato prende la sua misura solo quando comincia a entrare, e gli articoli vicini entrano sotto «Cerco l'articolo corrispondente…» dopo che la luce ha espirato, come le parole chiave dopo «Leggo la tua opinione…». Le misure sono standard (`minimoLuce()`, `aperturaLuce()`): `crescita.raccolta` e `crescita.aperta`, uguali per tutte le frasi e dentro il disco, così il bianco resta attorno al testo. Il testo con il suo margine (`crescita.margine`) allarga l'aperta solo se non ci starebbe, e la raccolta la segue: il respiro ha sempre la stessa ampiezza. Etichette, parole chiave e candidati non respirano e restano alla misura raccolta, allargata dal loro testo. Le frasi di lavoro mantengono un colore fisso. Solo «Leggo le opinioni…» nel dettaglio della ruota pulsa (`attesa-colore`). I tre punti del font compaiono uno alla volta ogni 400 ms e ripartono insieme da zero, senza spostare la frase. Con movimento ridotto il colore rimane costante e i tre punti sono sempre visibili. Sugli articoli vicini `soppesa()` accende un articolo alla volta, in ordine di lettura e a passo costante (`tempi.soppesa`, **Sguardo per articolo** nel banco), finché arriva la scelta. La tappa resta almeno il tempo di un giro completo e il numero scelto parte dal colore che ha in quel momento. Lo sguardo rappresenta l'attesa della scelta, non il percorso interno del modello. Con "riduci movimento" le frasi cambiano senza movimento, il bagliore non respira e lo sguardo non c'è.
 - **Aspetto.** Il testo è centrato nel disco. `tipografia.js` tiene insieme gruppi brevi come «un fondo» e «30 giorni». Il browser bilancia le righe alla larghezza disponibile. La composizione riguarda solo lo schermo.
 
 Tempi misurati il 26 novembre, a modelli caricati: trascrizione circa 5 s per 7,5 s di voce; concetti circa 6 s; articolo circa 1 s. La prima analisi dopo l'avvio di Ollama è molto più lenta (oltre 20 s), perché Qwen si carica in memoria.
@@ -181,14 +193,23 @@ Tempi misurati il 26 novembre, a modelli caricati: trascrizione circa 5 s per 7,
 
 Prima di vedere la propria pallina nella panoramica, chi ha parlato legge una proposta in due parti, al condizionale. L'**effetto** dice in parole semplici che cosa cambierebbe, con un risultato verificabile: «Per una visita dal cardiologo avresti un appuntamento entro tre mesi». La **regola** lo giustifica: chi è obbligato, con quale strumento, entro quali limiti e che cosa succede se non la rispetta. Per esempio: «Lo Stato dovrebbe stabilire per legge un massimo di tre mesi per le visite mediche urgenti, con controlli ogni anno». Con più articoli la misura è una sola, più generale. La panoramica non cambia.
 
-- **Quando.** `scrivi_bozza()` in `macchina.py`, dopo l'archiviazione, solo nelle richieste con avanzamento (non per SIMULA né per `valuta.py`). Il risultato è una tappa `bozza` con l'effetto in `testo`, la `regola`, i `codici` e `nuovo`. Il tondo la mostra dopo gli articoli: nella sequenza arriva circa 15 s dopo la fine dell'analisi, quindi il modello ha tempo di scriverla.
-- **Su che cosa si basa.** Il prompt `ISTRUZIONI_BOZZA` riceve l'opinione, gli articoli con le parole della persona che li riguardano e il **testo vigente** di ciascuno (`costituzione.json`, da Normattiva): la proposta parte da ciò che la Costituzione dice già. Il modello scrive prima la regola e poi l'effetto che ne discende.
+- **Quando.** `scrivi_bozza()` in `macchina.py`, dopo l'archiviazione, per ogni opinione, anche con SIMULA. Il risultato è una tappa `bozza` con l'effetto in `testo`, la `regola`, i `codici` e `nuovo`. Il tondo la mostra dopo gli articoli: nella sequenza arriva circa 15 s dopo la fine dell'analisi, quindi il modello ha tempo di scriverla.
+- **Su che cosa si basa.** Il prompt `ISTRUZIONI_BOZZA` riceve l'opinione, la tesi verificata, la richiesta se c'è, che cosa la misura non deve far succedere (se la persona rifiuta qualcosa) e il **comma vigente** scelto (`costituzione.json`, da Normattiva). Conta la direzione di chi parla, anche quando contesta l'articolo. Il modello scrive prima la regola e poi l'effetto che ne discende.
+- **C'è sempre.** Dal 19 dicembre ogni opinione archiviata mostra la sua modifica ipotetica (richiesta dell'utente). Nessun controllo può più concludersi senza una proposta:
+  - una proposta scartata torna al modello con il motivo, fino a tre tentativi;
+  - a chi è indeciso si propone come decidere (dati, una prova, una consultazione), senza scegliere al posto suo; senza una tesi verificata valgono le parole della persona; se l'articolo non parla del tema il testo vigente non entra nel prompt;
+  - se la proposta va contro una persona che rifiuta qualcosa («non crede che la leva vada rimessa») la compone `bozza_dal_rifiuto()` dalla tesi: «Non dovrebbe succedere che la leva obbligatoria sia rimessa». Negli altri casi il modello riprova senza il testo dell'articolo, che di solito lo ha portato fuori strada;
+  - una richiesta che toglierebbe qualcosa ad altri diventa una misura per lo stesso bisogno che vale per tutti;
+  - se il modello è spento, tarda o sbaglia sempre resta `bozza_di_riserva()`, che nomina il tema e chiede una risposta pubblica, senza scegliere una direzione.
+
+  La bozza arriva come tappa e anche nel campo `bozza` della risposta: se l'ultima lettura di `/avanzamento` si perde, l'interfaccia la prende da lì.
+- **Di chi è.** Sotto la regola una riga piccola dice da dove viene la proposta: «Scritta dall'IA a partire dalla tua richiesta», «Un'ipotesi dell'IA a partire da ciò che hai raccontato» se la persona non ha chiesto una soluzione, «Riscritta perché valga per tutte le persone», oppure «Una proposta di partenza: l'IA non ne ha trovata una più precisa».
 - **Cifre.** Sono ammesse come parametri della proposta (un tempo massimo, una soglia, «8 euro all'ora»). Non sono ammessi dati sulla situazione di oggi (medie, statistiche, fonti), cifre di bilancio (milioni, miliardi) né leggi citate per numero: il modello non li conosce e li inventerebbe. Se l'effetto riusa una cifra dell'opinione, quasi sempre ha trasformato il problema nell'obiettivo («settecento euro per una stanza» → «tetto a 700 euro») e viene scartato.
-- **Non archiviata.** Non entra in `contributi.jsonl`, nella risposta archiviata né nel provvedimento.
-- **Controlli.** `pulisci_bozza()` in `opinia_core.py` vuole effetto (4–20 parole, con un verbo al condizionale) e regola (8–36 parole, con un soggetto o uno strumento pubblico). Scarta domande, rassicurazioni («finalmente», «tranquillo»), articoli, commi e decreti, i dati e le cifre descritti sopra e otto o più parole copiate dall'opinione. Corregge «un» davanti a s impura e usa l'apostrofo tipografico. Poi `bozza_esclude()` chiede a Qwen se la proposta toglie diritti o lascia fuori qualcuno per chi è: se sì, o se non risponde, la bozza non si mostra.
-- **Tempi.** Ogni chiamata ha un limite di `BOZZA_TIMEOUT_SECONDI` (10). Il secondo tentativo parte solo entro `BOZZA_RIPROVA_ENTRO` (8 s). Se la bozza manca, la sequenza prosegue come prima.
+- **Non archiviata.** Non entra in `contributi.jsonl` né nel provvedimento. Nella risposta di `/analizza` serve solo allo schermo.
+- **Controlli.** `controlla_bozza()` in `opinia_core.py` dà la proposta pulita o il motivo dello scarto. Vuole effetto (4–20 parole, con un verbo al condizionale) e regola (8–36 parole, con un soggetto o uno strumento pubblico). Scarta domande, rassicurazioni («finalmente», «tranquillo»), articoli, commi e decreti, i dati e le cifre descritti sopra e otto o più parole copiate dall'opinione. Corregge «un» davanti a s impura e usa l'apostrofo tipografico. Poi `bozza_contraria()` controlla la direzione: Qwen segue volentieri il testo dell'articolo anche contro chi parla (a «non è giusto che chi guadagna di più paghi più tasse» proponeva più tasse). Su 26 coppie di prova non ha respinto nessuna proposta giusta e ne ha riconosciute 6 sbagliate su 9; le altre tre ripetevano la cosa rifiutata e le ferma il confronto delle parole, fatto pezzo per pezzo («pagherebbe più tasse, ma non oltre il 45%»). Chi si lamenta non vuole la cosa di cui si lamenta: il prompt lo dice, riceve anche la richiesta, e `finisce_la_lamentela()` riconosce «non sarebbe più in ritardo». Infine `bozza_esclude()` chiede a Qwen se la proposta toglie diritti o lascia fuori qualcuno per chi è; una precedenza per origine o religione si ferma già dalle parole (`preferisce_per_origine()`), perché il modello ne ha lasciata passare una.
+- **Tempi.** Ogni chiamata ha un limite di `BOZZA_TIMEOUT_SECONDI` (10). Un altro tentativo parte solo entro `BOZZA_RIPROVA_ENTRO` (14 s) e nessun controllo comincia dopo `BOZZA_ENTRO` (22 s): poi vale la proposta di riserva. Se la bozza arriva tardi il tondo resta sull'articolo e la aspetta.
 - **Schermo.** `etichettaBozza()` e `racconto.bozza()` in `ragionamento.js`. Il titolo è «La tua voce modifica l'articolo 34» («gli articoli 34 e 9», «la Costituzione», o «La tua voce aggiunge un nuovo diritto»). L'effetto entra parola per parola, in Medium al corpo del titolo. La regola entra intera dopo l'ultima parola, in Regular al corpo del ragionamento (`--corpo-lettura`). Sui dischi piccoli `impagina()` compatta le bozze troppo alte e riduce il corpo solo se serve per farle entrare. Fa lo stesso con le parole chiave. Durate in `tempi.scrittura`, `tempi.lettura.bozza` e `tempi.lettura.limiteBozza`, gruppo **Bozza** del banco.
-- **Limiti.** Prove del 15 dicembre su 18 frasi di prova con Qwen 2.5: 11 proposte mostrate, 5–6 s in media. La richiesta discriminatoria è stata bloccata dal controllo, anche se il modello l'aveva scritta. Due proposte accettabili sono state scartate per eccesso di prudenza (scuole paritarie, parlamentari). I due casi con due articoli sono stati scartati perché il modello metteva due misure in fila. Qualche frase resta vaga o goffa. Qwen 2.5 non giudica in modo affidabile se una frase è fedele alla richiesta: la fedeltà la curano le regole, gli esempi e il controllo sulle cifre.
+- **Limiti.** La garanzia è che una proposta ci sia, non che sia sempre buona: Qwen può inventare soglie poco realistiche («1.500 euro lordo settimanale») o restare vago. Prove del 15 dicembre, con le regole di allora, su 18 frasi di prova con Qwen 2.5: 11 proposte mostrate, 5–6 s in media. La richiesta discriminatoria è stata bloccata dal controllo, anche se il modello l'aveva scritta. Due proposte accettabili sono state scartate per eccesso di prudenza (scuole paritarie, parlamentari). I due casi con due articoli sono stati scartati perché il modello metteva due misure in fila. Qualche frase resta vaga o goffa. Qwen 2.5 non giudica in modo affidabile se una frase è fedele alla richiesta: la fedeltà la curano le regole, gli esempi e il controllo sulle cifre.
 
 ## 5. Perimetro: articoli 1–54 in 5 gruppi
 
@@ -374,7 +395,8 @@ Le interfacce sperimentali precedenti sono state rimosse dal server: resta una s
 | `turno.json` | Il turno di 15 minuti in corso: inizio, stato, vincitore. Si crea da solo. |
 | `provvedimenti.json` | Le modifiche proposte già scritte. |
 | `opinioni_prova.json` | 104 opinioni di prova scritte a mano, con gli articoli accettabili. |
-| `valuta.py` | Misura la precisione sulle opinioni di prova, senza toccare l'archivio. |
+| `tests/casi_senso.json`, `tests/casi_validazione.json` | Casi sul senso, con posizione attesa ed errori da evitare. Non entrano nei prompt né nell'indice. |
+| `valuta.py` | Misura articoli, temi, astensioni e tempi senza toccare l'archivio. |
 | `riassegna_articoli.py` | Riassegna le opinioni fuori perimetro. |
 | `valutazione_*.json` | Il dettaglio dell'ultima misura (le precedenti sono nella cartella d'archivio). |
 | `requirements.txt` | I pacchetti Python da installare. |
@@ -423,11 +445,17 @@ TouchDesigner è collegabile via UDP sulla porta 7000, ma è spento (`TD_ATTIVO 
 
 ## 11. Misure
 
-`valuta.py` fa analizzare a Qwen le 104 opinioni di prova e conta quante volte l'articolo scelto è tra quelli accettabili.
+`valuta.py` fa passare le frasi da `analizza_testo()`, come la webapp, su una copia temporanea del codice. Conta articoli, temi, astensioni e tempi con numeratore e denominatore, e salva le risposte grezze di Qwen accanto al senso atteso. Se una tesi, un titolo o una bozza dicono davvero quello che la persona sostiene lo può giudicare solo chi legge.
 
 ```bash
-python3 valuta.py
+python3 valuta.py                                             # le 104 opinioni di prova
+python3 valuta.py --casi tests/casi_senso.json --bozza        # 32 casi sul senso: negazioni, ripensamenti, idee altrui
+python3 valuta.py --casi tests/casi_validazione.json --bozza  # 43 frasi scritte prima delle modifiche
+python3 valuta.py --solo 10,22 --ripeti 3                     # alcune frasi, tre volte
+python3 valuta.py --progetto ../altra_copia                   # la stessa misura su un'altra versione
 ```
+
+Le 43 frasi di `casi_validazione.json` sono servite a una misura indipendente il 19 dicembre. Da allora sono viste: per la prossima misura indipendente vanno scritte frasi nuove.
 
 | Data | Situazione | Articolo giusto |
 |---|---|---|
@@ -437,6 +465,27 @@ python3 valuta.py
 | 24 nov | Dopo la correzione dei concetti scartati (secondo tentativo con correzione, pezzi lunghi accorciati) | 92/104 (88%); concetti trovati in **104/104** (prima 102) |
 | 24 nov | Dopo la regola sull'art. 37 e le parole chiave per gravidanza e lavoro | **94/104 (90%)**; concetti trovati in **104/104** |
 | 18 dic | Parole della persona a schermo, senza etichette altrui (prime 70 opinioni, analisi completa, articolo principale) | **63/70 (90%)**, come la versione precedente sulle stesse 70; passaggi che perdono la negazione da 13 a 0 |
+| 19 dic | Lettura della posizione, scelta per tema (104 opinioni, articolo principale) | **99/104** (prima 92); sulle prime 70 da 63 a 67. Queste frasi sono servite a correggere la scelta |
+
+**Revisione del 19 dicembre, prima e dopo con lo stesso Qwen.** Le 43 frasi inedite sono la misura più affidabile: scritte prima delle modifiche e mai usate per regolare il sistema.
+
+| | 43 frasi inedite | 32 casi sul senso |
+|---|---|---|
+| Temi sull'articolo giusto | da 29 a **38 su 42** | da 30 a **31 su 31** |
+| Frasi con tutti i temi giusti | da 26 a **33 su 37** | da 28 a **29 su 29** |
+| Collegamenti emessi pertinenti | da 29/43 a **38/44** | da 30/33 a **31/32** |
+| Frasi con temi persi | da 2 a **0 su 37** | 0 su 29 |
+| Passaggi a schermo che tradiscono chi parla* | da 4 a **1 su 37** | da 3 a **0 su 29** |
+| Bozze contro chi parla, o senza un vero appiglio* | da 6 a **1** | da 6 a **0** |
+| Astensioni giuste (frasi senza nesso, senza oggetto o rumore) | da 2 a **4 su 6**, 6 con `NESSUN_NESSO` | da 1 a **2 su 3**, 3 con `NESSUN_NESSO` |
+| Astensioni sbagliate | 0 su 37, 3 con `NESSUN_NESSO` | 0 su 29, 1 con `NESSUN_NESSO` |
+
+\* Giudizio di un solo lettore, che sapeva da quale versione venivano. Dopo queste misure sono cambiati solo tre controlli su titoli e richieste, trovati leggendo gli esiti (V32, C15, C16) e coperti da test.
+
+- **Causa degli errori.** Nei sette errori sulle prime 70 opinioni l'articolo giusto non era mai fra i 12 candidati scelti per parole. Cinque sono risolti (22, 30, 31, 32, 64), restano 3 e 49.
+- **Tempi.** A parità di condizioni, sulle stesse sei frasi, l'analisi passa da 6,0 a 10,4 s di mediana. Nelle misure intere il p95 è fra 14 e 19 s, con più temi o una rilettura. La bozza arriva in altri 6 s circa. Nella prova completa le parole chiave erano pronte in 3–10 s, mentre il tondo mostra circa 14 s di frasi di lavoro che coprono anche la trascrizione.
+- **Errori rimasti.** «Non credo che la leva obbligatoria vada rimessa» può essere letto come «rimessa in discussione», e allora anche la bozza parte da una tesi sbagliata. L'ironia si può perdere nel passaggio mostrato («aumentate ancora il biglietto dei treni»). Alcuni titoli sono generici o con errori di lingua.
+- **Non verificato.** Voci vere, microfono dell'installazione e Arduino. Whisper è stato provato solo con sei frasi di voce sintetica: negazioni e correzioni sono arrivate tutte.
 
 **Dopo le correzioni**
 
